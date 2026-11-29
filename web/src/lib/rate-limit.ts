@@ -109,13 +109,25 @@ export type RateIdentity = {
   setCookie?: string;
 };
 
-/** 取得（或簽發）伺服器簽章身分；不讀取任何 IP／轉發標頭。 */
+function requestFingerprint(request: Request): string | null {
+  const forwarded = (request.headers.get("x-forwarded-for") || "")
+    .split(",")[0]
+    ?.trim();
+  const realIp = (request.headers.get("x-real-ip") || "").trim();
+  const ua = (request.headers.get("user-agent") || "").trim();
+  const lang = (request.headers.get("accept-language") || "").trim();
+  const source = [forwarded, realIp, ua, lang].filter(Boolean).join("|");
+  if (!source) return null;
+  return `fp_${sign(`fp.${source}`).slice(0, 32)}`;
+}
+
+/** 取得（或簽發）伺服器簽章身分；無 cookie 時退回請求指紋。 */
 export function rateIdentity(request: Request): RateIdentity {
   const existing = verifyRateCookie(readCookie(request, RATE_COOKIE));
   if (existing) return { id: existing };
+  const fingerprint = requestFingerprint(request);
   const token = mintRateCookie();
-  const id = verifyRateCookie(token)!;
-  return { id, setCookie: token };
+  return { id: fingerprint || verifyRateCookie(token)!, setCookie: token };
 }
 
 export function appendRateCookie(headers: Headers, identity: RateIdentity) {
@@ -173,9 +185,13 @@ export function lockRemainingMs(key: string): number {
 
 export function recordAuthFailure(
   key: string,
-  opts: { maxFails: number; lockMs: number },
+  opts: { maxFails: number; lockMs: number; windowMs?: number },
 ): { locked: boolean; fails: number } {
   const b = bucket(key);
+  if (opts.windowMs && Date.now() - b.windowStart > opts.windowMs) {
+    b.windowStart = Date.now();
+    b.fails = 0;
+  }
   b.fails += 1;
   if (b.fails >= opts.maxFails) {
     b.lockedUntil = Date.now() + opts.lockMs;

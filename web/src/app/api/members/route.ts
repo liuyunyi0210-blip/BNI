@@ -1,16 +1,65 @@
-import { createMember, listPublicMembers } from "../../../lib/members";
+import { createMember, listMembers, listPublicMembers } from "../../../lib/members";
 import { requireAdmin } from "../../../lib/auth";
+import {
+  appendRateCookie,
+  rateIdentity,
+  rateLimitExceededPair,
+} from "../../../lib/rate-limit";
 
 export const dynamic = "force-dynamic";
 
+const PUBLIC_LIST_WINDOW_MS = 60 * 1000;
+const PUBLIC_LIST_MAX_PER_MINUTE = 12;
+const PUBLIC_LIST_GLOBAL_MAX_PER_MINUTE = 240;
+
+function readNumber(value: string | null, fallback: number) {
+  const num = Number(value);
+  return Number.isFinite(num) ? num : fallback;
+}
+
 export async function GET(request: Request) {
   const url = new URL(request.url);
+  if (url.searchParams.get("admin") === "1") {
+    const identity = await requireAdmin(request);
+    if (identity instanceof Response) return identity;
+    const q = url.searchParams.get("q") || undefined;
+    const chapter = url.searchParams.get("chapter") || undefined;
+    const rows = await listMembers({ q, chapter, includeInactive: false });
+    return Response.json(
+      { members: rows, sample: !process.env.DATABASE_URL },
+      { headers: { "cache-control": "private, no-store" } },
+    );
+  }
+
+  const identity = rateIdentity(request);
+  if (
+    rateLimitExceededPair(identity.id, "public-members", {
+      windowMs: PUBLIC_LIST_WINDOW_MS,
+      max: PUBLIC_LIST_MAX_PER_MINUTE,
+      globalMax: PUBLIC_LIST_GLOBAL_MAX_PER_MINUTE,
+    })
+  ) {
+    const headers = new Headers({ "cache-control": "no-store" });
+    appendRateCookie(headers, identity);
+    return Response.json({ error: "查詢過於頻繁，請稍後再試" }, { status: 429, headers });
+  }
   const q = url.searchParams.get("q") || undefined;
   const chapter = url.searchParams.get("chapter") || undefined;
-  const rows = await listPublicMembers({ q, chapter });
+  const limit = Math.max(1, Math.min(100, readNumber(url.searchParams.get("limit"), 50)));
+  const offset = Math.max(0, readNumber(url.searchParams.get("offset"), 0));
+  const rows = await listPublicMembers({ q, chapter, limit, offset });
+  const members = rows.slice(0, limit);
+  const hasMore = rows.length > limit;
+  const headers = new Headers({ "cache-control": "no-store" });
+  appendRateCookie(headers, identity);
   return Response.json(
-    { members: rows, sample: !process.env.DATABASE_URL },
-    { headers: { "cache-control": "no-store" } },
+    {
+      members,
+      hasMore,
+      nextOffset: hasMore ? offset + members.length : null,
+      sample: !process.env.DATABASE_URL,
+    },
+    { headers },
   );
 }
 

@@ -4,6 +4,10 @@ import {
   requestHasHostSession,
 } from "./host-session";
 
+function allowSimulatedIdentity(): boolean {
+  return process.env.NODE_ENV !== "production" && !process.env.CURSOR_APP_ID;
+}
+
 function hostEmails(): string[] {
   return (process.env.HOST_EMAILS || "")
     .split(/[,;\s]+/)
@@ -22,7 +26,7 @@ function unauthorized(message: string) {
 function isPersonHost(identity: Awaited<ReturnType<typeof getIdentity>>): boolean {
   if (!identity.verified) return false;
   if (identity.kind === "key") return false;
-  if (identity.simulated) return true;
+  if (identity.simulated) return allowSimulatedIdentity();
   if (identity.appVisibility === "team") {
     return identity.teamRole === "admin";
   }
@@ -49,7 +53,11 @@ export async function requireAdmin(request: Request) {
       if (team instanceof Response) return team;
       return team;
     }
-    if (identity.simulated) return identity;
+    if (identity.simulated) {
+      if (allowSimulatedIdentity()) return identity;
+      if (hostPinConfigured()) return unauthorized("請用主辦密碼登入");
+      return forbidden("模擬登入只限本機開發環境使用");
+    }
     if (!identity.emailVerified) {
       return forbidden("主辦信箱尚未驗證，無法進入後台");
     }

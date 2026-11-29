@@ -20,7 +20,8 @@ export type Submission = {
   reviewed_at: string | null;
 };
 
-export const PENDING_CAP = 25;
+export const PENDING_CAP = 200;
+const PENDING_TTL_DAYS = 30;
 
 /** 對外統一錯誤，避免洩漏「是否已在正式名單／是否已有待審」。 */
 const SUBMIT_BLOCKED = "送出失敗，請洽主辦處理，或用原裝置繼續編輯。";
@@ -64,6 +65,12 @@ export async function submitGuestProfile(
     want: input.want,
   });
   if ("error" in normalized) return normalized;
+
+  await sql(
+    `delete from member_submissions
+     where status = 'pending' and created_at < now() - ($1::int * interval '1 day')`,
+    [PENDING_TTL_DAYS],
+  );
 
   const pendingCount = await sql<{ count: string }>(
     `select count(*)::text as count from member_submissions where status = 'pending'`,

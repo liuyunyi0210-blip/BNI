@@ -78,10 +78,12 @@ export async function POST(request: Request) {
     const personal = recordAuthFailure(personalKey, {
       maxFails: LOGIN_MAX_FAILS,
       lockMs: LOGIN_LOCK_MS,
+      windowMs: LOGIN_WINDOW_MS,
     });
     const global = recordAuthFailure(globalKey, {
       maxFails: LOGIN_GLOBAL_MAX_FAILS,
       lockMs: LOGIN_LOCK_MS,
+      windowMs: LOGIN_WINDOW_MS,
     });
     const locked = personal.locked || global.locked;
     await sleep(500 + Math.min(personal.fails, 5) * 400);
@@ -96,6 +98,7 @@ export async function POST(request: Request) {
   }
 
   clearFailures(personalKey);
+  clearFailures(globalKey);
   const token = mintHostSession();
   if (!token) {
     return Response.json(

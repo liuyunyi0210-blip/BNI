@@ -20,15 +20,20 @@ export function MemberDirectory() {
   const [members, setMembers] = useState<Member[]>([]);
   const [q, setQ] = useState("");
   const [chapter, setChapter] = useState("");
+  const [offset, setOffset] = useState(0);
+  const [hasMore, setHasMore] = useState(false);
   const [sample, setSample] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
+  const PAGE_SIZE = 50;
 
   useEffect(() => {
     const controller = new AbortController();
     const params = new URLSearchParams();
     if (q.trim()) params.set("q", q.trim());
     if (chapter) params.set("chapter", chapter);
+    params.set("limit", String(PAGE_SIZE));
+    params.set("offset", String(offset));
     setLoading(true);
     fetch(`/api/members?${params.toString()}`, {
       signal: controller.signal,
@@ -39,7 +44,8 @@ export function MemberDirectory() {
         return res.json();
       })
       .then((data) => {
-        setMembers(data.members || []);
+        setMembers((prev) => (offset === 0 ? (data.members || []) : [...prev, ...(data.members || [])]));
+        setHasMore(Boolean(data.hasMore));
         setSample(Boolean(data.sample));
         setError("");
       })
@@ -49,6 +55,10 @@ export function MemberDirectory() {
       })
       .finally(() => setLoading(false));
     return () => controller.abort();
+  }, [q, chapter, offset]);
+
+  useEffect(() => {
+    setOffset(0);
   }, [q, chapter]);
 
   const countLabel = useMemo(() => `${members.length} 人`, [members.length]);
@@ -114,6 +124,13 @@ export function MemberDirectory() {
           ))}
         </div>
       )}
+      {!loading && hasMore ? (
+        <div className="actions">
+          <button className="secondary" type="button" onClick={() => setOffset(members.length)}>
+            載入更多
+          </button>
+        </div>
+      ) : null}
     </div>
   );
 }
