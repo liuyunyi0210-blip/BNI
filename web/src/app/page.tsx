@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { MemberDirectory } from "../components/MemberDirectory";
 import { PublicNav } from "../components/PublicNav";
 
 export default function HomePage() {
@@ -8,7 +9,7 @@ export default function HomePage() {
         <div>
           <p className="mark">BNI</p>
           <h1>現場媒合 · 訪客區</h1>
-          <p className="sub">未登入可登錄媒合資料、打開自己的組別；完整名冊僅主辦登入後可看。</p>
+          <p className="sub">未登入可查看會員名單、登錄媒合資料、打開自己的組別；主辦入口在右上角。</p>
         </div>
         <PublicNav current="home" />
       </header>
@@ -35,9 +36,13 @@ export default function HomePage() {
         </Link>
       </section>
 
-      <p className="panel hint">
-        為保護會員個資，公開網站不再提供整冊名單下載。主辦請到「主辦入口」查看與匯出。
-      </p>
+      <section className="panel" style={{ marginBottom: 16 }}>
+        <p className="kicker">公開名單</p>
+        <h2 style={{ marginTop: 0 }}>會員列表</h2>
+        <p className="hint">可依分會或關鍵字查詢目前已公開的會員資料。</p>
+      </section>
+
+      <MemberDirectory />
     </main>
   );
 }
