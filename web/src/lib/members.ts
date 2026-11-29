@@ -105,9 +105,20 @@ export async function listMembers(opts: {
 export async function listPublicMembers(opts: {
   q?: string;
   chapter?: string;
+  limit?: number;
+  offset?: number;
 } = {}): Promise<PublicMember[]> {
   const { where, params } = memberWhere(opts);
-  const sqlText = `select id, name, chapter, role, company, industry, chain, have, want from members${where.length ? ` where ${where.join(" and ")}` : ""} order by chapter, name`;
+  const limit = Math.max(1, Math.min(100, Math.trunc(opts.limit || 50)));
+  const offset = Math.max(0, Math.trunc(opts.offset || 0));
+  params.push(limit + 1);
+  const limitIndex = params.length;
+  params.push(offset);
+  const offsetIndex = params.length;
+  const sqlText = `select id, name, chapter, role, company, industry, chain, have, want
+    from members${where.length ? ` where ${where.join(" and ")}` : ""}
+    order by chapter, name
+    limit $${limitIndex} offset $${offsetIndex}`;
   return sql<PublicMember>(sqlText, params);
 }
 
