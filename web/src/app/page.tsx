@@ -39,7 +39,7 @@ export default function HomePage() {
       <section className="panel" style={{ marginBottom: 16 }}>
         <p className="kicker">公開名單</p>
         <h2 style={{ marginTop: 0 }}>會員列表</h2>
-        <p className="hint">可依分會或關鍵字查詢目前已公開的會員資料。</p>
+        <p className="hint">直接公開顯示全部會員，也可再用分會或關鍵字快速篩選。</p>
       </section>
 
       <MemberDirectory />
