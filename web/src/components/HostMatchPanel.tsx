@@ -48,7 +48,9 @@ export function HostMatchPanel() {
         have: m.have || "",
         want: m.want || "",
       }));
+      const chapterRoster = members.map((m) => [m.name, m.company || "", m.industry || "", m.have || ""]);
       localStorage.setItem("bni-match-roster-v1", JSON.stringify(roster));
+      localStorage.setItem("bni-match-chapter-v1", JSON.stringify(chapterRoster));
       localStorage.removeItem("bni-match-plan-v1");
       localStorage.setItem(
         "bni-match-host-settings-v1",

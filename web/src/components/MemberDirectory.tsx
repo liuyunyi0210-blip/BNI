@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { CHAPTERS } from "../lib/constants";
+import { CHAPTERS, GUEST_CHAPTER } from "../lib/constants";
 import { formatWantDisplay } from "../lib/want";
 
 type Member = {
@@ -78,6 +78,7 @@ export function MemberDirectory() {
                   {name}
                 </option>
               ))}
+              <option value={GUEST_CHAPTER}>{GUEST_CHAPTER}</option>
             </select>
           </label>
           <p className="meta" style={{ marginBottom: 12 }}>
@@ -96,7 +97,13 @@ export function MemberDirectory() {
                 {member.role ? <span className="tag">{member.role}</span> : null}
               </h3>
               <p>
-                {[member.chapter ? `${member.chapter}分會` : "", member.industry, member.company]
+                {[
+                  member.chapter
+                    ? (member.chapter === GUEST_CHAPTER ? GUEST_CHAPTER : `${member.chapter}分會`)
+                    : "",
+                  member.industry,
+                  member.company,
+                ]
                   .filter(Boolean)
                   .join(" · ") || "尚未填公司行業"}
               </p>
