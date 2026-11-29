@@ -664,15 +664,19 @@
     }
 
     var CHAPTERS = ["大展", "大豪", "大商之道", "大芯"];
+    var GUEST_CHAPTER = "來賓";
 
     function knownChapter(value) {
       const text = clean(value).replace(/分會$/, "");
+      if (text === GUEST_CHAPTER || text === "訪客" || text === "guest") return GUEST_CHAPTER;
       if (/^\d$/.test(text)) return CHAPTERS[Number(text)] || "";
       return CHAPTERS.indexOf(text) >= 0 ? text : "";
     }
 
     function encodeChapter(value) {
-      const index = CHAPTERS.indexOf(knownChapter(value));
+      const chapter = knownChapter(value);
+      if (chapter === GUEST_CHAPTER) return "g";
+      const index = CHAPTERS.indexOf(chapter);
       return index >= 0 ? String(index) : "";
     }
 
@@ -754,7 +758,7 @@
         have: lines[4] || "",
         want: lines[5] || "",
         chain: decodeChains(lines[6]),
-        chapter: knownChapter(lines[7]),
+        chapter: lines[7] === "g" ? GUEST_CHAPTER : knownChapter(lines[7]),
         role: clip(lines[8], 12)
       };
     }
@@ -1333,11 +1337,13 @@
       me: "bni-match-me-v1",
       card: "bni-match-card-v1",
       feedback: "bni-match-feedback-v1",
-      hostFeedback: "bni-match-host-feedback-v1"
+      hostFeedback: "bni-match-host-feedback-v1",
+      chapter: "bni-match-chapter-v1"
     };
     const COLORS = ["#7a2e2e", "#2c5f8a", "#2f7d55", "#6a4c93", "#c46a2f", "#8c3d4a", "#3d6b8c", "#5c534c"];
-    // 示範用空白名單：正式名單請由主辦後台「載入名單並打開媒合台」帶入資料庫，勿在此硬編碼真實個資。
-    const CHAPTER = [];
+    let CHAPTER = [];
+    let chapterRosterLoaded = false;
+    let chapterRosterLoading = false;
 
     let hostPanel = "setup";
     let showRound = 0;
@@ -1374,7 +1380,13 @@
     function loadRoster() {
       const roster = loadJson(STORE.roster, []);
       if (!Array.isArray(roster)) return [];
-      return roster.map(function (person) { return Object.assign({}, person, { chain: knownChain(person.chain), chapter: knownChapter(person.chapter), role: clean(person.role) }); });
+      return roster.map(function (person) {
+        return Object.assign({}, person, {
+          chain: knownChain(person.chain),
+          chapter: knownChapter(person.chapter),
+          role: clean(person.role)
+        });
+      });
     }
 
     function saveRoster(roster) {
@@ -1636,15 +1648,92 @@
 
     function chapterLabel(value) {
       const chapter = knownChapter(value);
-      return chapter ? chapter + "分會" : "";
+      if (!chapter) return "";
+      return chapter === GUEST_CHAPTER ? GUEST_CHAPTER : chapter + "分會";
+    }
+
+    function isGuestChapter(value) {
+      return knownChapter(value) === GUEST_CHAPTER;
     }
 
     function chapterField(value) {
       const current = knownChapter(value);
-      const options = [`<option value="">請選擇</option>`].concat(CHAPTERS.map(function (name) {
-        return `<option value="${esc(name)}"${name === current ? " selected" : ""}>${esc(name)}分會</option>`;
-      }));
-      return `<label class="field">分會<select name="chapter" required>${options.join("")}</select></label>`;
+      const options = [`<option value="">請選擇</option>`]
+        .concat(CHAPTERS.map(function (name) {
+          return `<option value="${esc(name)}"${name === current ? " selected" : ""}>${esc(name)}分會</option>`;
+        }))
+        .concat([`<option value="${esc(GUEST_CHAPTER)}"${current === GUEST_CHAPTER ? " selected" : ""}>${esc(GUEST_CHAPTER)}</option>`]);
+      return `<label class="field">分會<select name="chapter" required>${options.join("")}</select></label><label class="check"><input type="checkbox" name="isGuest" value="1"${current === GUEST_CHAPTER ? " checked" : ""}><span>這位是非分會內來賓</span></label>`;
+    }
+
+    function chapterFromForm(data) {
+      if (data.get("isGuest") === "1") return GUEST_CHAPTER;
+      return knownChapter(data.get("chapter"));
+    }
+
+    function chapterPickSummary(row) {
+      const bits = [chapterLabel(row.chapter), row.industry, row.company].filter(Boolean);
+      return bits.join(" · ");
+    }
+
+    function syncGuestToggles(root) {
+      if (!root) return;
+      root.querySelectorAll("input[name='isGuest']").forEach(function (input) {
+        const select = input.closest("form, article, section, div") && input.closest("form, article, section, div").querySelector("select[name='chapter']");
+        const update = function () {
+          if (!select) return;
+          if (input.checked) {
+            if (select.value && select.value !== GUEST_CHAPTER) select.dataset.lastValue = select.value;
+            select.value = GUEST_CHAPTER;
+          } else {
+            if (select.value === GUEST_CHAPTER) select.value = select.dataset.lastValue || "";
+          }
+        };
+        input.removeEventListener("change", update);
+        input.addEventListener("change", update);
+        select && select.addEventListener("change", function () {
+          input.checked = select.value === GUEST_CHAPTER;
+        });
+        update();
+      });
+    }
+
+    function loadChapterRoster() {
+      const saved = loadJson(STORE.chapter, []);
+      if (!Array.isArray(saved)) return [];
+      return saved.map(function (row) {
+        return Array.isArray(row) ? row.slice(0, 5).map(function (item) { return clean(item, 120); }) : [];
+      }).filter(function (row) { return row[0]; });
+    }
+
+    function saveChapterRoster(rows) {
+      localStorage.setItem(STORE.chapter, JSON.stringify(Array.isArray(rows) ? rows : []));
+    }
+
+    async function ensureChapterRoster() {
+      if (chapterRosterLoaded || chapterRosterLoading) return;
+      const saved = loadChapterRoster();
+      if (saved.length) {
+        CHAPTER = saved;
+        chapterRosterLoaded = true;
+        return;
+      }
+      chapterRosterLoading = true;
+      try {
+        const res = await fetch("/api/members", { credentials: "same-origin" });
+        const data = await res.json().catch(function () { return {}; });
+        if (!res.ok) throw new Error(data && data.error ? data.error : "讀取分會名單失敗");
+        CHAPTER = Array.isArray(data.members) ? data.members.map(function (row) {
+          return [clean(row.name, 20), clean(row.company, 40), clean(row.industry, 20), clean(row.have, 120), knownChapter(row.chapter) || "大芯"];
+        }).filter(function (row) { return row[0]; }) : [];
+        saveChapterRoster(CHAPTER);
+      } catch (error) {
+        if (!statusMessage) statusMessage = "讀不到既有名單，仍可手動加入或掃資料碼。";
+      } finally {
+        chapterRosterLoaded = true;
+        chapterRosterLoading = false;
+        if (showChapter) render();
+      }
     }
 
     function statusHtml() {
@@ -1715,6 +1804,7 @@
     }
 
     function renderHost() {
+      if (showChapter && !chapterRosterLoaded && !chapterRosterLoading) ensureChapterRoster();
       const roster = loadRoster();
       const plan = loadPlan();
       const stale = Boolean(plan && plan.fingerprint !== fingerprint(roster));
@@ -1765,8 +1855,9 @@
       }).join("");
       const chapter = showChapter ? `<div class="stack"><label class="field">搜尋分會名單<input id="chapter-filter" placeholder="姓名、公司或行業"></label>${CHAPTER.length ? `<form data-action="add-chapter">${CHAPTER.map(function (row, index) {
         const here = roster.some(function (person) { return person.name === row[0]; });
-        return `<label class="check${here ? " is-in" : ""}" data-chapter="${esc(row.join(" "))}"><input type="checkbox" name="m" value="${index}" ${here ? "disabled" : ""}><span><strong>${esc(row[0])}</strong>${here ? " 已在名單" : ""}<span class="meta">${esc(row[2])}${row[1] ? " · " + esc(row[1]) : ""}</span></span></label>`;
-      }).join("")}<div class="actions"><button class="secondary" type="button" data-action="check-chapter">全選尚未加入的人</button><button class="primary" type="submit">加入勾選的人</button></div></form>` : `<p class="hint">此頁不內建分會名單。請回主辦後台「載入名單並打開媒合台」，或用手動加入／資料碼。</p>`}</div>` : "";
+        const chapterMeta = row[4] ? chapterLabel(row[4]) : "";
+        return `<label class="check${here ? " is-in" : ""}" data-chapter="${esc(row.join(" "))}"><input type="checkbox" name="m" value="${index}" ${here ? "disabled" : ""}><span><strong>${esc(row[0])}</strong>${here ? " 已在名單" : ""}<span class="meta">${esc([chapterMeta, row[2], row[1]].filter(Boolean).join(" · "))}</span></span></label>`;
+      }).join("")}<div class="actions"><button class="secondary" type="button" data-action="check-chapter">全選尚未加入的人</button><button class="primary" type="submit">加入勾選的人</button></div></form>` : `<p class="hint">${chapterRosterLoading ? "正在載入既有會員名單…" : "目前還沒有可勾選的既有名單。可先回主辦後台載入，或用手動加入／資料碼。"}</p>`}</div>` : "";
       const manual = showManual ? `<form data-action="add-manual">${field("name", "姓名", "", { required: true, max: 20 })}${chapterField("")}${roleField("")}${field("company", "公司", "", { max: 40 })}${field("industry", "行業別", "", { max: 20 })}${chainField("")}${field("have", "我有的資源", "", { area: true })}${wantFields("")}<button class="primary" type="submit">加入名單</button></form>` : "";
       const paste = showPaste ? `<form data-action="paste-code"><label class="field">資料碼或回饋碼<input name="code" placeholder="貼上會員資料碼或引薦回饋碼"></label><button class="primary" type="submit">收下</button></form>` : "";
       return `<section class="panel"><p class="kicker">出席名單</p><h2>${roster.length} 人</h2><div class="actions"><button class="secondary" type="button" data-action="toggle" data-flag="showPaste" aria-pressed="${showPaste}">貼上資料碼</button><button class="secondary" type="button" data-action="toggle" data-flag="showManual" aria-pressed="${showManual}">手動加一位</button><button class="secondary" type="button" data-action="toggle" data-flag="showChapter" aria-pressed="${showChapter}">從分會名單勾選</button></div>${paste}${manual}${chapter}<div class="roster">${people || `<p class="hint">還沒有人。請會員打開「登錄我的資料」，再把資料碼給你掃。</p>`}</div>${roster.length ? `<button class="danger" type="button" data-action="clear" ${pendingClear ? 'aria-pressed="true"' : ""}>${pendingClear ? "確定清空名單" : "清空名單"}</button>` : ""}</section>`;
@@ -2391,7 +2482,7 @@
             company: row[1],
             industry: row[2],
             chain: "",
-            chapter: "大芯",
+            chapter: knownChapter(row[4]) || "大芯",
             have: row[3],
             want: ""
           });

@@ -1,7 +1,7 @@
 "use client";
 
 import { FormEvent, useCallback, useEffect, useState } from "react";
-import { CHAPTERS } from "../lib/constants";
+import { CHAPTERS, GUEST_CHAPTER } from "../lib/constants";
 import { formatWantDisplay, packWant, unpackWant } from "../lib/want";
 import { ChainSelect } from "./ChainSelect";
 import { RoleSelect } from "./RoleSelect";
@@ -159,6 +159,7 @@ export function AdminMembers() {
                   {name}
                 </option>
               ))}
+              <option value={GUEST_CHAPTER}>{GUEST_CHAPTER}</option>
             </select>
           </label>
           <label className="field">
