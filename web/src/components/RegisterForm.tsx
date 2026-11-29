@@ -175,6 +175,17 @@ export function RegisterForm() {
             />
           </label>
         </div>
+        <section className="callout want-help" style={{ gridColumn: "1 / -1" }}>
+          <strong>怎麼分？</strong>
+          <ul>
+            <li>
+              <strong>業務人脈</strong>：想認識能合作、能轉介紹、能交換資源的人，例如會計師、設計師、房仲。
+            </li>
+            <li>
+              <strong>目標客戶</strong>：想接觸可能直接購買你服務的人，例如想裝修的屋主、需要貸款的企業主。
+            </li>
+          </ul>
+        </section>
         <p className="hint" style={{ gridColumn: "1 / -1", marginTop: -4 }}>
           「業務人脈」與「目標客戶」至少填一項。
         </p>

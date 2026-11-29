@@ -395,6 +395,19 @@ th { color: var(--muted); font-size: 12px; font-weight: 700; }
   gap: 12px;
 }
 
+.want-help {
+  margin: 0;
+}
+
+.want-help ul {
+  margin: 8px 0 0;
+  padding-left: 18px;
+}
+
+.want-help li + li {
+  margin-top: 6px;
+}
+
 @media (min-width: 800px) {
   .want-pair {
     grid-template-columns: 1fr 1fr;
