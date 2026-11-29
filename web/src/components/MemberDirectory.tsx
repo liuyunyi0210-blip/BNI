@@ -19,7 +19,7 @@ type Member = {
 export function MemberDirectory() {
   const [members, setMembers] = useState<Member[]>([]);
   const [q, setQ] = useState("");
-  const [chapter, setChapter] = useState("大芯");
+  const [chapter, setChapter] = useState("");
   const [sample, setSample] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
@@ -71,7 +71,8 @@ export function MemberDirectory() {
           </label>
           <label className="field">
             分會
-            <select value={chapter} onChange={(e) => setChapter(e.target.value)} required>
+            <select value={chapter} onChange={(e) => setChapter(e.target.value)}>
+              <option value="">全部分會</option>
               {CHAPTERS.map((name) => (
                 <option key={name} value={name}>
                   {name}
