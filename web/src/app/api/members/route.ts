@@ -1,4 +1,4 @@
-import { createMember, listMembers } from "../../../lib/members";
+import { createMember, listPublicMembers } from "../../../lib/members";
 import { requireAdmin } from "../../../lib/auth";
 
 export const dynamic = "force-dynamic";
@@ -7,11 +7,10 @@ export async function GET(request: Request) {
   const url = new URL(request.url);
   const q = url.searchParams.get("q") || undefined;
   const chapter = url.searchParams.get("chapter") || undefined;
-  const includeInactive = false;
-  const rows = await listMembers({ q, chapter, includeInactive });
+  const rows = await listPublicMembers({ q, chapter });
   return Response.json(
     { members: rows, sample: !process.env.DATABASE_URL },
-    { headers: { "cache-control": "public, max-age=60, stale-while-revalidate=300" } },
+    { headers: { "cache-control": "no-store" } },
   );
 }
 
