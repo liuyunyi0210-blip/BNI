@@ -19,6 +19,11 @@ export type Member = {
   updated_at: string;
 };
 
+export type PublicMember = Pick<
+  Member,
+  "id" | "name" | "chapter" | "role" | "company" | "industry" | "chain" | "have" | "want"
+>;
+
 export type MemberInput = {
   name: string;
   chapter?: string;
@@ -95,6 +100,15 @@ export async function listMembers(opts: {
   const { where, params } = memberWhere(opts);
   const sqlText = `select * from members${where.length ? ` where ${where.join(" and ")}` : ""} order by chapter, name`;
   return sql<Member>(sqlText, params);
+}
+
+export async function listPublicMembers(opts: {
+  q?: string;
+  chapter?: string;
+} = {}): Promise<PublicMember[]> {
+  const { where, params } = memberWhere(opts);
+  const sqlText = `select id, name, chapter, role, company, industry, chain, have, want from members${where.length ? ` where ${where.join(" and ")}` : ""} order by chapter, name`;
+  return sql<PublicMember>(sqlText, params);
 }
 
 export async function getMember(id: number): Promise<Member | null> {
