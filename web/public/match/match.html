@@ -1652,10 +1652,6 @@
       return chapter === GUEST_CHAPTER ? GUEST_CHAPTER : chapter + "分會";
     }
 
-    function isGuestChapter(value) {
-      return knownChapter(value) === GUEST_CHAPTER;
-    }
-
     function chapterField(value) {
       const current = knownChapter(value);
       const options = [`<option value="">請選擇</option>`]
@@ -1663,39 +1659,7 @@
           return `<option value="${esc(name)}"${name === current ? " selected" : ""}>${esc(name)}分會</option>`;
         }))
         .concat([`<option value="${esc(GUEST_CHAPTER)}"${current === GUEST_CHAPTER ? " selected" : ""}>${esc(GUEST_CHAPTER)}</option>`]);
-      return `<label class="field">分會<select name="chapter" required>${options.join("")}</select></label><label class="check"><input type="checkbox" name="isGuest" value="1"${current === GUEST_CHAPTER ? " checked" : ""}><span>這位是非分會內來賓</span></label>`;
-    }
-
-    function chapterFromForm(data) {
-      if (data.get("isGuest") === "1") return GUEST_CHAPTER;
-      return knownChapter(data.get("chapter"));
-    }
-
-    function chapterPickSummary(row) {
-      const bits = [chapterLabel(row.chapter), row.industry, row.company].filter(Boolean);
-      return bits.join(" · ");
-    }
-
-    function syncGuestToggles(root) {
-      if (!root) return;
-      root.querySelectorAll("input[name='isGuest']").forEach(function (input) {
-        const select = input.closest("form, article, section, div") && input.closest("form, article, section, div").querySelector("select[name='chapter']");
-        const update = function () {
-          if (!select) return;
-          if (input.checked) {
-            if (select.value && select.value !== GUEST_CHAPTER) select.dataset.lastValue = select.value;
-            select.value = GUEST_CHAPTER;
-          } else {
-            if (select.value === GUEST_CHAPTER) select.value = select.dataset.lastValue || "";
-          }
-        };
-        input.removeEventListener("change", update);
-        input.addEventListener("change", update);
-        select && select.addEventListener("change", function () {
-          input.checked = select.value === GUEST_CHAPTER;
-        });
-        update();
-      });
+      return `<label class="field">分會<select name="chapter" required>${options.join("")}</select></label>`;
     }
 
     function loadChapterRoster() {

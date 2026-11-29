@@ -23,7 +23,6 @@ const empty = {
 
 export function RegisterForm() {
   const [form, setForm] = useState(empty);
-  const [isGuest, setIsGuest] = useState(false);
   const [editToken, setEditToken] = useState("");
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
@@ -44,7 +43,6 @@ export function RegisterForm() {
           name: typeof me.name === "string" ? me.name : prev.name,
           chapter: typeof me.chapter === "string" ? me.chapter : prev.chapter,
         }));
-        if (typeof me.chapter === "string" && me.chapter === GUEST_CHAPTER) setIsGuest(true);
       }
     } catch {
       /* ignore */
@@ -131,11 +129,7 @@ export function RegisterForm() {
           分會*
           <select
             value={form.chapter}
-            onChange={(e) => {
-              const value = e.target.value;
-              setForm({ ...form, chapter: value });
-              setIsGuest(value === GUEST_CHAPTER);
-            }}
+            onChange={(e) => setForm({ ...form, chapter: e.target.value })}
             required
           >
             {CHAPTERS.map((name) => (
@@ -145,22 +139,6 @@ export function RegisterForm() {
             ))}
             <option value={GUEST_CHAPTER}>{GUEST_CHAPTER}</option>
           </select>
-        </label>
-        <label className="field">
-          身分
-          <label className="check" style={{ marginTop: 8 }}>
-            <input
-              type="checkbox"
-              checked={isGuest}
-              onChange={(e) => {
-                const next = e.target.checked;
-                setIsGuest(next);
-                if (next) setForm((prev) => ({ ...prev, chapter: GUEST_CHAPTER }));
-                else setForm((prev) => ({ ...prev, chapter: prev.chapter === GUEST_CHAPTER ? "大芯" : prev.chapter || "大芯" }));
-              }}
-            />
-            <span>我是非分會內來賓</span>
-          </label>
         </label>
         <label className="field">
           幹部職務（選填）
