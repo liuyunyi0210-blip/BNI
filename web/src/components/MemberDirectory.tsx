@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { CHAPTERS, GUEST_CHAPTER } from "../lib/constants";
 import { formatWantDisplay } from "../lib/want";
 
@@ -16,21 +16,39 @@ type Member = {
   want: string;
 };
 
+const PAGE_SIZE = 50;
+const SEARCH_DELAY_MS = 350;
+const CHAPTER_FILTERS = [...CHAPTERS, GUEST_CHAPTER] as string[];
+
+function chapterLabel(chapter: string) {
+  if (!chapter) return "";
+  return chapter === GUEST_CHAPTER ? GUEST_CHAPTER : `${chapter}分會`;
+}
+
 export function MemberDirectory() {
   const [members, setMembers] = useState<Member[]>([]);
   const [q, setQ] = useState("");
+  const [debouncedQ, setDebouncedQ] = useState("");
   const [chapter, setChapter] = useState("");
   const [offset, setOffset] = useState(0);
   const [hasMore, setHasMore] = useState(false);
   const [sample, setSample] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
-  const PAGE_SIZE = 50;
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setDebouncedQ(q.trim()), SEARCH_DELAY_MS);
+    return () => window.clearTimeout(timer);
+  }, [q]);
+
+  useEffect(() => {
+    setOffset(0);
+  }, [debouncedQ, chapter]);
 
   useEffect(() => {
     const controller = new AbortController();
     const params = new URLSearchParams();
-    if (q.trim()) params.set("q", q.trim());
+    if (debouncedQ) params.set("q", debouncedQ);
     if (chapter) params.set("chapter", chapter);
     params.set("limit", String(PAGE_SIZE));
     params.set("offset", String(offset));
@@ -53,77 +71,111 @@ export function MemberDirectory() {
         if (err.name === "AbortError") return;
         setError(err.message || "讀取失敗");
       })
-      .finally(() => setLoading(false));
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false);
+      });
     return () => controller.abort();
-  }, [q, chapter, offset]);
+  }, [debouncedQ, chapter, offset]);
 
-  useEffect(() => {
-    setOffset(0);
-  }, [q, chapter]);
-
-  const countLabel = useMemo(() => `${members.length} 人`, [members.length]);
+  const filtered = Boolean(debouncedQ || chapter);
 
   return (
     <div className="grid">
       {sample ? (
         <p className="callout">目前是本機示範資料庫（尚未連正式 Postgres）。發布後名單會持久保存。</p>
       ) : null}
-      {error ? <p className="status error">{error}</p> : null}
-      <div className="panel">
-        <div className="grid filters">
-          <label className="field">
-            搜尋
-            <input
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-              placeholder="姓名、公司、行業、資源"
-            />
-          </label>
-          <label className="field">
-            分會
-            <select value={chapter} onChange={(e) => setChapter(e.target.value)}>
-              <option value="">全部分會</option>
-              {CHAPTERS.map((name) => (
-                <option key={name} value={name}>
-                  {name}
-                </option>
-              ))}
-              <option value={GUEST_CHAPTER}>{GUEST_CHAPTER}</option>
-            </select>
-          </label>
-          <p className="meta" style={{ marginBottom: 12 }}>
-            {loading ? "載入中…" : countLabel}
-          </p>
-        </div>
-      </div>
-      {!loading && members.length === 0 ? (
-        <p className="panel hint">還沒有會員。請到後台匯入 CSV，或手動新增。</p>
-      ) : (
-        <div className="card-list">
-          {members.map((member) => (
-            <article key={member.id} className="member-card">
-              <h3>
-                {member.name}
-                {member.role ? <span className="tag">{member.role}</span> : null}
-              </h3>
-              <p>
-                {[
-                  member.chapter
-                    ? (member.chapter === GUEST_CHAPTER ? GUEST_CHAPTER : `${member.chapter}分會`)
-                    : "",
-                  member.industry,
-                  member.company,
-                ]
-                  .filter(Boolean)
-                  .join(" · ") || "尚未填公司行業"}
-              </p>
-              {member.chain ? <p>產業鏈：{member.chain}</p> : null}
-              <p>有的：{member.have || "未填"}</p>
-              <p>想要：{formatWantDisplay(member.want || "")}</p>
-            </article>
+      {error ? (
+        <p className="status error" role="alert">
+          {error}
+        </p>
+      ) : null}
+
+      <div className="panel filter-bar">
+        <label className="field search-field">
+          搜尋
+          <input
+            type="search"
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            placeholder="姓名、公司、行業、資源"
+          />
+        </label>
+        <div className="filter-chips" role="group" aria-label="分會篩選">
+          <button
+            type="button"
+            className={`filter-chip${chapter === "" ? " is-on" : ""}`}
+            aria-pressed={chapter === ""}
+            onClick={() => setChapter("")}
+          >
+            全部
+          </button>
+          {CHAPTER_FILTERS.map((name) => (
+            <button
+              key={name}
+              type="button"
+              className={`filter-chip${chapter === name ? " is-on" : ""}`}
+              aria-pressed={chapter === name}
+              onClick={() => setChapter(name)}
+            >
+              {name}
+            </button>
           ))}
         </div>
-      )}
+        <p className="meta result-count" aria-live="polite">
+          {loading && members.length === 0 ? "載入中…" : `${members.length} 人${hasMore ? "+" : ""}`}
+        </p>
+      </div>
+
+      {loading && members.length === 0 ? (
+        <div className="card-list" aria-hidden="true">
+          {Array.from({ length: 8 }, (_, i) => (
+            <div key={i} className="member-card skeleton" />
+          ))}
+        </div>
+      ) : null}
+
+      {!loading && members.length === 0 ? (
+        <p className="panel hint">
+          {filtered ? "找不到符合條件的會員，換個關鍵字或分會試試。" : "還沒有會員。請到後台匯入 CSV，或手動新增。"}
+        </p>
+      ) : null}
+
+      {members.length > 0 ? (
+        <div className={`card-list${loading ? " is-loading" : ""}`}>
+          {members.map((member) => {
+            const sub = [member.industry, member.company].filter(Boolean).join(" · ");
+            return (
+              <article key={member.id} className="member-card">
+                <header className="member-head">
+                  <span className="avatar" aria-hidden="true">
+                    {member.name.slice(0, 1)}
+                  </span>
+                  <div className="member-title">
+                    <h3>
+                      {member.name}
+                      {member.role ? <span className="tag">{member.role}</span> : null}
+                    </h3>
+                    <p className="member-chapter">{chapterLabel(member.chapter) || "尚未填分會"}</p>
+                  </div>
+                </header>
+                <p className="member-sub">{sub || "尚未填公司行業"}</p>
+                {member.chain ? <p className="member-chain">產業鏈：{member.chain}</p> : null}
+                <dl className="member-resources">
+                  <div>
+                    <dt>有的</dt>
+                    <dd>{member.have || "未填"}</dd>
+                  </div>
+                  <div>
+                    <dt>想要</dt>
+                    <dd>{formatWantDisplay(member.want || "")}</dd>
+                  </div>
+                </dl>
+              </article>
+            );
+          })}
+        </div>
+      ) : null}
+
       {!loading && hasMore ? (
         <div className="actions">
           <button className="secondary" type="button" onClick={() => setOffset(members.length)}>
