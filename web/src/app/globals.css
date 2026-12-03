@@ -300,6 +300,26 @@ th { color: var(--muted); font-size: 12px; font-weight: 700; }
   color: var(--accent);
 }
 
+.chapter-counts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 8px;
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+}
+
+.chapter-counts li {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #faf8f5;
+  font-size: 14px;
+}
+
 .section-head { margin: 0 0 14px; }
 
 .section-head h2 {
