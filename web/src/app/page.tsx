@@ -57,9 +57,9 @@ export default function HomePage() {
       </nav>
 
       <section className="section-head" aria-labelledby="directory-title">
-        <p className="kicker">公開名單</p>
+        <p className="kicker">會員名單</p>
         <h2 id="directory-title">會員列表</h2>
-        <p className="hint">直接公開顯示全部會員，也可再用分會或關鍵字快速篩選。</p>
+        <p className="hint">訪客只看分會人數；主辦登入後可看完整名單並篩選。</p>
       </section>
 
       <MemberDirectory />

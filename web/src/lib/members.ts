@@ -19,11 +19,6 @@ export type Member = {
   updated_at: string;
 };
 
-export type PublicMember = Pick<
-  Member,
-  "id" | "name" | "chapter" | "role" | "company" | "industry" | "chain" | "have" | "want"
->;
-
 export type MemberInput = {
   name: string;
   chapter?: string;
@@ -102,24 +97,11 @@ export async function listMembers(opts: {
   return sql<Member>(sqlText, params);
 }
 
-export async function listPublicMembers(opts: {
-  q?: string;
-  chapter?: string;
-  limit?: number;
-  offset?: number;
-} = {}): Promise<PublicMember[]> {
-  const { where, params } = memberWhere(opts);
-  const limit = Math.max(1, Math.min(100, Math.trunc(opts.limit || 50)));
-  const offset = Math.max(0, Math.trunc(opts.offset || 0));
-  params.push(limit + 1);
-  const limitIndex = params.length;
-  params.push(offset);
-  const offsetIndex = params.length;
-  const sqlText = `select id, name, chapter, role, company, industry, chain, have, want
-    from members${where.length ? ` where ${where.join(" and ")}` : ""}
-    order by chapter, name
-    limit $${limitIndex} offset $${offsetIndex}`;
-  return sql<PublicMember>(sqlText, params);
+export async function countMembersByChapter(): Promise<{ chapter: string; count: number }[]> {
+  const rows = await sql<{ chapter: string; count: string }>(
+    "select chapter, count(*)::text as count from members where active = true group by chapter order by chapter",
+  );
+  return rows.map((row) => ({ chapter: row.chapter, count: Number(row.count) }));
 }
 
 export async function getMember(id: number): Promise<Member | null> {
