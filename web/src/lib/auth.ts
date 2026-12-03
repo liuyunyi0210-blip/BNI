@@ -48,15 +48,15 @@ export async function requireAdmin(request: Request) {
     if (identity.kind === "key") {
       return forbidden("請用主辦帳號或主辦密碼登入，不要用 API key");
     }
-    if (identity.appVisibility === "team") {
-      const team = requireTeamRole(identity, ["admin"]);
-      if (team instanceof Response) return team;
-      return team;
-    }
     if (identity.simulated) {
       if (allowSimulatedIdentity()) return identity;
       if (hostPinConfigured()) return unauthorized("請用主辦密碼登入");
       return forbidden("模擬登入只限本機開發環境使用");
+    }
+    if (identity.appVisibility === "team") {
+      const team = requireTeamRole(identity, ["admin"]);
+      if (team instanceof Response) return team;
+      return team;
     }
     if (!identity.emailVerified) {
       return forbidden("主辦信箱尚未驗證，無法進入後台");
