@@ -47,15 +47,11 @@ function bucket(key: string): Bucket {
   return b;
 }
 
-function rateSecret(): string {
-  const pin = process.env.HOST_PIN?.trim() || "";
-  if (pin.length >= 10) return `bni-rate:${pin}`;
-  // 本機／尚未設 PIN：固定開發密鑰（正式環境應已設 HOST_PIN）
-  return "bni-rate:local-dev-only";
-}
+/** 限速簽章金鑰：每個程序隨機產生，與任何管理密碼完全無關；重啟後舊 cookie 失效並重新簽發。 */
+const RATE_KEY = randomBytes(32);
 
 function sign(payload: string): string {
-  return createHmac("sha256", rateSecret()).update(payload).digest("base64url");
+  return createHmac("sha256", RATE_KEY).update(payload).digest("base64url");
 }
 
 function readCookie(request: Request, name: string): string | null {
