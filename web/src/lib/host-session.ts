@@ -1,4 +1,4 @@
-import { createHmac, timingSafeEqual } from "node:crypto";
+import { createHmac, scryptSync, timingSafeEqual } from "node:crypto";
 
 export const HOST_COOKIE = "bni_host";
 const TTL_MS = 4 * 60 * 60 * 1000;
@@ -23,8 +23,18 @@ export function hostPinConfigError(): string | null {
   return null;
 }
 
+let cachedKey: { pin: string; key: Buffer } | undefined;
+
+/** 簽章金鑰由 PIN 經 scrypt 拉伸後衍生，即使工作階段 cookie 外洩也無法低成本離線猜 PIN。 */
+function sessionKey(pin: string): Buffer {
+  if (cachedKey?.pin !== pin) {
+    cachedKey = { pin, key: scryptSync(pin, "bni-host-session-v2", 32) };
+  }
+  return cachedKey.key;
+}
+
 function sign(payload: string, secret: string): string {
-  return createHmac("sha256", secret).update(payload).digest("base64url");
+  return createHmac("sha256", sessionKey(secret)).update(payload).digest("base64url");
 }
 
 export function mintHostSession(now = Date.now()): string | null {
