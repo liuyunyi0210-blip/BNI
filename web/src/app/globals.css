@@ -386,6 +386,19 @@ th { color: var(--muted); font-size: 12px; font-weight: 700; }
 
 .card-list.is-loading { opacity: 0.55; }
 
+/* 公開型錄：允許閱讀，但降低直接選取／複製文字 */
+.no-copy,
+.roster-guard .member-card {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.roster-guard .roster-search {
+  -webkit-user-select: text;
+  user-select: text;
+}
+
 .member-card {
   display: flex;
   flex-direction: column;

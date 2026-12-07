@@ -9,7 +9,6 @@ import {
   appendRateCookie,
   clearFailures,
   clientLimitKey,
-  globalLimitKey,
   isLocked,
   lockRemainingMs,
   rateIdentity,
@@ -22,9 +21,8 @@ export const dynamic = "force-dynamic";
 
 const LOGIN_WINDOW_MS = 15 * 60 * 1000;
 const LOGIN_MAX_PER_WINDOW = 20;
-const LOGIN_GLOBAL_MAX = 40;
+const LOGIN_GLOBAL_MAX = 80;
 const LOGIN_MAX_FAILS = 5;
-const LOGIN_GLOBAL_MAX_FAILS = 15;
 const LOGIN_LOCK_MS = 30 * 60 * 1000;
 
 function headersFor(identity: ReturnType<typeof rateIdentity>, extraCookies: string[] = []) {
@@ -37,17 +35,14 @@ function headersFor(identity: ReturnType<typeof rateIdentity>, extraCookies: str
 export async function POST(request: Request) {
   const identity = rateIdentity(request);
   const personalKey = clientLimitKey(identity.id, "host-login");
-  const globalKey = globalLimitKey("host-login");
 
   const configError = hostPinConfigError();
   if (configError) {
     return Response.json({ error: configError }, { status: 503, headers: headersFor(identity) });
   }
 
-  if (isLocked(personalKey) || isLocked(globalKey)) {
-    const mins = Math.ceil(
-      Math.max(lockRemainingMs(personalKey), lockRemainingMs(globalKey)) / 60000,
-    );
+  if (isLocked(personalKey)) {
+    const mins = Math.ceil(lockRemainingMs(personalKey) / 60000);
     return Response.json(
       { error: `嘗試過多，請約 ${Math.max(mins, 1)} 分鐘後再試` },
       { status: 429, headers: headersFor(identity) },
@@ -75,30 +70,24 @@ export async function POST(request: Request) {
   }
 
   if (!verifyHostPin(String(body.pin || ""))) {
+    // 只鎖這個訪客身分，避免一人輸錯鎖死全站主辦登入
     const personal = recordAuthFailure(personalKey, {
       maxFails: LOGIN_MAX_FAILS,
       lockMs: LOGIN_LOCK_MS,
       windowMs: LOGIN_WINDOW_MS,
     });
-    const global = recordAuthFailure(globalKey, {
-      maxFails: LOGIN_GLOBAL_MAX_FAILS,
-      lockMs: LOGIN_LOCK_MS,
-      windowMs: LOGIN_WINDOW_MS,
-    });
-    const locked = personal.locked || global.locked;
     await sleep(500 + Math.min(personal.fails, 5) * 400);
     return Response.json(
       {
-        error: locked
-          ? "嘗試過多，主辦登入已暫時鎖定 30 分鐘"
+        error: personal.locked
+          ? "嘗試過多，此裝置主辦登入已暫時鎖定 30 分鐘"
           : "主辦密碼不正確",
       },
-      { status: locked ? 429 : 401, headers: headersFor(identity) },
+      { status: personal.locked ? 429 : 401, headers: headersFor(identity) },
     );
   }
 
   clearFailures(personalKey);
-  clearFailures(globalKey);
   const token = mintHostSession();
   if (!token) {
     return Response.json(
