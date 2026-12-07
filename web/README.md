@@ -6,6 +6,7 @@
   - Private／Team：可用 Cursor 身分；Team 需 **admin**，或信箱在 `HOST_EMAILS`（逗號分隔）
 - 範本：`/samples/members-template.csv`（假資料）
 - 大芯名單：repo 根目錄 `data/daxin-roster.csv`（不隨 App 發布）；主辦登入後到「匯入」上傳即可寫入資料庫
+- 大展名單：repo 根目錄 `data/dazhan-roster.csv`（自 2026-10-01 大展白金分會會員簡介抽出，不隨 App 發布）；同樣由主辦匯入
 - 現場組別／回饋：仍用結果碼，訪客不必登入
 
 本地開發使用 PGlite。發布到 Cursor Apps 時會建立 Postgres，並在 build 跑 migrations。
