@@ -33,7 +33,7 @@ export default function HomePage() {
         <div>
           <p className="mark">BNI</p>
           <h1>現場媒合 · 訪客區</h1>
-          <p className="sub">未登入可查看分會人數、登錄媒合資料、打開自己的組別；完整名單與管理請從主辦入口登入。</p>
+          <p className="sub">未登入可查看公開型錄、登錄媒合資料、打開自己的組別；主辦管理請從右上角入口登入。</p>
         </div>
         <PublicNav current="home" />
       </header>
@@ -57,9 +57,9 @@ export default function HomePage() {
       </nav>
 
       <section className="section-head" aria-labelledby="directory-title">
-        <p className="kicker">會員名單</p>
+        <p className="kicker">公開型錄</p>
         <h2 id="directory-title">會員列表</h2>
-        <p className="hint">訪客只看分會人數；主辦登入後可看完整名單並篩選。</p>
+        <p className="hint">公開顯示姓名、分會、公司、行業與資源名片欄；不含電話與信箱。可用分會或關鍵字篩選。</p>
       </section>
 
       <MemberDirectory />

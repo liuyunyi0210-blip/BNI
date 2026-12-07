@@ -1684,7 +1684,7 @@
       }
       chapterRosterLoading = true;
       try {
-        const res = await fetch("/api/members?admin=1", { credentials: "same-origin" });
+        const res = await fetch("/api/members?limit=100", { credentials: "same-origin" });
         const data = await res.json().catch(function () { return {}; });
         if (!res.ok) throw new Error(data && data.error ? data.error : "讀取分會名單失敗");
         CHAPTER = Array.isArray(data.members) ? data.members.map(function (row) {
@@ -1692,7 +1692,7 @@
         }).filter(function (row) { return row[0]; }) : [];
         saveChapterRoster(CHAPTER);
       } catch (error) {
-        if (!statusMessage) statusMessage = "既有名單僅主辦登入後可載入，仍可手動加入或掃資料碼。";
+        if (!statusMessage) statusMessage = "讀不到既有名單，仍可手動加入或掃資料碼。";
       } finally {
         chapterRosterLoaded = true;
         chapterRosterLoading = false;

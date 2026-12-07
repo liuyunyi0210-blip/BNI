@@ -1,4 +1,4 @@
-import { countMembersByChapter, createMember, listMembers } from "../../../lib/members";
+import { createMember, listMembers, listPublicMembers } from "../../../lib/members";
 import { requireAdmin } from "../../../lib/auth";
 import {
   appendRateCookie,
@@ -11,6 +11,11 @@ export const dynamic = "force-dynamic";
 const PUBLIC_LIST_WINDOW_MS = 60 * 1000;
 const PUBLIC_LIST_MAX_PER_MINUTE = 12;
 const PUBLIC_LIST_GLOBAL_MAX_PER_MINUTE = 240;
+
+function readNumber(value: string | null, fallback: number) {
+  const num = Number(value);
+  return Number.isFinite(num) ? num : fallback;
+}
 
 export async function GET(request: Request) {
   const url = new URL(request.url);
@@ -38,14 +43,20 @@ export async function GET(request: Request) {
     appendRateCookie(headers, identity);
     return Response.json({ error: "查詢過於頻繁，請稍後再試" }, { status: 429, headers });
   }
-  const summary = await countMembersByChapter();
+  const q = url.searchParams.get("q") || undefined;
+  const chapter = url.searchParams.get("chapter") || undefined;
+  const limit = Math.max(1, Math.min(100, readNumber(url.searchParams.get("limit"), 50)));
+  const offset = Math.max(0, readNumber(url.searchParams.get("offset"), 0));
+  const rows = await listPublicMembers({ q, chapter, limit, offset });
+  const members = rows.slice(0, limit);
+  const hasMore = rows.length > limit;
   const headers = new Headers({ "cache-control": "no-store" });
   appendRateCookie(headers, identity);
   return Response.json(
     {
-      public: true,
-      total: summary.reduce((sum, row) => sum + row.count, 0),
-      chapters: summary,
+      members,
+      hasMore,
+      nextOffset: hasMore ? offset + members.length : null,
       sample: !process.env.DATABASE_URL,
     },
     { headers },
