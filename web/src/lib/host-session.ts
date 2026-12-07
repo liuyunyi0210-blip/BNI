@@ -2,8 +2,8 @@ import { createHmac, scryptSync, timingSafeEqual } from "node:crypto";
 
 export const HOST_COOKIE = "bni_host";
 const TTL_MS = 4 * 60 * 60 * 1000;
-/** 主辦密碼至少 10 字，避免短 PIN 被暴力猜測。 */
-export const HOST_PIN_MIN_LENGTH = 10;
+/** 主辦密碼最短長度（Secrets 的 HOST_PIN）。 */
+export const HOST_PIN_MIN_LENGTH = 4;
 
 function pinSecret(): string {
   return process.env.HOST_PIN?.trim() || "";
