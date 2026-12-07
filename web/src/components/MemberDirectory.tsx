@@ -79,8 +79,17 @@ export function MemberDirectory() {
 
   const filtered = Boolean(debouncedQ || chapter);
 
+  function blockClipboard(event: { preventDefault(): void }) {
+    event.preventDefault();
+  }
+
   return (
-    <div className="grid">
+    <div
+      className="grid roster-guard"
+      onCopy={blockClipboard}
+      onCut={blockClipboard}
+      onContextMenu={blockClipboard}
+    >
       {sample ? (
         <p className="callout">目前是本機示範資料庫（尚未連正式 Postgres）。發布後名單會持久保存。</p>
       ) : null}
@@ -98,6 +107,7 @@ export function MemberDirectory() {
             value={q}
             onChange={(e) => setQ(e.target.value)}
             placeholder="姓名、公司、行業、資源"
+            className="roster-search"
           />
         </label>
         <div className="filter-chips" role="group" aria-label="分會篩選">
@@ -141,11 +151,11 @@ export function MemberDirectory() {
       ) : null}
 
       {members.length > 0 ? (
-        <div className={`card-list${loading ? " is-loading" : ""}`}>
+        <div className={`card-list no-copy${loading ? " is-loading" : ""}`} aria-label="會員公開型錄">
           {members.map((member) => {
             const sub = [member.industry, member.company].filter(Boolean).join(" · ");
             return (
-              <article key={member.id} className="member-card">
+              <article key={member.id} className="member-card no-copy">
                 <header className="member-head">
                   <span className="avatar" aria-hidden="true">
                     {member.name.slice(0, 1)}

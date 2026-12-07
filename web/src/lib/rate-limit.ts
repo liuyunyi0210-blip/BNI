@@ -105,25 +105,12 @@ export type RateIdentity = {
   setCookie?: string;
 };
 
-function requestFingerprint(request: Request): string | null {
-  const forwarded = (request.headers.get("x-forwarded-for") || "")
-    .split(",")[0]
-    ?.trim();
-  const realIp = (request.headers.get("x-real-ip") || "").trim();
-  const ua = (request.headers.get("user-agent") || "").trim();
-  const lang = (request.headers.get("accept-language") || "").trim();
-  const source = [forwarded, realIp, ua, lang].filter(Boolean).join("|");
-  if (!source) return null;
-  return `fp_${sign(`fp.${source}`).slice(0, 32)}`;
-}
-
-/** 取得（或簽發）伺服器簽章身分；無 cookie 時退回請求指紋。 */
+/** 取得（或簽發）伺服器簽章身分。限速鍵只用簽章 cookie，不採信可偽造的轉發 IP／UA。 */
 export function rateIdentity(request: Request): RateIdentity {
   const existing = verifyRateCookie(readCookie(request, RATE_COOKIE));
   if (existing) return { id: existing };
-  const fingerprint = requestFingerprint(request);
   const token = mintRateCookie();
-  return { id: fingerprint || verifyRateCookie(token)!, setCookie: token };
+  return { id: verifyRateCookie(token)!, setCookie: token };
 }
 
 export function appendRateCookie(headers: Headers, identity: RateIdentity) {
