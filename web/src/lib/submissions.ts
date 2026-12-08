@@ -20,7 +20,8 @@ export type Submission = {
   reviewed_at: string | null;
 };
 
-export const PENDING_CAP = 200;
+/** 待審佇列上限：避免匿名灌爆導致正常報名全被擋。 */
+export const PENDING_CAP = 50;
 const PENDING_TTL_DAYS = 30;
 
 /** 對外統一錯誤，避免洩漏「是否已在正式名單／是否已有待審」。 */
