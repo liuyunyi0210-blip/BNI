@@ -7,6 +7,7 @@ create table if not exists match_sessions (
   modes_json jsonb not null default '[]'::jsonb,
   plan_json jsonb not null default '{}'::jsonb,
   roster_json jsonb not null default '[]'::jsonb,
+  tokens_json jsonb not null default '{}'::jsonb,
   created_at timestamptz not null default now()
 );
 

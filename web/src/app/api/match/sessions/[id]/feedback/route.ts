@@ -1,3 +1,4 @@
+import { requireAdmin } from "../../../../../../lib/auth";
 import {
   addHostFeedbackEdges,
   clearMatchFeedback,
@@ -22,10 +23,14 @@ function headersFor(identity: ReturnType<typeof rateIdentity>) {
   return headers;
 }
 
+/** 主持讀取引薦統計：需主辦登入。 */
 export async function GET(
   request: Request,
   context: { params: Promise<{ id: string }> },
 ) {
+  const admin = await requireAdmin(request);
+  if (admin instanceof Response) return admin;
+
   const identity = rateIdentity(request);
   if (
     rateLimitExceededPair(identity.id, "match-feedback-get", {
@@ -66,6 +71,7 @@ export async function POST(
   const { id } = await context.params;
   let body: {
     name?: string;
+    token?: string;
     entries?: MatchFeedbackEntry[];
     edges?: MatchFeedbackEdge[];
     source?: string;
@@ -77,6 +83,8 @@ export async function POST(
   }
 
   if (body.source === "host" && Array.isArray(body.edges)) {
+    const admin = await requireAdmin(request);
+    if (admin instanceof Response) return admin;
     const result = await addHostFeedbackEdges(id, body.edges);
     if ("error" in result) {
       return Response.json({ error: result.error }, { status: 404, headers: headersFor(identity) });
@@ -85,19 +93,29 @@ export async function POST(
   }
 
   const name = String(body.name || "").trim();
+  const token = String(body.token || "").trim();
   const entries = Array.isArray(body.entries) ? body.entries : [];
-  const result = await replaceReporterFeedback(id, name, entries);
+  const result = await replaceReporterFeedback(id, name, token, entries);
   if ("error" in result) {
-    const status = result.error === "找不到這場媒合" ? 404 : 400;
+    const status =
+      result.error === "找不到這場媒合"
+        ? 404
+        : result.error === "同步憑證無效" || result.error === "缺少個人同步憑證"
+          ? 401
+          : 400;
     return Response.json({ error: result.error }, { status, headers: headersFor(identity) });
   }
   return Response.json({ ok: true, ...result }, { status: 200, headers: headersFor(identity) });
 }
 
+/** 清空引薦：需主辦登入。 */
 export async function DELETE(
   request: Request,
   context: { params: Promise<{ id: string }> },
 ) {
+  const admin = await requireAdmin(request);
+  if (admin instanceof Response) return admin;
+
   const identity = rateIdentity(request);
   if (
     rateLimitExceededPair(identity.id, "match-feedback-clear", {

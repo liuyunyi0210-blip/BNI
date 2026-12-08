@@ -1,3 +1,4 @@
+import { requireAdmin } from "../../../../lib/auth";
 import { createMatchSession, normalizeModes } from "../../../../lib/match-sessions";
 import {
   appendRateCookie,
@@ -15,8 +16,11 @@ function headersFor(identity: ReturnType<typeof rateIdentity>) {
   return headers;
 }
 
-/** 建立現場媒合場次，供會員組別頁自動同步引薦。 */
+/** 主辦建立現場媒合場次，並取得每位出席者的同步 token。 */
 export async function POST(request: Request) {
+  const admin = await requireAdmin(request);
+  if (admin instanceof Response) return admin;
+
   const identity = rateIdentity(request);
   if (
     rateLimitExceededPair(identity.id, "match-session-create", {
@@ -62,7 +66,12 @@ export async function POST(request: Request) {
   });
 
   return Response.json(
-    { ok: true, id: created.id, modes: normalizeModes(body.modes, rounds) },
+    {
+      ok: true,
+      id: created.id,
+      modes: normalizeModes(body.modes, rounds),
+      tokens: created.tokens,
+    },
     { status: 201, headers: headersFor(identity) },
   );
 }

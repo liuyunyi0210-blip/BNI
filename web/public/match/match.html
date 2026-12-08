@@ -1636,14 +1636,22 @@
       return qr.createSvgTag({ cellSize: 4, margin: 8, scalable: true });
     }
 
+    function memberTokenFor(name, plan) {
+      const who = clean(name);
+      const bag = (plan && plan.memberTokens) || {};
+      return clean(bag[who] || "");
+    }
+
     function resultUrl(card, sessionId) {
-      const sid = clean(sessionId || (loadPlan() && loadPlan().sessionId) || activeSessionId || "");
+      const plan = loadPlan();
+      const sid = clean(sessionId || (plan && plan.sessionId) || activeSessionId || "");
+      const token = clean((card && card.memberToken) || memberTokenFor(card && card.name, plan) || "");
       let payload = Match.encodePersonal(card, true);
-      let hash = "#p=" + payload + (sid ? "&s=" + encodeURIComponent(sid) : "");
+      let hash = "#p=" + payload + (sid ? "&s=" + encodeURIComponent(sid) : "") + (token ? "&t=" + encodeURIComponent(token) : "");
       let url = absHash(hash);
       if (url.length > 1100) {
         payload = Match.encodePersonal(card, false);
-        hash = "#p=" + payload + (sid ? "&s=" + encodeURIComponent(sid) : "");
+        hash = "#p=" + payload + (sid ? "&s=" + encodeURIComponent(sid) : "") + (token ? "&t=" + encodeURIComponent(token) : "");
         url = absHash(hash);
       }
       return url;
@@ -1659,7 +1667,14 @@
         const q = new URLSearchParams(body);
         if (q.has("j")) return { type: "ingest", payload: q.get("j") || "" };
         if (q.has("f")) return { type: "feedback", payload: q.get("f") || "" };
-        if (q.has("p")) return { type: "personal", payload: q.get("p") || "", sessionId: q.get("s") || "" };
+        if (q.has("p")) {
+          return {
+            type: "personal",
+            payload: q.get("p") || "",
+            sessionId: q.get("s") || "",
+            memberToken: q.get("t") || ""
+          };
+        }
       }
       return { type: "home" };
     }
@@ -1700,8 +1715,16 @@
         })
       });
       const data = await res.json().catch(function () { return {}; });
-      if (!res.ok) throw new Error(data.error || "無法建立同步場次");
-      return data.id;
+      if (!res.ok) {
+        if (res.status === 401 || res.status === 403) {
+          throw new Error("請先主辦登入後再媒合，才能開啟自動同步");
+        }
+        throw new Error(data.error || "無法建立同步場次");
+      }
+      return {
+        id: data.id,
+        tokens: data.tokens && typeof data.tokens === "object" ? data.tokens : {}
+      };
     }
 
     async function pullSessionFeedback(sessionId, redraw) {
@@ -1712,6 +1735,9 @@
           credentials: "same-origin"
         });
         const data = await res.json().catch(function () { return {}; });
+        if (res.status === 401 || res.status === 403) {
+          throw new Error("請先主辦登入後再同步引薦統計");
+        }
         if (!res.ok) throw new Error(data.error || "無法同步引薦");
         saveHostFeedback({
           edges: Array.isArray(data.edges) ? data.edges : [],
@@ -1728,9 +1754,16 @@
     }
 
     async function pushMemberFeedback(card, sessionId) {
-      const sid = clean(sessionId || activeSessionId);
+      const sid = clean(sessionId || activeSessionId || (card && card.sessionId));
+      const token = clean((card && card.memberToken) || "");
       if (!sid || !card || !card.name) {
         syncStatus = sid ? "" : "這場尚未建立同步場次，請主持重新媒合。";
+        return;
+      }
+      if (!token) {
+        syncStatus = "這張組別缺少個人同步憑證，請主持重新媒合後再掃結果碼。";
+        const tipMissing = document.querySelector("[data-sync-status]");
+        if (tipMissing) tipMissing.textContent = syncStatus;
         return;
       }
       const report = collectMemberFeedbackReport(card);
@@ -1740,7 +1773,7 @@
           method: "POST",
           credentials: "same-origin",
           headers: { "content-type": "application/json" },
-          body: JSON.stringify({ name: report.name, entries: report.entries })
+          body: JSON.stringify({ name: report.name, token: token, entries: report.entries })
         });
         const data = await res.json().catch(function () { return {}; });
         if (!res.ok) throw new Error(data.error || "同步失敗");
@@ -2066,7 +2099,7 @@
       const modeFields = Array.from({ length: settings.rounds }, function (_, index) {
         return `<label class="field">第 ${index + 1} 輪評分<select name="mode${index + 1}" data-mode-round="${index}">${modeOptionsHtml(modes[index])}</select></label>`;
       }).join("");
-      return `<section class="panel"><p class="kicker">官方媒合</p><h2>人數、輪數與評分</h2><ol class="steps"><li>從主辦後台載入名單，或掃會員資料碼。</li><li>設定每組人數、輪數，並為每一輪選評分機制。</li><li>開始媒合後會自動建立同步場次；會員勾選引薦會即時同步到主持統計。</li><li>先投影給全場，再把結果碼投到會員手機。</li></ol><form data-action="match"><label class="field">每組人數<input id="group-size" name="groupSize" type="number" min="2" max="8" value="${settings.groupSize}"></label><label class="field">輪數<input id="round-count" name="rounds" type="number" min="1" max="4" value="${settings.rounds}"></label><div class="stack">${modeFields}</div><p class="hint">三種機制可混搭：最近資源媒合（有／想要互補）、產業鏈機會（同產業鏈優先）、同客群（目標客戶接近）。領導幹部仍會分散當組長，下一輪盡量換人。</p>${need ? `<p class="hint">還有 ${need} 人沒填想要的資源，這些人會依行業錯開來排。</p>` : ""}<button class="primary" type="submit" ${roster.length < 2 ? "disabled" : ""}>${matchLabel}</button></form>${plan && plan.sessionId ? `<p class="hint">本場同步代碼：${esc(plan.sessionId)}</p>` : ""}${stale ? `<p class="callout">名單或資源已改過。請重新媒合，再讓會員重掃結果碼。</p>` : ""}</section>`;
+      return `<section class="panel"><p class="kicker">官方媒合</p><h2>人數、輪數與評分</h2><ol class="steps"><li>請先主辦登入，再從後台載入名單或掃會員資料碼。</li><li>設定每組人數、輪數，並為每一輪選評分機制。</li><li>開始媒合後會建立同步場次；每位會員的結果碼含個人憑證，勾選引薦才會同步。</li><li>先投影給全場，再把結果碼投到會員手機。</li></ol><form data-action="match"><label class="field">每組人數<input id="group-size" name="groupSize" type="number" min="2" max="8" value="${settings.groupSize}"></label><label class="field">輪數<input id="round-count" name="rounds" type="number" min="1" max="4" value="${settings.rounds}"></label><div class="stack">${modeFields}</div><p class="hint">三種機制可混搭：最近資源媒合（有／想要互補）、產業鏈機會（同產業鏈優先）、同客群（目標客戶接近）。領導幹部仍會分散當組長，下一輪盡量換人。</p>${need ? `<p class="hint">還有 ${need} 人沒填想要的資源，這些人會依行業錯開來排。</p>` : ""}<button class="primary" type="submit" ${roster.length < 2 ? "disabled" : ""}>${matchLabel}</button></form>${plan && plan.sessionId ? `<p class="hint">本場已開啟同步（場次已建立）。</p>` : ""}${stale ? `<p class="callout">名單或資源已改過。請重新媒合，再讓會員重掃結果碼。</p>` : ""}</section>`;
     }
 
     function resultHtml(plan, roster, stale) {
@@ -2232,7 +2265,7 @@
       return `<p class="kicker">第 ${showRound + 1} 輪，共 ${plan.roundGroups.length} 輪。組號就是桌號。</p><div class="board">${cards}</div><div class="round-switch"><button type="button" data-action="round-step" data-step="-1">上一輪</button>${plan.roundGroups.map(function (_, index) { return `<button type="button" data-action="set-round" data-round="${index}" aria-pressed="${index === showRound}">第 ${index + 1} 輪</button>`; }).join("")}<button type="button" data-action="round-step" data-step="1">下一輪</button><button type="button" data-action="panel" data-panel="board">離開投影</button></div>`;
     }
 
-    function renderPersonal(payload, preview, sessionId) {
+    function renderPersonal(payload, preview, sessionId, memberToken) {
       let card;
       try { card = Match.decodePersonal(decodeURIComponent(payload)); }
       catch (error) {
@@ -2250,6 +2283,7 @@
       } else if (card.sessionId) {
         activeSessionId = clean(card.sessionId);
       }
+      if (memberToken) card.memberToken = clean(memberToken);
       if (!preview) localStorage.setItem(STORE.card, JSON.stringify(card));
       document.body.classList.add("focus-result");
       document.body.classList.remove("projecting", "awarding");
@@ -2268,10 +2302,14 @@
       const warn = !preview && me && me.name !== card.name ? `<p class="callout">這張卡是 ${esc(card.name)}。若不是你，請掃自己的名字。</p>` : "";
       const saved = preview ? {} : loadRoundFeedback(card.name, index);
       const sid = clean(card.sessionId || activeSessionId || "");
+      const hasToken = Boolean(clean(card.memberToken || ""));
+      const syncHint = !sid
+        ? "這張組別沒有同步場次，請主持重新媒合後再掃"
+        : (hasToken ? "勾選後會自動同步" : "缺少個人同步憑證，請主持重新媒合後再掃結果碼");
       const feedback = !preview && round.mates.length ? `<div class="feedback-block"><h2>這一輪的引薦回饋</h2><p class="hint">對同組的人勾選即可，可複選。勾選後會自動同步給主持，不用再產生回饋碼。</p>${round.mates.map(function (mate) {
         const row = saved[mate.name] || {};
         return `<div class="feedback-mate" data-mate="${esc(mate.name)}"><strong>${esc(mate.name)}</strong><div class="feedback-flags"><label><input type="checkbox" data-fb="giveNetwork" data-card="${esc(card.name)}" data-round="${index}" data-mate="${esc(mate.name)}"${row.giveNetwork ? " checked" : ""}>我有提供人脈引薦</label><label><input type="checkbox" data-fb="recvNetwork" data-card="${esc(card.name)}" data-round="${index}" data-mate="${esc(mate.name)}"${row.recvNetwork ? " checked" : ""}>我有收到人脈引薦</label><label><input type="checkbox" data-fb="giveBusiness" data-card="${esc(card.name)}" data-round="${index}" data-mate="${esc(mate.name)}"${row.giveBusiness ? " checked" : ""}>我有提供商機引薦</label><label><input type="checkbox" data-fb="recvBusiness" data-card="${esc(card.name)}" data-round="${index}" data-mate="${esc(mate.name)}"${row.recvBusiness ? " checked" : ""}>我有收到商機引薦</label></div></div>`;
-      }).join("")}<p class="hint" data-sync-status>${esc(syncStatus || (sid ? "勾選後會自動同步" : "這張組別沒有同步場次，請主持重新媒合後再掃"))}</p></div>` : "";
+      }).join("")}<p class="hint" data-sync-status>${esc(syncStatus || syncHint)}</p></div>` : "";
       const memberActions = preview
         ? `<button class="text-btn" type="button" data-action="panel" data-panel="phone">返回主持</button>`
         : `<div class="actions"><button class="text-btn" type="button" data-action="go" data-hash="">回到首頁</button><button class="text-btn" type="button" data-action="clear-card">這不是我的組別</button></div>`;
@@ -2315,7 +2353,9 @@
         result.modes = settings.modes;
         result.at = Date.now();
         try {
-          result.sessionId = await createSessionForPlan(result, roster, settings);
+          const created = await createSessionForPlan(result, roster, settings);
+          result.sessionId = created.id;
+          result.memberTokens = created.tokens || {};
           activeSessionId = result.sessionId;
           saveHostFeedback({ edges: [], reporters: [] });
           statusMessage = result.singleGroup
@@ -2323,6 +2363,7 @@
             : "分組完成，已開啟引薦自動同步。可以投影，或把結果碼給會員掃。";
         } catch (syncError) {
           result.sessionId = "";
+          result.memberTokens = {};
           statusMessage = (result.singleGroup ? "人數只夠一組，已排成 1 輪。" : "分組完成。") + "但同步場次建立失敗：" + (syncError.message || "請稍後重試");
         }
         savePlan(result);
@@ -2366,7 +2407,7 @@
       const parsed = parseAppHash();
       if (parsed.type === "ingest") return renderIngest(parsed.payload);
       if (parsed.type === "feedback") return renderFeedbackIngest(parsed.payload);
-      if (parsed.type === "personal") return renderPersonal(parsed.payload, false, parsed.sessionId);
+      if (parsed.type === "personal") return renderPersonal(parsed.payload, false, parsed.sessionId, parsed.memberToken);
       if (parsed.type === "member") return renderMember();
       if (parsed.type === "host") return renderHost();
       stopFeedbackPoll();
@@ -2407,9 +2448,10 @@
         if (!card || !card.rounds || !card.rounds.length) return;
         showRound = 0;
         const sid = clean(card.sessionId || activeSessionId || "");
+        const token = clean(card.memberToken || "");
         go("#p=" + Match.encodePersonal(card, Boolean(card.rounds.some(function (round) {
           return round.mates.some(function (mate) { return mate.company; });
-        }))) + (sid ? "&s=" + encodeURIComponent(sid) : ""));
+        }))) + (sid ? "&s=" + encodeURIComponent(sid) : "") + (token ? "&t=" + encodeURIComponent(token) : ""));
         return;
       }
       if (action === "clear-card") {
@@ -2444,7 +2486,14 @@
           fetch("/api/match/sessions/" + encodeURIComponent(plan.sessionId) + "/feedback", {
             method: "DELETE",
             credentials: "same-origin"
-          }).then(function () { clearLocal(); }).catch(function () { clearLocal(); });
+          }).then(async function (res) {
+            if (res.status === 401 || res.status === 403) {
+              statusMessage = "請先主辦登入後再清空伺服器統計；已先清本機";
+              clearLocal();
+              return;
+            }
+            clearLocal();
+          }).catch(function () { clearLocal(); });
           return;
         }
         clearLocal();
@@ -2775,6 +2824,9 @@
             body: JSON.stringify({ source: "host", edges: incoming })
           }).then(function (res) { return res.json().then(function (data) { return { res: res, data: data }; }); })
             .then(function (pack) {
+              if (pack.res.status === 401 || pack.res.status === 403) {
+                throw new Error("請先主辦登入後再補登引薦");
+              }
               if (!pack.res.ok) throw new Error(pack.data.error || "無法同步");
               applyLocal(pack.data.edges || [], pack.data.reporters || [], pack.data.added || 0);
             })

@@ -1,4 +1,4 @@
-import { randomBytes } from "node:crypto";
+import { randomBytes, timingSafeEqual } from "node:crypto";
 import { sql } from "./db";
 
 export const MATCH_MODES = ["resource", "chain", "clients"] as const;
@@ -26,6 +26,13 @@ function clean(text: unknown, max = 40): string {
     .replace(/\s+/g, " ")
     .trim()
     .slice(0, max);
+}
+
+function safeEqualText(expected: string, provided: string): boolean {
+  const a = Buffer.from(String(expected || ""), "utf8");
+  const b = Buffer.from(String(provided || ""), "utf8");
+  if (a.length === 0 || a.length !== b.length) return false;
+  return timingSafeEqual(a, b);
 }
 
 export function normalizeMode(value: unknown): MatchMode {
@@ -60,6 +67,19 @@ function edgesFromEntries(reporter: string, entries: MatchFeedbackEntry[]): Matc
   return edges;
 }
 
+function parseJsonRecord(raw: unknown): Record<string, string> {
+  if (!raw) return {};
+  const value = typeof raw === "string" ? (JSON.parse(raw) as unknown) : raw;
+  if (!value || typeof value !== "object" || Array.isArray(value)) return {};
+  const out: Record<string, string> = {};
+  for (const [key, token] of Object.entries(value as Record<string, unknown>)) {
+    const name = clean(key, 20);
+    const text = clean(token, 64);
+    if (name && text) out[name] = text;
+  }
+  return out;
+}
+
 export async function createMatchSession(input: {
   title?: string;
   groupSize: number;
@@ -67,17 +87,23 @@ export async function createMatchSession(input: {
   modes: unknown;
   plan: unknown;
   roster: unknown;
-}): Promise<{ id: string }> {
+}): Promise<{ id: string; tokens: Record<string, string> }> {
   const id = randomBytes(18).toString("base64url");
   const groupSize = Math.max(2, Math.min(8, Number(input.groupSize) || 4));
   const rounds = Math.max(1, Math.min(8, Number(input.rounds) || 3));
   const modes = normalizeModes(input.modes, rounds);
   const roster = Array.isArray(input.roster)
-    ? input.roster.map((name) => clean(name, 20)).filter(Boolean)
+    ? Array.from(
+        new Set(input.roster.map((name) => clean(name, 20)).filter(Boolean)),
+      )
     : [];
+  const tokens: Record<string, string> = {};
+  for (const name of roster) {
+    tokens[name] = randomBytes(18).toString("base64url");
+  }
   await sql(
-    `insert into match_sessions (id, title, group_size, rounds, modes_json, plan_json, roster_json)
-     values ($1, $2, $3, $4, $5::jsonb, $6::jsonb, $7::jsonb)`,
+    `insert into match_sessions (id, title, group_size, rounds, modes_json, plan_json, roster_json, tokens_json)
+     values ($1, $2, $3, $4, $5::jsonb, $6::jsonb, $7::jsonb, $8::jsonb)`,
     [
       id,
       clean(input.title, 80),
@@ -86,11 +112,13 @@ export async function createMatchSession(input: {
       JSON.stringify(modes),
       JSON.stringify(input.plan ?? {}),
       JSON.stringify(roster),
+      JSON.stringify(tokens),
     ],
   );
-  return { id };
+  return { id, tokens };
 }
 
+/** 公開場次摘要：不含 tokens。 */
 export async function getMatchSession(id: string) {
   const sid = clean(id, 64);
   if (!sid) return null;
@@ -122,6 +150,36 @@ export async function getMatchSession(id: string) {
     roster: Array.isArray(roster) ? roster.map((name) => clean(name, 20)).filter(Boolean) : [],
     createdAt: row.created_at,
   };
+}
+
+async function loadSessionTokens(sessionId: string): Promise<Record<string, string> | null> {
+  const sid = clean(sessionId, 64);
+  if (!sid) return null;
+  const rows = await sql<{ tokens_json: unknown }>(
+    `select tokens_json from match_sessions where id = $1 limit 1`,
+    [sid],
+  );
+  if (!rows[0]) return null;
+  return parseJsonRecord(rows[0].tokens_json);
+}
+
+export async function verifyMemberToken(
+  sessionId: string,
+  reporter: string,
+  token: string,
+): Promise<{ ok: true; name: string } | { error: string }> {
+  const session = await getMatchSession(sessionId);
+  if (!session) return { error: "找不到這場媒合" };
+  const who = clean(reporter, 20);
+  const provided = clean(token, 64);
+  if (!who) return { error: "請填姓名" };
+  if (!provided) return { error: "缺少個人同步憑證" };
+  if (!session.roster.includes(who)) return { error: "這個人不在本場名單" };
+  const tokens = await loadSessionTokens(session.id);
+  if (!tokens) return { error: "找不到這場媒合" };
+  const expected = tokens[who] || "";
+  if (!safeEqualText(expected, provided)) return { error: "同步憑證無效" };
+  return { ok: true, name: who };
 }
 
 export async function listMatchFeedback(sessionId: string) {
@@ -158,27 +216,24 @@ export async function listMatchFeedback(sessionId: string) {
 export async function replaceReporterFeedback(
   sessionId: string,
   reporter: string,
+  token: string,
   entries: MatchFeedbackEntry[],
 ) {
-  const session = await getMatchSession(sessionId);
-  if (!session) return { error: "找不到這場媒合" as const };
-  const who = clean(reporter, 20);
-  if (!who) return { error: "請填姓名" as const };
-  if (!session.roster.includes(who) && who !== "__host__") {
-    return { error: "這個人不在本場名單" as const };
-  }
+  const verified = await verifyMemberToken(sessionId, reporter, token);
+  if ("error" in verified) return verified;
+  const who = verified.name;
 
   const edges = edgesFromEntries(who, entries);
-  await sql(`delete from match_feedback where session_id = $1 and reporter = $2`, [session.id, who]);
+  await sql(`delete from match_feedback where session_id = $1 and reporter = $2`, [sessionId, who]);
   for (const edge of edges) {
     await sql(
       `insert into match_feedback (session_id, reporter, round, giver, receiver, kind)
        values ($1, $2, $3, $4, $5, $6)
        on conflict (session_id, round, giver, receiver, kind) do nothing`,
-      [session.id, who, edge.round, edge.giver, edge.receiver, edge.kind],
+      [sessionId, who, edge.round, edge.giver, edge.receiver, edge.kind],
     );
   }
-  return listMatchFeedback(session.id);
+  return listMatchFeedback(sessionId);
 }
 
 export async function addHostFeedbackEdges(sessionId: string, edges: MatchFeedbackEdge[]) {
