@@ -80,7 +80,7 @@ export function HostMatchPanel() {
           <input
             type="number"
             min={2}
-            max={12}
+            max={8}
             value={groupSize}
             onChange={(e) => setGroupSize(Number(e.target.value) || 4)}
           />
