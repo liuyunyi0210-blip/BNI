@@ -2,8 +2,24 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "大芯分會 · 會員資料庫",
-  description: "BNI 大芯分會會員前後台與現場媒合資料庫",
+  title: {
+    default: "會員媒合系統",
+    template: "%s · 會員媒合系統",
+  },
+  description: "BNI 會員媒合系統：登錄資源、公開型錄與現場分組媒合",
+  applicationName: "會員媒合系統",
+  openGraph: {
+    title: "會員媒合系統",
+    description: "BNI 會員媒合系統：登錄資源、公開型錄與現場分組媒合",
+    siteName: "會員媒合系統",
+    locale: "zh_TW",
+    type: "website",
+  },
+  twitter: {
+    card: "summary",
+    title: "會員媒合系統",
+    description: "BNI 會員媒合系統：登錄資源、公開型錄與現場分組媒合",
+  },
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

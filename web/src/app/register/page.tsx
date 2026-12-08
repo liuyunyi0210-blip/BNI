@@ -1,5 +1,11 @@
+import type { Metadata } from "next";
 import { PublicNav } from "../../components/PublicNav";
 import { RegisterForm } from "../../components/RegisterForm";
+
+export const metadata: Metadata = {
+  title: "登錄媒合資料",
+  description: "預先填寫會員媒合資料，送出後待主辦核准",
+};
 
 export default function RegisterPage() {
   return (
