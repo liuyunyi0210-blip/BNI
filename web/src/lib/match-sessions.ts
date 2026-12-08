@@ -1,0 +1,221 @@
+import { randomBytes } from "node:crypto";
+import { sql } from "./db";
+
+export const MATCH_MODES = ["resource", "chain", "clients"] as const;
+export type MatchMode = (typeof MATCH_MODES)[number];
+
+export type MatchFeedbackEdge = {
+  round: number;
+  giver: string;
+  receiver: string;
+  kind: "network" | "business";
+  reporter?: string;
+};
+
+export type MatchFeedbackEntry = {
+  round: number;
+  mate: string;
+  giveNetwork?: boolean;
+  recvNetwork?: boolean;
+  giveBusiness?: boolean;
+  recvBusiness?: boolean;
+};
+
+function clean(text: unknown, max = 40): string {
+  return String(text ?? "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, max);
+}
+
+export function normalizeMode(value: unknown): MatchMode {
+  const text = clean(value, 20);
+  if (text === "chain" || text === "clients" || text === "resource") return text;
+  return "resource";
+}
+
+export function normalizeModes(raw: unknown, rounds: number): MatchMode[] {
+  const count = Math.max(1, Math.min(8, rounds | 0 || 1));
+  const list = Array.isArray(raw) ? raw.map(normalizeMode) : [];
+  const defaults: MatchMode[] = ["resource", "chain", "clients"];
+  const out: MatchMode[] = [];
+  for (let i = 0; i < count; i += 1) {
+    out.push(list[i] || defaults[i % defaults.length]);
+  }
+  return out;
+}
+
+function edgesFromEntries(reporter: string, entries: MatchFeedbackEntry[]): MatchFeedbackEdge[] {
+  const who = clean(reporter, 20);
+  const edges: MatchFeedbackEdge[] = [];
+  for (const entry of entries || []) {
+    const mate = clean(entry.mate, 20);
+    const round = Number(entry.round);
+    if (!who || !mate || who === mate || !Number.isInteger(round) || round < 1 || round > 8) continue;
+    if (entry.giveNetwork) edges.push({ round, giver: who, receiver: mate, kind: "network", reporter: who });
+    if (entry.recvNetwork) edges.push({ round, giver: mate, receiver: who, kind: "network", reporter: who });
+    if (entry.giveBusiness) edges.push({ round, giver: who, receiver: mate, kind: "business", reporter: who });
+    if (entry.recvBusiness) edges.push({ round, giver: mate, receiver: who, kind: "business", reporter: who });
+  }
+  return edges;
+}
+
+export async function createMatchSession(input: {
+  title?: string;
+  groupSize: number;
+  rounds: number;
+  modes: unknown;
+  plan: unknown;
+  roster: unknown;
+}): Promise<{ id: string }> {
+  const id = randomBytes(18).toString("base64url");
+  const groupSize = Math.max(2, Math.min(8, Number(input.groupSize) || 4));
+  const rounds = Math.max(1, Math.min(8, Number(input.rounds) || 3));
+  const modes = normalizeModes(input.modes, rounds);
+  const roster = Array.isArray(input.roster)
+    ? input.roster.map((name) => clean(name, 20)).filter(Boolean)
+    : [];
+  await sql(
+    `insert into match_sessions (id, title, group_size, rounds, modes_json, plan_json, roster_json)
+     values ($1, $2, $3, $4, $5::jsonb, $6::jsonb, $7::jsonb)`,
+    [
+      id,
+      clean(input.title, 80),
+      groupSize,
+      rounds,
+      JSON.stringify(modes),
+      JSON.stringify(input.plan ?? {}),
+      JSON.stringify(roster),
+    ],
+  );
+  return { id };
+}
+
+export async function getMatchSession(id: string) {
+  const sid = clean(id, 64);
+  if (!sid) return null;
+  const rows = await sql<{
+    id: string;
+    title: string;
+    group_size: number;
+    rounds: number;
+    modes_json: MatchMode[] | string;
+    roster_json: string[] | string;
+    created_at: string;
+  }>(
+    `select id, title, group_size, rounds, modes_json, roster_json, created_at
+     from match_sessions where id = $1 limit 1`,
+    [sid],
+  );
+  const row = rows[0];
+  if (!row) return null;
+  const modes =
+    typeof row.modes_json === "string" ? (JSON.parse(row.modes_json) as MatchMode[]) : row.modes_json;
+  const roster =
+    typeof row.roster_json === "string" ? (JSON.parse(row.roster_json) as string[]) : row.roster_json;
+  return {
+    id: row.id,
+    title: row.title,
+    groupSize: row.group_size,
+    rounds: row.rounds,
+    modes: normalizeModes(modes, row.rounds),
+    roster: Array.isArray(roster) ? roster.map((name) => clean(name, 20)).filter(Boolean) : [],
+    createdAt: row.created_at,
+  };
+}
+
+export async function listMatchFeedback(sessionId: string) {
+  const sid = clean(sessionId, 64);
+  if (!sid) return { edges: [] as MatchFeedbackEdge[], reporters: [] as string[] };
+  const rows = await sql<{
+    round: number;
+    giver: string;
+    receiver: string;
+    kind: "network" | "business";
+    reporter: string;
+  }>(
+    `select round, giver, receiver, kind, reporter
+     from match_feedback
+     where session_id = $1
+     order by created_at asc, id asc`,
+    [sid],
+  );
+  const reporters = Array.from(
+    new Set(rows.map((row) => clean(row.reporter, 20)).filter((name) => name && name !== "__host__")),
+  );
+  return {
+    edges: rows.map((row) => ({
+      round: row.round,
+      giver: row.giver,
+      receiver: row.receiver,
+      kind: row.kind === "business" ? ("business" as const) : ("network" as const),
+      reporter: row.reporter,
+    })),
+    reporters,
+  };
+}
+
+export async function replaceReporterFeedback(
+  sessionId: string,
+  reporter: string,
+  entries: MatchFeedbackEntry[],
+) {
+  const session = await getMatchSession(sessionId);
+  if (!session) return { error: "找不到這場媒合" as const };
+  const who = clean(reporter, 20);
+  if (!who) return { error: "請填姓名" as const };
+  if (!session.roster.includes(who) && who !== "__host__") {
+    return { error: "這個人不在本場名單" as const };
+  }
+
+  const edges = edgesFromEntries(who, entries);
+  await sql(`delete from match_feedback where session_id = $1 and reporter = $2`, [session.id, who]);
+  for (const edge of edges) {
+    await sql(
+      `insert into match_feedback (session_id, reporter, round, giver, receiver, kind)
+       values ($1, $2, $3, $4, $5, $6)
+       on conflict (session_id, round, giver, receiver, kind) do nothing`,
+      [session.id, who, edge.round, edge.giver, edge.receiver, edge.kind],
+    );
+  }
+  return listMatchFeedback(session.id);
+}
+
+export async function addHostFeedbackEdges(sessionId: string, edges: MatchFeedbackEdge[]) {
+  const session = await getMatchSession(sessionId);
+  if (!session) return { error: "找不到這場媒合" as const };
+  const roster = new Set(session.roster);
+  let added = 0;
+  for (const edge of edges) {
+    const giver = clean(edge.giver, 20);
+    const receiver = clean(edge.receiver, 20);
+    const round = Number(edge.round);
+    const kind = edge.kind === "business" ? "business" : "network";
+    if (!giver || !receiver || giver === receiver) continue;
+    if (!Number.isInteger(round) || round < 1 || round > 8) continue;
+    if (roster.size && (!roster.has(giver) || !roster.has(receiver))) continue;
+    const before = await sql<{ id: number }>(
+      `select id from match_feedback
+       where session_id = $1 and round = $2 and giver = $3 and receiver = $4 and kind = $5
+       limit 1`,
+      [session.id, round, giver, receiver, kind],
+    );
+    if (before.length) continue;
+    await sql(
+      `insert into match_feedback (session_id, reporter, round, giver, receiver, kind)
+       values ($1, '__host__', $2, $3, $4, $5)
+       on conflict (session_id, round, giver, receiver, kind) do nothing`,
+      [session.id, round, giver, receiver, kind],
+    );
+    added += 1;
+  }
+  const listed = await listMatchFeedback(session.id);
+  return { ...listed, added };
+}
+
+export async function clearMatchFeedback(sessionId: string) {
+  const session = await getMatchSession(sessionId);
+  if (!session) return { error: "找不到這場媒合" as const };
+  await sql(`delete from match_feedback where session_id = $1`, [session.id]);
+  return { edges: [] as MatchFeedbackEdge[], reporters: [] as string[] };
+}
