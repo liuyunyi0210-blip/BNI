@@ -13,8 +13,8 @@ const SELF_WINDOW_MS = 60 * 60 * 1000;
 const SELF_MAX_PER_HOUR = 2;
 const SELF_DAY_MS = 24 * 60 * 60 * 1000;
 const SELF_MAX_PER_DAY = 5;
-const SELF_GLOBAL_PER_HOUR = 20;
-const SELF_GLOBAL_PER_DAY = 60;
+const SELF_GLOBAL_PER_HOUR = 200;
+const SELF_GLOBAL_PER_DAY = 600;
 
 function headersFor(identity: ReturnType<typeof rateIdentity>) {
   const headers = new Headers({ "cache-control": "private, no-store" });

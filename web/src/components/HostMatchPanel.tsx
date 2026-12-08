@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 
 type Member = {
   id: number;
@@ -14,12 +14,45 @@ type Member = {
   want: string;
 };
 
+const MATCH_MODES = [
+  { id: "resource", label: "最近資源媒合" },
+  { id: "chain", label: "產業鏈機會" },
+  { id: "clients", label: "同客群" },
+] as const;
+
+type MatchMode = (typeof MATCH_MODES)[number]["id"];
+
+function defaultModes(rounds: number): MatchMode[] {
+  const defaults: MatchMode[] = ["resource", "chain", "clients"];
+  return Array.from({ length: Math.max(1, rounds) }, (_, index) => defaults[index % defaults.length]);
+}
+
 export function HostMatchPanel() {
   const [groupSize, setGroupSize] = useState(4);
   const [rounds, setRounds] = useState(3);
+  const [modes, setModes] = useState<MatchMode[]>(() => defaultModes(3));
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+
+  const modeRows = useMemo(() => {
+    const next = defaultModes(rounds).map((fallback, index) => modes[index] || fallback);
+    return next;
+  }, [modes, rounds]);
+
+  function updateRounds(value: number) {
+    const nextRounds = value || 3;
+    setRounds(nextRounds);
+    setModes((prev) => defaultModes(nextRounds).map((fallback, index) => prev[index] || fallback));
+  }
+
+  function updateMode(index: number, value: MatchMode) {
+    setModes((prev) => {
+      const next = defaultModes(rounds).map((fallback, i) => prev[i] || fallback);
+      next[index] = value;
+      return next;
+    });
+  }
 
   async function loadRosterAndOpen() {
     setBusy(true);
@@ -54,7 +87,7 @@ export function HostMatchPanel() {
       localStorage.removeItem("bni-match-plan-v1");
       localStorage.setItem(
         "bni-match-host-settings-v1",
-        JSON.stringify({ groupSize, rounds, at: Date.now() }),
+        JSON.stringify({ groupSize, rounds, modes: modeRows, at: Date.now() }),
       );
       setStatus(`已帶入 ${roster.length} 人，正在打開媒合台…`);
       window.location.href = `/match/match.html#host`;
@@ -70,7 +103,7 @@ export function HostMatchPanel() {
       <p className="kicker">媒合設定</p>
       <h2>現場分組</h2>
       <p className="hint">
-        只有主辦登入後才能使用。會把資料庫名單帶進同站的媒合台（每組人數、輪數可先設定）。
+        只有主辦登入後才能使用。會把資料庫名單帶進同站的媒合台；每輪可選資源媒合／產業鏈／同客群，引薦改自動同步。
       </p>
       {status ? <p className="status">{status}</p> : null}
       {error ? <p className="status error">{error}</p> : null}
@@ -92,9 +125,23 @@ export function HostMatchPanel() {
             min={1}
             max={8}
             value={rounds}
-            onChange={(e) => setRounds(Number(e.target.value) || 3)}
+            onChange={(e) => updateRounds(Number(e.target.value) || 3)}
           />
         </label>
+      </div>
+      <div className="grid two">
+        {modeRows.map((mode, index) => (
+          <label className="field" key={`mode-${index}`}>
+            第 {index + 1} 輪評分
+            <select value={mode} onChange={(e) => updateMode(index, e.target.value as MatchMode)}>
+              {MATCH_MODES.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.label}
+                </option>
+              ))}
+            </select>
+          </label>
+        ))}
       </div>
       <div className="actions">
         <button className="primary" type="button" disabled={busy} onClick={loadRosterAndOpen}>
