@@ -87,7 +87,7 @@ export async function submitGuestProfile(
 
   const existingMember = await findActiveMember(normalized.name, normalized.chapter || "");
 
-  // 已在正式名單：直接更新名片欄，不進待審。
+  // UAT：已在正式名單直接更新名片欄，不進待審、暫不要求個人驗證。
   if (existingMember) {
     const updated = await updateMember(existingMember.id, {
       ...normalized,
@@ -98,7 +98,6 @@ export async function submitGuestProfile(
     });
     if ("error" in updated) return updated;
 
-    // 清掉同名待審，避免後台還看到舊申請
     await sql(
       `update member_submissions
        set status = 'approved', reviewed_at = now()
@@ -203,7 +202,6 @@ export async function submitGuestProfile(
   );
 
   if (existing[0]) {
-    // 已有他人／他機建立的待審，需原裝置的 edit token 才能改
     return { error: SUBMIT_BLOCKED };
   }
 

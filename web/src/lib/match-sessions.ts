@@ -233,7 +233,18 @@ export async function replaceReporterFeedback(
       [sessionId, who, edge.round, edge.giver, edge.receiver, edge.kind],
     );
   }
-  return listMatchFeedback(sessionId);
+  // 會員同步只回傳本人資料，避免單一 token 洩漏全場引薦統計。
+  return {
+    reporter: who,
+    edges: edges.map((edge) => ({
+      round: edge.round,
+      giver: edge.giver,
+      receiver: edge.receiver,
+      kind: edge.kind,
+      reporter: who,
+    })),
+    saved: edges.length,
+  };
 }
 
 export async function addHostFeedbackEdges(sessionId: string, edges: MatchFeedbackEdge[]) {
