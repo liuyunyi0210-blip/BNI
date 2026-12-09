@@ -12,6 +12,7 @@ import {
   rateIdentity,
   rateLimitExceededPair,
 } from "../../../../../../lib/rate-limit";
+import { assertSameSiteMutation } from "../../../../../../lib/request-guard";
 
 export const dynamic = "force-dynamic";
 
@@ -85,6 +86,8 @@ export async function POST(
   if (body.source === "host" && Array.isArray(body.edges)) {
     const admin = await requireAdmin(request);
     if (admin instanceof Response) return admin;
+    const blocked = assertSameSiteMutation(request);
+    if (blocked) return blocked;
     const result = await addHostFeedbackEdges(id, body.edges);
     if ("error" in result) {
       return Response.json({ error: result.error }, { status: 404, headers: headersFor(identity) });
@@ -115,6 +118,8 @@ export async function DELETE(
 ) {
   const admin = await requireAdmin(request);
   if (admin instanceof Response) return admin;
+  const blocked = assertSameSiteMutation(request);
+  if (blocked) return blocked;
 
   const identity = rateIdentity(request);
   if (

@@ -24,11 +24,35 @@ export type Submission = {
 export const PENDING_CAP = 50;
 const PENDING_TTL_DAYS = 30;
 
-/** 對外統一錯誤，避免洩漏細節。 */
-const SUBMIT_BLOCKED = "送出失敗，請洽主辦處理，或用原裝置繼續編輯。";
-
 function newEditToken(): string {
   return randomBytes(24).toString("hex");
+}
+
+async function updatePendingSubmission(
+  id: number,
+  normalized: MemberInput,
+  editToken: string,
+): Promise<Submission | { error: string }> {
+  const rows = await sql<Submission>(
+    `update member_submissions set
+      name = $2, chapter = $3, role = $4, company = $5, industry = $6,
+      chain = $7, have = $8, want = $9, edit_token = $10, created_at = now()
+     where id = $1 and status = 'pending'
+     returning *`,
+    [
+      id,
+      normalized.name,
+      normalized.chapter || "",
+      normalized.role || "",
+      normalized.company || "",
+      normalized.industry || "",
+      normalized.chain || "",
+      normalized.have || "",
+      normalized.want || "",
+      editToken,
+    ],
+  );
+  return rows[0] ?? { error: "無法更新待審申請" };
 }
 
 export async function listPendingSubmissions(): Promise<Submission[]> {
@@ -86,16 +110,41 @@ export async function submitGuestProfile(
   );
 
   const existingMember = await findActiveMember(normalized.name, normalized.chapter || "");
-
-  const pendingCount = await sql<{ count: string }>(
-    `select count(*)::text as count from member_submissions where status = 'pending'`,
-  );
-  if (Number(pendingCount[0]?.count || 0) >= PENDING_CAP) {
-    return { error: "待審申請過多，請稍後再試或洽主辦" };
-  }
-
   const providedToken = String(input.editToken || "").trim();
 
+  // 同名同分會已有待審：直接覆寫內容（正式名單仍需主辦過審），換發新憑證。
+  const existingPending = await sql<Submission>(
+    `select * from member_submissions
+     where status = 'pending' and lower(name) = lower($1) and lower(chapter) = lower($2)
+     order by created_at desc
+     limit 1`,
+    [normalized.name, normalized.chapter || ""],
+  );
+  if (existingPending[0]) {
+    const editToken = newEditToken();
+    const updated = await updatePendingSubmission(existingPending[0].id, normalized, editToken);
+    if ("error" in updated) return updated;
+    // 清掉同名其他待審，避免重複列
+    await sql(
+      `update member_submissions
+       set status = 'rejected', reviewed_at = now()
+       where status = 'pending'
+         and id <> $1
+         and lower(name) = lower($2)
+         and lower(chapter) = lower($3)`,
+      [existingPending[0].id, normalized.name, normalized.chapter || ""],
+    );
+    return {
+      ok: true,
+      submission: updated,
+      replacedPending: true,
+      editToken,
+      updatesExisting: Boolean(existingMember),
+      appliedDirect: false,
+    };
+  }
+
+  // 原裝置憑證仍有效、但改了姓名／分會：更新該筆待審
   if (providedToken) {
     const owned = await sql<Submission>(
       `select * from member_submissions
@@ -104,59 +153,25 @@ export async function submitGuestProfile(
       [providedToken],
     );
     if (owned[0]) {
-      const conflict = await sql<Submission>(
-        `select id from member_submissions
-         where status = 'pending'
-           and id <> $1
-           and lower(name) = lower($2)
-           and lower(chapter) = lower($3)
-         limit 1`,
-        [owned[0].id, normalized.name, normalized.chapter || ""],
-      );
-      if (conflict[0]) {
-        return { error: SUBMIT_BLOCKED };
-      }
-
-      const rows = await sql<Submission>(
-        `update member_submissions set
-          name = $2, chapter = $3, role = $4, company = $5, industry = $6,
-          chain = $7, have = $8, want = $9, created_at = now()
-         where id = $1 and edit_token = $10 and status = 'pending'
-         returning *`,
-        [
-          owned[0].id,
-          normalized.name,
-          normalized.chapter || "",
-          normalized.role || "",
-          normalized.company || "",
-          normalized.industry || "",
-          normalized.chain || "",
-          normalized.have || "",
-          normalized.want || "",
-          providedToken,
-        ],
-      );
-      if (!rows[0]) return { error: "無法更新待審申請" };
+      const editToken = newEditToken();
+      const updated = await updatePendingSubmission(owned[0].id, normalized, editToken);
+      if ("error" in updated) return updated;
       return {
         ok: true,
-        submission: rows[0],
+        submission: updated,
         replacedPending: true,
-        editToken: providedToken,
+        editToken,
         updatesExisting: Boolean(existingMember),
         appliedDirect: false,
       };
     }
   }
 
-  const existing = await sql<Submission>(
-    `select id from member_submissions
-     where status = 'pending' and lower(name) = lower($1) and lower(chapter) = lower($2)
-     limit 1`,
-    [normalized.name, normalized.chapter || ""],
+  const pendingCount = await sql<{ count: string }>(
+    `select count(*)::text as count from member_submissions where status = 'pending'`,
   );
-
-  if (existing[0]) {
-    return { error: SUBMIT_BLOCKED };
+  if (Number(pendingCount[0]?.count || 0) >= PENDING_CAP) {
+    return { error: "待審申請過多，請稍後再試或洽主辦" };
   }
 
   const editToken = newEditToken();

@@ -22,7 +22,7 @@ function headersFor(identity: ReturnType<typeof rateIdentity>) {
   return headers;
 }
 
-/** 訪客送出媒合資料：一律進待審；主辦登入後可自動過審。 */
+/** 訪客送出媒合資料：一律進待審；主辦須手動核准後才寫入正式名單。 */
 export async function POST(request: Request) {
   const identity = rateIdentity(request);
 
@@ -81,12 +81,12 @@ export async function POST(request: Request) {
   let message: string;
   if (result.replacedPending) {
     message = updatesExisting
-      ? "已更新你的待審申請；主辦登入後會自動過審並更新正式名單。"
-      : "已更新你的待審申請，主辦核准後才會進正式名單。";
+      ? "已更新待審內容；主辦核准後會更新正式名單。"
+      : "已更新待審內容；主辦核准後才會進正式名單。";
   } else if (updatesExisting) {
-    message = "已送出待審申請；主辦登入後會自動過審並更新正式名單。";
+    message = "已送出待審；主辦核准後會更新正式名單。";
   } else {
-    message = "已送出待審申請，主辦核准後才會進正式名單。";
+    message = "已送出待審；主辦核准後才會寫入正式名單。";
   }
 
   return Response.json(

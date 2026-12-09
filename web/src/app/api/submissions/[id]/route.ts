@@ -1,4 +1,5 @@
 import { requireAdmin } from "../../../../lib/auth";
+import { assertSameSiteMutation } from "../../../../lib/request-guard";
 import { reviewSubmission } from "../../../../lib/submissions";
 
 export const dynamic = "force-dynamic";
@@ -8,6 +9,9 @@ type Ctx = { params: Promise<{ id: string }> };
 export async function POST(request: Request, ctx: Ctx) {
   const identity = await requireAdmin(request);
   if (identity instanceof Response) return identity;
+
+  const blocked = assertSameSiteMutation(request);
+  if (blocked) return blocked;
 
   const { id } = await ctx.params;
   const submissionId = Number(id);
