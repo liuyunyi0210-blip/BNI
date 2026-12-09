@@ -19,7 +19,6 @@ type Member = {
   phone: string;
   email: string;
   notes: string;
-  self_edit_token?: string;
   active: boolean;
 };
 
@@ -130,25 +129,6 @@ export function AdminMembers() {
       setForm(emptyForm);
     }
     await load();
-  }
-
-  async function copyUpdateLink(member: Member) {
-    const token = String(member.self_edit_token || "").trim();
-    if (!token) {
-      setError("此會員尚無個人更新憑證，請重新整理或再儲存一次");
-      return;
-    }
-    const url = new URL("/register", window.location.origin);
-    url.searchParams.set("t", token);
-    url.searchParams.set("name", member.name);
-    if (member.chapter) url.searchParams.set("chapter", member.chapter);
-    try {
-      await navigator.clipboard.writeText(url.toString());
-      setStatus(`已複製 ${member.name} 的個人更新連結`);
-      setError("");
-    } catch {
-      setError("無法複製連結，請手動選取網址列");
-    }
   }
 
   return (
@@ -326,9 +306,6 @@ export function AdminMembers() {
                     <div className="actions">
                       <button className="text-btn" type="button" onClick={() => startEdit(member)}>
                         編輯
-                      </button>
-                      <button className="text-btn" type="button" onClick={() => copyUpdateLink(member)}>
-                        更新連結
                       </button>
                       <button className="text-btn" type="button" onClick={() => removeMember(member)}>
                         停用
