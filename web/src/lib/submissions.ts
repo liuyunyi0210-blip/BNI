@@ -1,4 +1,4 @@
-import { randomBytes } from "node:crypto";
+import { randomBytes, timingSafeEqual } from "node:crypto";
 import { sql } from "./db";
 import { createMember, normalizeMember, updateMember, type MemberInput } from "./members";
 
@@ -27,6 +27,20 @@ const PENDING_TTL_DAYS = 30;
 function newEditToken(): string {
   return randomBytes(24).toString("hex");
 }
+
+function tokenMatches(expected: string, provided: string): boolean {
+  const a = Buffer.from(String(expected || ""), "utf8");
+  const b = Buffer.from(String(provided || ""), "utf8");
+  if (a.length === 0 || a.length !== b.length) return false;
+  try {
+    return timingSafeEqual(a, b);
+  } catch {
+    return false;
+  }
+}
+
+const PENDING_OWNED =
+  "此姓名分會已有待審，請用原裝置繼續編輯，或洽主辦清空待審後再送。";
 
 async function updatePendingSubmission(
   id: number,
@@ -112,39 +126,7 @@ export async function submitGuestProfile(
   const existingMember = await findActiveMember(normalized.name, normalized.chapter || "");
   const providedToken = String(input.editToken || "").trim();
 
-  // 同名同分會已有待審：直接覆寫內容（正式名單仍需主辦過審），換發新憑證。
-  const existingPending = await sql<Submission>(
-    `select * from member_submissions
-     where status = 'pending' and lower(name) = lower($1) and lower(chapter) = lower($2)
-     order by created_at desc
-     limit 1`,
-    [normalized.name, normalized.chapter || ""],
-  );
-  if (existingPending[0]) {
-    const editToken = newEditToken();
-    const updated = await updatePendingSubmission(existingPending[0].id, normalized, editToken);
-    if ("error" in updated) return updated;
-    // 清掉同名其他待審，避免重複列
-    await sql(
-      `update member_submissions
-       set status = 'rejected', reviewed_at = now()
-       where status = 'pending'
-         and id <> $1
-         and lower(name) = lower($2)
-         and lower(chapter) = lower($3)`,
-      [existingPending[0].id, normalized.name, normalized.chapter || ""],
-    );
-    return {
-      ok: true,
-      submission: updated,
-      replacedPending: true,
-      editToken,
-      updatesExisting: Boolean(existingMember),
-      appliedDirect: false,
-    };
-  }
-
-  // 原裝置憑證仍有效、但改了姓名／分會：更新該筆待審
+  // 原裝置憑證：可更新自己的待審（含改名／分會）
   if (providedToken) {
     const owned = await sql<Submission>(
       `select * from member_submissions
@@ -153,6 +135,18 @@ export async function submitGuestProfile(
       [providedToken],
     );
     if (owned[0]) {
+      // 若改成與他人同名待審衝突，擋下
+      const conflict = await sql<Submission>(
+        `select id from member_submissions
+         where status = 'pending'
+           and id <> $1
+           and lower(name) = lower($2)
+           and lower(chapter) = lower($3)
+         limit 1`,
+        [owned[0].id, normalized.name, normalized.chapter || ""],
+      );
+      if (conflict[0]) return { error: PENDING_OWNED };
+
       const editToken = newEditToken();
       const updated = await updatePendingSubmission(owned[0].id, normalized, editToken);
       if ("error" in updated) return updated;
@@ -165,6 +159,31 @@ export async function submitGuestProfile(
         appliedDirect: false,
       };
     }
+  }
+
+  // 同名同分會已有待審：僅原憑證可覆寫，避免他人竄改待審佇列
+  const existingPending = await sql<Submission>(
+    `select * from member_submissions
+     where status = 'pending' and lower(name) = lower($1) and lower(chapter) = lower($2)
+     order by created_at desc
+     limit 1`,
+    [normalized.name, normalized.chapter || ""],
+  );
+  if (existingPending[0]) {
+    if (!providedToken || !tokenMatches(existingPending[0].edit_token, providedToken)) {
+      return { error: PENDING_OWNED };
+    }
+    const editToken = newEditToken();
+    const updated = await updatePendingSubmission(existingPending[0].id, normalized, editToken);
+    if ("error" in updated) return updated;
+    return {
+      ok: true,
+      submission: updated,
+      replacedPending: true,
+      editToken,
+      updatesExisting: Boolean(existingMember),
+      appliedDirect: false,
+    };
   }
 
   const pendingCount = await sql<{ count: string }>(
@@ -286,4 +305,15 @@ export async function approveAllPending(): Promise<{
     if (result.updatedExisting) updatedExisting += 1;
   }
   return { approved, updatedExisting, failed };
+}
+
+/** 主辦清空全部待審（不寫入正式名單）。 */
+export async function clearAllPending(): Promise<{ cleared: number }> {
+  const rows = await sql<{ id: number }>(
+    `update member_submissions
+     set status = 'rejected', reviewed_at = now()
+     where status = 'pending'
+     returning id`,
+  );
+  return { cleared: rows.length };
 }

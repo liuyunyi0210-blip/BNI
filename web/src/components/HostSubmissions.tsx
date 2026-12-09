@@ -92,21 +92,59 @@ export function HostSubmissions() {
     }
   }
 
+  async function clearAllConfirmed() {
+    if (rows.length === 0) return;
+    if (!window.confirm(`確定清空目前 ${rows.length} 筆待審？不會寫入正式名單，訪客可重新送出。`)) {
+      return;
+    }
+    setError("");
+    setStatus("");
+    setBusy(true);
+    try {
+      const res = await fetch("/api/submissions/clear", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ confirm: true }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.error || (res.status === 401 || res.status === 403 ? "請先主辦登入" : "清空失敗"));
+      }
+      setStatus(`已清空 ${Number(data.cleared || 0)} 筆待審`);
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "清空失敗");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <section className="panel">
       <p className="kicker">待審</p>
-      <div className="actions" style={{ justifyContent: "space-between", marginBottom: 8 }}>
+      <div className="actions" style={{ justifyContent: "space-between", marginBottom: 8, flexWrap: "wrap", gap: 8 }}>
         <h2 style={{ margin: 0 }}>訪客媒合申請（{rows.length}）</h2>
-        <button
-          className="secondary"
-          type="button"
-          disabled={busy || rows.length === 0}
-          onClick={approveAllConfirmed}
-        >
-          {busy ? "核准中…" : "全部核准"}
-        </button>
+        <div className="actions">
+          <button
+            className="secondary"
+            type="button"
+            disabled={busy || rows.length === 0}
+            onClick={clearAllConfirmed}
+          >
+            清空待審
+          </button>
+          <button
+            className="secondary"
+            type="button"
+            disabled={busy || rows.length === 0}
+            onClick={approveAllConfirmed}
+          >
+            {busy ? "處理中…" : "全部核准"}
+          </button>
+        </div>
       </div>
-      <p className="hint">訪客送出一律進待審（含已在名單者）。請逐筆或按「全部核准」確認後才會寫入正式名單。</p>
+      <p className="hint">訪客送出一律進待審。請逐筆核准，或「全部核准」寫入正式名單；卡住時可「清空待審」讓大家重送。</p>
       {status ? <p className="status">{status}</p> : null}
       {error ? <p className="status error">{error}</p> : null}
       {rows.length === 0 ? (

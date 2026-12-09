@@ -26,7 +26,7 @@ export async function POST(request: Request) {
 
   const identity = rateIdentity(request);
   if (
-    rateLimitExceededPair(identity.id, "match-session-create", {
+    await rateLimitExceededPair(identity.id, "match-session-create", {
       windowMs: WINDOW_MS,
       max: 30,
       globalMax: 200,

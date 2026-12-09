@@ -34,7 +34,7 @@ export async function GET(request: Request) {
 
   const identity = rateIdentity(request);
   if (
-    rateLimitExceededPair(identity.id, "public-members", {
+    await rateLimitExceededPair(identity.id, "public-members", {
       windowMs: PUBLIC_LIST_WINDOW_MS,
       max: PUBLIC_LIST_MAX_PER_MINUTE,
       globalMax: PUBLIC_LIST_GLOBAL_MAX_PER_MINUTE,

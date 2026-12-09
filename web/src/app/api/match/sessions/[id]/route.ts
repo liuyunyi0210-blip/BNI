@@ -17,7 +17,7 @@ export async function GET(
 ) {
   const identity = rateIdentity(request);
   if (
-    rateLimitExceededPair(identity.id, "match-session-get", {
+    await rateLimitExceededPair(identity.id, "match-session-get", {
       windowMs: WINDOW_MS,
       max: 240,
       globalMax: 4000,
