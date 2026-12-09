@@ -26,5 +26,8 @@ export async function POST(request: Request, ctx: Ctx) {
 
   const result = await reviewSubmission(submissionId, action);
   if ("error" in result) return Response.json(result, { status: 400 });
-  return Response.json({ ok: true }, { headers: { "cache-control": "private, no-store" } });
+  return Response.json(
+    { ok: true, updatedExisting: Boolean(result.updatedExisting) },
+    { headers: { "cache-control": "private, no-store" } },
+  );
 }

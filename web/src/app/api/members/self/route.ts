@@ -76,11 +76,24 @@ export async function POST(request: Request) {
     return Response.json({ error: result.error }, { status: 400, headers: headersFor(identity) });
   }
 
+  const updatesExisting = Boolean(result.updatesExisting);
+  let message: string;
+  if (result.replacedPending && updatesExisting) {
+    message = "已更新你的資料變更申請，主辦核准後會更新正式名單。";
+  } else if (result.replacedPending) {
+    message = "已更新你的待審申請，主辦核准後才會進正式名單。";
+  } else if (updatesExisting) {
+    message = "你已在正式名單。已送出資料更新申請，主辦核准後會更新名片欄。";
+  } else {
+    message = "已送出待審申請，主辦核准後才會進正式名單。";
+  }
+
   return Response.json(
     {
       ok: true,
       pending: true,
       replacedPending: result.replacedPending,
+      updatesExisting,
       editToken: result.editToken,
       member: {
         name: result.submission.name,
@@ -92,9 +105,7 @@ export async function POST(request: Request) {
         have: result.submission.have,
         want: result.submission.want,
       },
-      message: result.replacedPending
-        ? "已更新你的待審申請，主辦核准後才會進正式名單。"
-        : "已送出待審申請，主辦核准後才會進正式名單。",
+      message,
     },
     { status: 200, headers: headersFor(identity) },
   );

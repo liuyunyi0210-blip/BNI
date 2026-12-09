@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { sql } from "./db";
-import { createMember, normalizeMember, type MemberInput } from "./members";
+import { createMember, normalizeMember, updateMember, type MemberInput } from "./members";
 
 export type { MemberInput };
 
@@ -24,7 +24,7 @@ export type Submission = {
 export const PENDING_CAP = 50;
 const PENDING_TTL_DAYS = 30;
 
-/** 對外統一錯誤，避免洩漏「是否已在正式名單／是否已有待審」。 */
+/** 對外統一錯誤，避免洩漏細節。 */
 const SUBMIT_BLOCKED = "送出失敗，請洽主辦處理，或用原裝置繼續編輯。";
 
 function newEditToken(): string {
@@ -39,20 +39,31 @@ export async function listPendingSubmissions(): Promise<Submission[]> {
   );
 }
 
-async function hasActiveMember(name: string, chapter: string): Promise<boolean> {
-  const rows = await sql<{ id: number }>(
-    `select id from members
+async function findActiveMember(name: string, chapter: string) {
+  const rows = await sql<{
+    id: number;
+    phone: string;
+    email: string;
+    notes: string;
+  }>(
+    `select id, phone, email, notes from members
      where active = true and lower(name) = lower($1) and lower(chapter) = lower($2)
      limit 1`,
     [name, chapter || ""],
   );
-  return Boolean(rows[0]);
+  return rows[0] ?? null;
 }
 
 export async function submitGuestProfile(
   input: MemberInput & { editToken?: string },
 ): Promise<
-  | { ok: true; submission: Submission; replacedPending: boolean; editToken: string }
+  | {
+      ok: true;
+      submission: Submission;
+      replacedPending: boolean;
+      editToken: string;
+      updatesExisting: boolean;
+    }
   | { error: string }
 > {
   const normalized = normalizeMember({
@@ -80,10 +91,8 @@ export async function submitGuestProfile(
     return { error: "待審申請過多，請稍後再試或洽主辦" };
   }
 
-  if (await hasActiveMember(normalized.name, normalized.chapter || "")) {
-    return { error: SUBMIT_BLOCKED };
-  }
-
+  const existingMember = await findActiveMember(normalized.name, normalized.chapter || "");
+  const updatesExisting = Boolean(existingMember);
   const providedToken = String(input.editToken || "").trim();
 
   if (providedToken) {
@@ -94,9 +103,6 @@ export async function submitGuestProfile(
       [providedToken],
     );
     if (owned[0]) {
-      if (await hasActiveMember(normalized.name, normalized.chapter || "")) {
-        return { error: SUBMIT_BLOCKED };
-      }
       const conflict = await sql<Submission>(
         `select id from member_submissions
          where status = 'pending'
@@ -135,6 +141,9 @@ export async function submitGuestProfile(
         submission: rows[0],
         replacedPending: true,
         editToken: providedToken,
+        updatesExisting: Boolean(
+          await findActiveMember(normalized.name, normalized.chapter || ""),
+        ),
       };
     }
   }
@@ -147,6 +156,7 @@ export async function submitGuestProfile(
   );
 
   if (existing[0]) {
+    // 已有他人／他機建立的待審，需原裝置的 edit token 才能改
     return { error: SUBMIT_BLOCKED };
   }
 
@@ -168,11 +178,17 @@ export async function submitGuestProfile(
       editToken,
     ],
   );
-  return { ok: true, submission: rows[0], replacedPending: false, editToken };
+  return {
+    ok: true,
+    submission: rows[0],
+    replacedPending: false,
+    editToken,
+    updatesExisting,
+  };
 }
 
-/** 核准只新增會員；若正式名單已有同名則請主辦到後台手動處理，避免匿名申請覆寫。 */
-async function approveAsNewMember(row: Submission): Promise<{ ok: true } | { error: string }> {
+/** 核准：正式名單沒有同名則新增；已有則更新名片欄（保留電話／信箱）。 */
+async function approveAsMember(row: Submission): Promise<{ ok: true; updated: boolean } | { error: string }> {
   const normalized = normalizeMember({
     name: row.name,
     chapter: row.chapter,
@@ -185,10 +201,17 @@ async function approveAsNewMember(row: Submission): Promise<{ ok: true } | { err
   });
   if ("error" in normalized) return normalized;
 
-  if (await hasActiveMember(normalized.name, normalized.chapter || "")) {
-    return {
-      error: "正式名單已有同名會員，請至後台手動編輯，或拒絕此申請。",
-    };
+  const existing = await findActiveMember(normalized.name, normalized.chapter || "");
+  if (existing) {
+    const updated = await updateMember(existing.id, {
+      ...normalized,
+      phone: existing.phone || "",
+      email: existing.email || "",
+      notes: existing.notes || "由訪客申請更新",
+      active: true,
+    });
+    if ("error" in updated) return updated;
+    return { ok: true, updated: true };
   }
 
   const created = await createMember({
@@ -196,13 +219,13 @@ async function approveAsNewMember(row: Submission): Promise<{ ok: true } | { err
     notes: "由訪客申請核准",
   });
   if ("error" in created) return created;
-  return { ok: true };
+  return { ok: true, updated: false };
 }
 
 export async function reviewSubmission(
   id: number,
   action: "approve" | "reject",
-): Promise<{ ok: true } | { error: string }> {
+): Promise<{ ok: true; updatedExisting?: boolean } | { error: string }> {
   const rows = await sql<Submission>(
     `select * from member_submissions where id = $1 and status = 'pending' limit 1`,
     [id],
@@ -218,12 +241,12 @@ export async function reviewSubmission(
     return { ok: true };
   }
 
-  const result = await approveAsNewMember(row);
+  const result = await approveAsMember(row);
   if ("error" in result) return result;
 
   await sql(
     `update member_submissions set status = 'approved', reviewed_at = now() where id = $1`,
     [id],
   );
-  return { ok: true };
+  return { ok: true, updatedExisting: result.updated };
 }
