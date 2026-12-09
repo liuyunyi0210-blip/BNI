@@ -108,7 +108,7 @@ export function RegisterForm() {
     <section className="panel">
       <p className="kicker">訪客</p>
       <h2>登錄我的媒合資料</h2>
-      <p className="hint">不必登入。送出後進入待審，主辦核准才會進正式名單與現場媒合。同一裝置可再次送出更新自己的待審申請。</p>
+      <p className="hint">不必登入。新朋友送出後待主辦核准才進正式名單；已在名單的會員也可從此更新名片欄，同樣需主辦核准。同一裝置可再次送出修改自己的待審申請。</p>
       {status ? <p className="status">{status}</p> : null}
       {error ? <p className="status error">{error}</p> : null}
       <form onSubmit={onSubmit} className="grid two">
