@@ -1,4 +1,4 @@
-import { randomBytes } from "node:crypto";
+import { randomBytes, timingSafeEqual } from "node:crypto";
 import { sql } from "./db";
 import { createMember, normalizeMember, updateMember, type MemberInput } from "./members";
 
@@ -23,12 +23,41 @@ export type Submission = {
 /** 待審佇列上限：避免匿名灌爆導致正常報名全被擋。 */
 export const PENDING_CAP = 50;
 const PENDING_TTL_DAYS = 30;
+const ROSTER_UPDATE_PIN_MIN = 8;
 
 /** 對外統一錯誤，避免洩漏細節。 */
 const SUBMIT_BLOCKED = "送出失敗，請洽主辦處理，或用原裝置繼續編輯。";
+const VERIFY_REQUIRED =
+  "已在正式名單：請填與主辦相符的手機／信箱、個人更新連結，或主辦提供的名單更新碼。";
 
 function newEditToken(): string {
   return randomBytes(24).toString("hex");
+}
+
+function safeEqualText(expected: string, provided: string): boolean {
+  const a = Buffer.from(String(expected || ""), "utf8");
+  const b = Buffer.from(String(provided || ""), "utf8");
+  if (a.length === 0 || a.length !== b.length) return false;
+  try {
+    return timingSafeEqual(a, b);
+  } catch {
+    return false;
+  }
+}
+
+function normalizePhone(value: unknown): string {
+  return String(value ?? "").replace(/\D+/g, "").slice(0, 20);
+}
+
+function normalizeEmail(value: unknown): string {
+  return String(value ?? "")
+    .trim()
+    .toLowerCase()
+    .slice(0, 80);
+}
+
+function rosterUpdatePin(): string {
+  return process.env.ROSTER_UPDATE_PIN?.trim() || "";
 }
 
 export async function listPendingSubmissions(): Promise<Submission[]> {
@@ -45,8 +74,9 @@ async function findActiveMember(name: string, chapter: string) {
     phone: string;
     email: string;
     notes: string;
+    self_edit_token: string;
   }>(
-    `select id, phone, email, notes from members
+    `select id, phone, email, notes, coalesce(self_edit_token, '') as self_edit_token from members
      where active = true and lower(name) = lower($1) and lower(chapter) = lower($2)
      limit 1`,
     [name, chapter || ""],
@@ -54,8 +84,56 @@ async function findActiveMember(name: string, chapter: string) {
   return rows[0] ?? null;
 }
 
+async function ensureMemberSelfEditToken(memberId: number, current: string): Promise<string> {
+  const existing = String(current || "").trim();
+  if (existing) return existing;
+  const token = newEditToken();
+  await sql(`update members set self_edit_token = $2 where id = $1 and self_edit_token = ''`, [
+    memberId,
+    token,
+  ]);
+  const rows = await sql<{ self_edit_token: string }>(
+    `select coalesce(self_edit_token, '') as self_edit_token from members where id = $1`,
+    [memberId],
+  );
+  return rows[0]?.self_edit_token || token;
+}
+
+function verifyExistingMemberProof(opts: {
+  member: { phone: string; email: string; self_edit_token: string };
+  editToken?: string;
+  phone?: string;
+  email?: string;
+  updatePin?: string;
+}): boolean {
+  const providedToken = String(opts.editToken || "").trim();
+  if (providedToken && safeEqualText(opts.member.self_edit_token, providedToken)) {
+    return true;
+  }
+
+  const memberPhone = normalizePhone(opts.member.phone);
+  const providedPhone = normalizePhone(opts.phone);
+  if (memberPhone && providedPhone && safeEqualText(memberPhone, providedPhone)) {
+    return true;
+  }
+
+  const memberEmail = normalizeEmail(opts.member.email);
+  const providedEmail = normalizeEmail(opts.email);
+  if (memberEmail && providedEmail && safeEqualText(memberEmail, providedEmail)) {
+    return true;
+  }
+
+  const pin = rosterUpdatePin();
+  const providedPin = String(opts.updatePin || "").trim();
+  if (pin.length >= ROSTER_UPDATE_PIN_MIN && providedPin && safeEqualText(pin, providedPin)) {
+    return true;
+  }
+
+  return false;
+}
+
 export async function submitGuestProfile(
-  input: MemberInput & { editToken?: string },
+  input: MemberInput & { editToken?: string; updatePin?: string },
 ): Promise<
   | {
       ok: true;
@@ -76,6 +154,8 @@ export async function submitGuestProfile(
     chain: input.chain,
     have: input.have,
     want: input.want,
+    phone: input.phone,
+    email: input.email,
   });
   if ("error" in normalized) return normalized;
 
@@ -87,12 +167,34 @@ export async function submitGuestProfile(
 
   const existingMember = await findActiveMember(normalized.name, normalized.chapter || "");
 
-  // UAT：已在正式名單直接更新名片欄，不進待審、暫不要求個人驗證。
+  // 已在正式名單：需通過驗證後直接更新名片欄，不進待審。
   if (existingMember) {
+    const memberToken = await ensureMemberSelfEditToken(
+      existingMember.id,
+      existingMember.self_edit_token,
+    );
+    const verified = verifyExistingMemberProof({
+      member: { ...existingMember, self_edit_token: memberToken },
+      editToken: input.editToken,
+      phone: input.phone,
+      email: input.email,
+      updatePin: input.updatePin,
+    });
+    if (!verified) {
+      return { error: VERIFY_REQUIRED };
+    }
+
+    const nextPhone =
+      existingMember.phone ||
+      (normalizePhone(input.phone) ? String(input.phone || "").trim().slice(0, 40) : "");
+    const nextEmail =
+      existingMember.email ||
+      (normalizeEmail(input.email) ? String(input.email || "").trim().slice(0, 80) : "");
+
     const updated = await updateMember(existingMember.id, {
       ...normalized,
-      phone: existingMember.phone || "",
-      email: existingMember.email || "",
+      phone: nextPhone,
+      email: nextEmail,
       notes: existingMember.notes || "由問卷直接更新",
       active: true,
     });
@@ -107,7 +209,6 @@ export async function submitGuestProfile(
       [normalized.name, normalized.chapter || ""],
     );
 
-    const editToken = newEditToken();
     const synthetic: Submission = {
       id: 0,
       name: updated.name,
@@ -118,7 +219,7 @@ export async function submitGuestProfile(
       chain: updated.chain,
       have: updated.have,
       want: updated.want,
-      edit_token: editToken,
+      edit_token: memberToken,
       status: "approved",
       created_at: new Date().toISOString(),
       reviewed_at: new Date().toISOString(),
@@ -127,7 +228,7 @@ export async function submitGuestProfile(
       ok: true,
       submission: synthetic,
       replacedPending: false,
-      editToken,
+      editToken: memberToken,
       updatesExisting: true,
       appliedDirect: true,
     };

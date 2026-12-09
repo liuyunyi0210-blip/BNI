@@ -60,7 +60,7 @@ export function HostSubmissions() {
     <section className="panel">
       <p className="kicker">待審</p>
       <h2>訪客媒合申請（{rows.length}）</h2>
-      <p className="hint">這裡只會出現「新朋友」的待審申請。已在名單者從問卷送出會直接更新，不會進待審。</p>
+      <p className="hint">這裡只會出現「新朋友」的待審申請。已在名單者通過手機／更新碼／個人連結驗證後會直接更新，不會進待審。</p>
       {status ? <p className="status">{status}</p> : null}
       {error ? <p className="status error">{error}</p> : null}
       {rows.length === 0 ? (

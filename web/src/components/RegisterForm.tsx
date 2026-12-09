@@ -17,6 +17,8 @@ const empty = {
   industry: "",
   chain: "",
   have: "",
+  phone: "",
+  updatePin: "",
   wantNetwork: "",
   wantClients: "",
 };
@@ -34,16 +36,22 @@ export function RegisterForm() {
     // 先向伺服器領取簽章限速 cookie（不依賴可偽造的 IP 標頭）
     fetch("/api/host", { credentials: "same-origin" }).catch(() => {});
     try {
-      const token = localStorage.getItem(EDIT_TOKEN_KEY) || "";
-      if (token) setEditToken(token);
-      const me = JSON.parse(localStorage.getItem(ME_KEY) || "null");
-      if (me && typeof me === "object") {
-        setForm((prev) => ({
-          ...prev,
-          name: typeof me.name === "string" ? me.name : prev.name,
-          chapter: typeof me.chapter === "string" ? me.chapter : prev.chapter,
-        }));
+      const params = new URLSearchParams(window.location.search);
+      const linkToken = String(params.get("t") || "").trim();
+      const stored = localStorage.getItem(EDIT_TOKEN_KEY) || "";
+      const token = linkToken || stored;
+      if (token) {
+        setEditToken(token);
+        localStorage.setItem(EDIT_TOKEN_KEY, token);
       }
+      const nameQ = String(params.get("name") || "").trim();
+      const chapterQ = String(params.get("chapter") || "").trim();
+      const me = JSON.parse(localStorage.getItem(ME_KEY) || "null");
+      setForm((prev) => ({
+        ...prev,
+        name: nameQ || (me && typeof me.name === "string" ? me.name : prev.name),
+        chapter: chapterQ || (me && typeof me.chapter === "string" ? me.chapter : prev.chapter),
+      }));
     } catch {
       /* ignore */
     }
@@ -73,8 +81,10 @@ export function RegisterForm() {
           industry: form.industry,
           chain: form.chain,
           have: form.have,
+          phone: form.phone || undefined,
           want,
           editToken: editToken || undefined,
+          updatePin: form.updatePin || undefined,
           website: honeypot,
           formStartedAt,
         }),
@@ -108,7 +118,7 @@ export function RegisterForm() {
     <section className="panel">
       <p className="kicker">訪客</p>
       <h2>登錄我的媒合資料</h2>
-      <p className="hint">不必登入。已在正式名單（同名同分會）送出後會直接更新名片欄；新朋友則進待審，需主辦核准。同一裝置可再次送出修改自己的待審申請。</p>
+      <p className="hint">不必登入。已在正式名單者：填對手機／信箱、個人更新連結，或主辦的名單更新碼後會直接更新名片欄，不用送審。新朋友則進待審，需主辦核准。</p>
       {status ? <p className="status">{status}</p> : null}
       {error ? <p className="status error">{error}</p> : null}
       <form onSubmit={onSubmit} className="grid two">
@@ -143,6 +153,25 @@ export function RegisterForm() {
         <label className="field">
           幹部職務（選填）
           <RoleSelect value={form.role} onChange={(role) => setForm({ ...form, role })} />
+        </label>
+        <label className="field">
+          手機（已在名單者驗證用）
+          <input
+            value={form.phone}
+            onChange={(e) => setForm({ ...form, phone: e.target.value })}
+            inputMode="tel"
+            autoComplete="tel"
+            placeholder="需與主辦登錄相符；或改填更新碼"
+          />
+        </label>
+        <label className="field">
+          名單更新碼（已在名單者）
+          <input
+            value={form.updatePin}
+            onChange={(e) => setForm({ ...form, updatePin: e.target.value })}
+            autoComplete="off"
+            placeholder="主辦提供的更新碼"
+          />
         </label>
         <label className="field">
           公司

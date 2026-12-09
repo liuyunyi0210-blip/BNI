@@ -46,6 +46,7 @@ export async function POST(request: Request) {
 
   let body: MemberInput & {
     editToken?: string;
+    updatePin?: string;
     website?: string;
     formStartedAt?: number;
   };
