@@ -1,4 +1,5 @@
 import { requireAdmin } from "../../../../lib/auth";
+import { assertSameSiteMutation } from "../../../../lib/request-guard";
 import { reviewSubmission } from "../../../../lib/submissions";
 
 export const dynamic = "force-dynamic";
@@ -9,10 +10,8 @@ export async function POST(request: Request, ctx: Ctx) {
   const identity = await requireAdmin(request);
   if (identity instanceof Response) return identity;
 
-  const site = request.headers.get("sec-fetch-site");
-  if (site && site !== "same-origin" && site !== "none") {
-    return Response.json({ error: "拒絕跨站請求" }, { status: 403 });
-  }
+  const blocked = assertSameSiteMutation(request);
+  if (blocked) return blocked;
 
   const { id } = await ctx.params;
   const submissionId = Number(id);

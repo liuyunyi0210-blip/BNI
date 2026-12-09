@@ -1,5 +1,6 @@
 import { requireAdmin } from "../../../../lib/auth";
 import { deactivateMember, getMember, updateMember } from "../../../../lib/members";
+import { assertSameSiteMutation } from "../../../../lib/request-guard";
 
 export const dynamic = "force-dynamic";
 
@@ -19,6 +20,8 @@ export async function GET(request: Request, ctx: Ctx) {
 export async function PATCH(request: Request, ctx: Ctx) {
   const identity = await requireAdmin(request);
   if (identity instanceof Response) return identity;
+  const blocked = assertSameSiteMutation(request);
+  if (blocked) return blocked;
   const { id } = await ctx.params;
   const memberId = Number(id);
   if (!Number.isInteger(memberId)) return Response.json({ error: "無效的 id" }, { status: 400 });
@@ -36,6 +39,8 @@ export async function PATCH(request: Request, ctx: Ctx) {
 export async function DELETE(request: Request, ctx: Ctx) {
   const identity = await requireAdmin(request);
   if (identity instanceof Response) return identity;
+  const blocked = assertSameSiteMutation(request);
+  if (blocked) return blocked;
   const { id } = await ctx.params;
   const memberId = Number(id);
   if (!Number.isInteger(memberId)) return Response.json({ error: "無效的 id" }, { status: 400 });

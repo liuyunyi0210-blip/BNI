@@ -5,6 +5,7 @@ import {
   rateIdentity,
   rateLimitExceededPair,
 } from "../../../lib/rate-limit";
+import { assertSameSiteMutation } from "../../../lib/request-guard";
 
 export const dynamic = "force-dynamic";
 
@@ -66,6 +67,8 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   const identity = await requireAdmin(request);
   if (identity instanceof Response) return identity;
+  const blocked = assertSameSiteMutation(request);
+  if (blocked) return blocked;
 
   let body: unknown;
   try {

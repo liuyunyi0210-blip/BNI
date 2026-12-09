@@ -22,7 +22,7 @@ function headersFor(identity: ReturnType<typeof rateIdentity>) {
   return headers;
 }
 
-/** 訪客送出媒合資料：一律進待審；主辦登入後可自動過審。 */
+/** 訪客送出媒合資料：一律進待審；主辦須手動核准後才寫入正式名單。 */
 export async function POST(request: Request) {
   const identity = rateIdentity(request);
 

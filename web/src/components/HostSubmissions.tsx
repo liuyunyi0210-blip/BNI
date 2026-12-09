@@ -70,6 +70,8 @@ export function HostSubmissions() {
       const res = await fetch("/api/submissions/approve-all", {
         method: "POST",
         credentials: "same-origin",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ confirm: true }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {

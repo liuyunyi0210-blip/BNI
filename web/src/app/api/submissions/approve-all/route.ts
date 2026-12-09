@@ -1,4 +1,5 @@
 import { requireAdmin } from "../../../../lib/auth";
+import { assertSameSiteMutation } from "../../../../lib/request-guard";
 import { approveAllPending } from "../../../../lib/submissions";
 
 export const dynamic = "force-dynamic";
@@ -8,9 +9,17 @@ export async function POST(request: Request) {
   const identity = await requireAdmin(request);
   if (identity instanceof Response) return identity;
 
-  const site = request.headers.get("sec-fetch-site");
-  if (site && site !== "same-origin" && site !== "none") {
-    return Response.json({ error: "拒絕跨站請求" }, { status: 403 });
+  const blocked = assertSameSiteMutation(request);
+  if (blocked) return blocked;
+
+  let body: { confirm?: boolean } = {};
+  try {
+    body = (await request.json()) as { confirm?: boolean };
+  } catch {
+    body = {};
+  }
+  if (body.confirm !== true) {
+    return Response.json({ error: "請確認後再全部核准" }, { status: 400 });
   }
 
   const result = await approveAllPending();
