@@ -22,7 +22,7 @@ function headersFor(identity: ReturnType<typeof rateIdentity>) {
   return headers;
 }
 
-/** 訪客送出媒合資料：已在名單者直接更新；新朋友進待審。 */
+/** 訪客送出媒合資料：一律進待審；主辦登入後可自動過審。 */
 export async function POST(request: Request) {
   const identity = rateIdentity(request);
 
@@ -46,7 +46,6 @@ export async function POST(request: Request) {
 
   let body: MemberInput & {
     editToken?: string;
-    updatePin?: string;
     website?: string;
     formStartedAt?: number;
   };
@@ -80,10 +79,12 @@ export async function POST(request: Request) {
   const updatesExisting = Boolean(result.updatesExisting);
   const appliedDirect = Boolean(result.appliedDirect);
   let message: string;
-  if (appliedDirect) {
-    message = "已直接更新你的正式名單名片欄，無需再送審。";
-  } else if (result.replacedPending) {
-    message = "已更新你的待審申請，主辦核准後才會進正式名單。";
+  if (result.replacedPending) {
+    message = updatesExisting
+      ? "已更新你的待審申請；主辦登入後會自動過審並更新正式名單。"
+      : "已更新你的待審申請，主辦核准後才會進正式名單。";
+  } else if (updatesExisting) {
+    message = "已送出待審申請；主辦登入後會自動過審並更新正式名單。";
   } else {
     message = "已送出待審申請，主辦核准後才會進正式名單。";
   }

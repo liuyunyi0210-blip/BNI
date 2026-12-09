@@ -1,4 +1,3 @@
-import { randomBytes } from "node:crypto";
 import { sql } from "./db";
 import { CHAPTERS, MEMBER_CSV_HEADERS, type MemberCsvHeader } from "./constants";
 
@@ -15,7 +14,6 @@ export type Member = {
   phone: string;
   email: string;
   notes: string;
-  self_edit_token: string;
   active: boolean;
   created_at: string;
   updated_at: string;
@@ -141,11 +139,10 @@ export async function createMember(input: MemberInput): Promise<Member | { error
   const normalized = normalizeMember(input);
   if ("error" in normalized) return normalized;
   try {
-    const selfEditToken = randomBytes(24).toString("hex");
     const rows = await sql<Member>(
       `insert into members
-        (name, chapter, role, company, industry, chain, have, want, phone, email, notes, active, self_edit_token)
-       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)
+        (name, chapter, role, company, industry, chain, have, want, phone, email, notes, active)
+       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
        returning *`,
       [
         normalized.name,
@@ -160,7 +157,6 @@ export async function createMember(input: MemberInput): Promise<Member | { error
         normalized.email,
         normalized.notes,
         normalized.active !== false,
-        selfEditToken,
       ],
     );
     return rows[0];

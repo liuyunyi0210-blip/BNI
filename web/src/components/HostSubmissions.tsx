@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { formatWantDisplay } from "../lib/want";
 
 type Submission = {
@@ -20,17 +20,58 @@ export function HostSubmissions() {
   const [rows, setRows] = useState<Submission[]>([]);
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const autoRan = useRef(false);
 
   const load = useCallback(async () => {
     const res = await fetch("/api/submissions", { credentials: "same-origin" });
     if (!res.ok) throw new Error(res.status === 401 || res.status === 403 ? "請先主辦登入" : "讀取失敗");
     const data = await res.json();
     setRows(data.submissions || []);
+    return (data.submissions || []) as Submission[];
+  }, []);
+
+  const approveAll = useCallback(async () => {
+    const res = await fetch("/api/submissions/approve-all", {
+      method: "POST",
+      credentials: "same-origin",
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      throw new Error(data.error || (res.status === 401 || res.status === 403 ? "請先主辦登入" : "自動過審失敗"));
+    }
+    return data as { approved?: number; updatedExisting?: number; failed?: number };
   }, []);
 
   useEffect(() => {
-    load().catch((err: Error) => setError(err.message));
-  }, [load]);
+    let cancelled = false;
+    (async () => {
+      try {
+        const pending = await load();
+        if (cancelled || autoRan.current) return;
+        autoRan.current = true;
+        if (!pending.length) return;
+        setBusy(true);
+        const result = await approveAll();
+        if (cancelled) return;
+        const approved = Number(result.approved || 0);
+        if (approved > 0) {
+          setStatus(
+            `已自動過審 ${approved} 筆` +
+              (result.updatedExisting ? `（其中 ${result.updatedExisting} 筆更新既有名單）` : ""),
+          );
+        }
+        await load();
+      } catch (err) {
+        if (!cancelled) setError(err instanceof Error ? err.message : "讀取失敗");
+      } finally {
+        if (!cancelled) setBusy(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [approveAll, load]);
 
   async function review(id: number, action: "approve" | "reject") {
     setError("");
@@ -56,11 +97,37 @@ export function HostSubmissions() {
     await load();
   }
 
+  async function runAutoApprove() {
+    setError("");
+    setStatus("");
+    setBusy(true);
+    try {
+      const result = await approveAll();
+      const approved = Number(result.approved || 0);
+      setStatus(
+        approved > 0
+          ? `已自動過審 ${approved} 筆` +
+              (result.updatedExisting ? `（其中 ${result.updatedExisting} 筆更新既有名單）` : "")
+          : "目前沒有待審可過審",
+      );
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "自動過審失敗");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <section className="panel">
       <p className="kicker">待審</p>
-      <h2>訪客媒合申請（{rows.length}）</h2>
-      <p className="hint">這裡只會出現「新朋友」的待審申請。已在名單者通過手機／更新碼／個人連結驗證後會直接更新，不會進待審。</p>
+      <div className="actions" style={{ justifyContent: "space-between", marginBottom: 8 }}>
+        <h2 style={{ margin: 0 }}>訪客媒合申請（{rows.length}）</h2>
+        <button className="secondary" type="button" disabled={busy || rows.length === 0} onClick={runAutoApprove}>
+          {busy ? "過審中…" : "全部自動過審"}
+        </button>
+      </div>
+      <p className="hint">訪客送出一律進待審（含已在名單者）。主辦開啟此頁會自動過審；也可手動核准／拒絕單筆。</p>
       {status ? <p className="status">{status}</p> : null}
       {error ? <p className="status error">{error}</p> : null}
       {rows.length === 0 ? (
