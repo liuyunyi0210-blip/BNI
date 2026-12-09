@@ -107,7 +107,7 @@ export function RegisterForm() {
     <section className="panel">
       <p className="kicker">訪客</p>
       <h2>登錄我的媒合資料</h2>
-      <p className="hint">不必登入。送出後會進資料庫待審；主辦登入後台會自動過審寫入正式名單。同名同分會可再次送出覆蓋待審內容。</p>
+      <p className="hint">不必登入。送出後會進資料庫待審；主辦在後台核准後才寫入正式名單。同名同分會可再次送出覆蓋待審內容。</p>
       {status ? <p className="status">{status}</p> : null}
       {error ? <p className="status error">{error}</p> : null}
       <form onSubmit={onSubmit} className="grid two">
