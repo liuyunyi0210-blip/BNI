@@ -63,6 +63,7 @@ export async function submitGuestProfile(
       replacedPending: boolean;
       editToken: string;
       updatesExisting: boolean;
+      appliedDirect: boolean;
     }
   | { error: string }
 > {
@@ -84,6 +85,55 @@ export async function submitGuestProfile(
     [PENDING_TTL_DAYS],
   );
 
+  const existingMember = await findActiveMember(normalized.name, normalized.chapter || "");
+
+  // 已在正式名單：直接更新名片欄，不進待審。
+  if (existingMember) {
+    const updated = await updateMember(existingMember.id, {
+      ...normalized,
+      phone: existingMember.phone || "",
+      email: existingMember.email || "",
+      notes: existingMember.notes || "由問卷直接更新",
+      active: true,
+    });
+    if ("error" in updated) return updated;
+
+    // 清掉同名待審，避免後台還看到舊申請
+    await sql(
+      `update member_submissions
+       set status = 'approved', reviewed_at = now()
+       where status = 'pending'
+         and lower(name) = lower($1)
+         and lower(chapter) = lower($2)`,
+      [normalized.name, normalized.chapter || ""],
+    );
+
+    const editToken = newEditToken();
+    const synthetic: Submission = {
+      id: 0,
+      name: updated.name,
+      chapter: updated.chapter,
+      role: updated.role,
+      company: updated.company,
+      industry: updated.industry,
+      chain: updated.chain,
+      have: updated.have,
+      want: updated.want,
+      edit_token: editToken,
+      status: "approved",
+      created_at: new Date().toISOString(),
+      reviewed_at: new Date().toISOString(),
+    };
+    return {
+      ok: true,
+      submission: synthetic,
+      replacedPending: false,
+      editToken,
+      updatesExisting: true,
+      appliedDirect: true,
+    };
+  }
+
   const pendingCount = await sql<{ count: string }>(
     `select count(*)::text as count from member_submissions where status = 'pending'`,
   );
@@ -91,8 +141,6 @@ export async function submitGuestProfile(
     return { error: "待審申請過多，請稍後再試或洽主辦" };
   }
 
-  const existingMember = await findActiveMember(normalized.name, normalized.chapter || "");
-  const updatesExisting = Boolean(existingMember);
   const providedToken = String(input.editToken || "").trim();
 
   if (providedToken) {
@@ -141,9 +189,8 @@ export async function submitGuestProfile(
         submission: rows[0],
         replacedPending: true,
         editToken: providedToken,
-        updatesExisting: Boolean(
-          await findActiveMember(normalized.name, normalized.chapter || ""),
-        ),
+        updatesExisting: false,
+        appliedDirect: false,
       };
     }
   }
@@ -183,7 +230,8 @@ export async function submitGuestProfile(
     submission: rows[0],
     replacedPending: false,
     editToken,
-    updatesExisting,
+    updatesExisting: false,
+    appliedDirect: false,
   };
 }
 

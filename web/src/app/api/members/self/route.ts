@@ -22,7 +22,7 @@ function headersFor(identity: ReturnType<typeof rateIdentity>) {
   return headers;
 }
 
-/** 訪客送出媒合申請：只進待審佇列，不直接改正式名單。 */
+/** 訪客送出媒合資料：已在名單者直接更新；新朋友進待審。 */
 export async function POST(request: Request) {
   const identity = rateIdentity(request);
 
@@ -77,13 +77,12 @@ export async function POST(request: Request) {
   }
 
   const updatesExisting = Boolean(result.updatesExisting);
+  const appliedDirect = Boolean(result.appliedDirect);
   let message: string;
-  if (result.replacedPending && updatesExisting) {
-    message = "已更新你的資料變更申請，主辦核准後會更新正式名單。";
+  if (appliedDirect) {
+    message = "已直接更新你的正式名單名片欄，無需再送審。";
   } else if (result.replacedPending) {
     message = "已更新你的待審申請，主辦核准後才會進正式名單。";
-  } else if (updatesExisting) {
-    message = "你已在正式名單。已送出資料更新申請，主辦核准後會更新名片欄。";
   } else {
     message = "已送出待審申請，主辦核准後才會進正式名單。";
   }
@@ -91,7 +90,8 @@ export async function POST(request: Request) {
   return Response.json(
     {
       ok: true,
-      pending: true,
+      pending: !appliedDirect,
+      appliedDirect,
       replacedPending: result.replacedPending,
       updatesExisting,
       editToken: result.editToken,
