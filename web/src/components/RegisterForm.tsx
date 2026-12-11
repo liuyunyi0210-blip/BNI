@@ -104,12 +104,12 @@ export function RegisterForm() {
   }
 
   return (
-    <section className="panel">
-      <p className="kicker">訪客</p>
-      <h2>登錄我的媒合資料</h2>
+    <section className="card">
+      <p className="eyebrow">訪客</p>
+      <h2 className="heading heading-sm">登錄我的媒合資料</h2>
       <p className="hint">不必登入。送出後會進資料庫待審；主辦核准後才寫入正式名單。同一裝置可再次送出修改自己的待審；若卡住請洽主辦清空待審。</p>
-      {status ? <p className="status">{status}</p> : null}
-      {error ? <p className="status error">{error}</p> : null}
+      {status ? <p className="alert alert-success">{status}</p> : null}
+      {error ? <p className="alert alert-danger">{error}</p> : null}
       <form onSubmit={onSubmit} className="grid two">
         <label className="hp" aria-hidden="true">
           網站
@@ -122,11 +122,11 @@ export function RegisterForm() {
         </label>
         <label className="field">
           姓名*
-          <input required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+          <input className="input" required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
         </label>
         <label className="field">
           分會*
-          <select
+          <select className="select"
             value={form.chapter}
             onChange={(e) => setForm({ ...form, chapter: e.target.value })}
             required
@@ -145,16 +145,16 @@ export function RegisterForm() {
         </label>
         <label className="field">
           公司
-          <input value={form.company} onChange={(e) => setForm({ ...form, company: e.target.value })} />
+          <input className="input" value={form.company} onChange={(e) => setForm({ ...form, company: e.target.value })} />
         </label>
         <label className="field" style={{ gridColumn: "1 / -1" }}>
           行業別
-          <input value={form.industry} onChange={(e) => setForm({ ...form, industry: e.target.value })} />
+          <input className="input" value={form.industry} onChange={(e) => setForm({ ...form, industry: e.target.value })} />
         </label>
         <ChainSelect value={form.chain} onChange={(chain) => setForm({ ...form, chain })} />
         <label className="field" style={{ gridColumn: "1 / -1" }}>
           我有的資源*
-          <textarea
+          <textarea className="input"
             required
             value={form.have}
             onChange={(e) => setForm({ ...form, have: e.target.value })}
@@ -164,7 +164,7 @@ export function RegisterForm() {
         <div className="want-pair">
           <label className="field">
             想要的資源 · 業務人脈
-            <textarea
+            <textarea className="input"
               value={form.wantNetwork}
               onChange={(e) => setForm({ ...form, wantNetwork: e.target.value })}
               placeholder="想認識哪些同行／合作夥伴"
@@ -172,14 +172,14 @@ export function RegisterForm() {
           </label>
           <label className="field">
             想要的資源 · 目標客戶
-            <textarea
+            <textarea className="input"
               value={form.wantClients}
               onChange={(e) => setForm({ ...form, wantClients: e.target.value })}
               placeholder="想接觸哪類客戶或案源"
             />
           </label>
         </div>
-        <section className="callout want-help" style={{ gridColumn: "1 / -1" }}>
+        <section className="well want-help" style={{ gridColumn: "1 / -1" }}>
           <strong>怎麼分？</strong>
           <ul>
             <li>
@@ -194,10 +194,10 @@ export function RegisterForm() {
           「業務人脈」與「目標客戶」至少填一項。
         </p>
         <div className="actions" style={{ gridColumn: "1 / -1" }}>
-          <button className="primary" type="submit" disabled={busy}>
+          <button className="btn btn-primary" type="submit" disabled={busy}>
             {busy ? "送出中…" : "送出媒合資料"}
           </button>
-          <a className="secondary" href="/match/match.html#member" style={{ textDecoration: "none" }}>
+          <a className="btn" href="/match/match.html#member" style={{ textDecoration: "none" }}>
             打開媒合會員頁
           </a>
         </div>

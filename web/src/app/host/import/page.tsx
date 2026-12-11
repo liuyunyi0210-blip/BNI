@@ -4,12 +4,12 @@ import { ImportPanel } from "../../../components/ImportPanel";
 
 export default function HostImportPage() {
   return (
-    <main className="shell">
+    <main className="app-container">
       <header className="topbar">
         <div>
-          <p className="mark">BNI · 主辦</p>
-          <h1>匯入名單</h1>
-          <p className="sub">登入後才能匯入。</p>
+          <p className="eyebrow brand-mark">BNI · 主辦</p>
+          <h1 className="heading heading-xl">匯入名單</h1>
+          <p className="lead lead-sm sub">登入後才能匯入。</p>
         </div>
         <HostNav current="import" />
       </header>

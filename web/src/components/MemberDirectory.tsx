@@ -91,15 +91,15 @@ export function MemberDirectory() {
       onContextMenu={blockClipboard}
     >
       {sample ? (
-        <p className="callout">目前是本機示範資料庫（尚未連正式 Postgres）。發布後名單會持久保存。</p>
+        <p className="alert alert-info">目前是本機示範資料庫（尚未連正式 Postgres）。發布後名單會持久保存。</p>
       ) : null}
       {error ? (
-        <p className="status error" role="alert">
+        <p className="alert alert-danger" role="alert">
           {error}
         </p>
       ) : null}
 
-      <div className="panel filter-bar">
+      <div className="card filter-bar">
         <label className="field search-field">
           搜尋
           <input
@@ -107,28 +107,22 @@ export function MemberDirectory() {
             value={q}
             onChange={(e) => setQ(e.target.value)}
             placeholder="姓名、公司、行業、資源"
-            className="roster-search"
+            className="input roster-search"
           />
         </label>
-        <div className="filter-chips" role="group" aria-label="分會篩選">
-          <button
-            type="button"
-            className={`filter-chip${chapter === "" ? " is-on" : ""}`}
-            aria-pressed={chapter === ""}
-            onClick={() => setChapter("")}
-          >
-            全部
-          </button>
-          {CHAPTER_FILTERS.map((name) => (
-            <button
-              key={name}
-              type="button"
-              className={`filter-chip${chapter === name ? " is-on" : ""}`}
-              aria-pressed={chapter === name}
-              onClick={() => setChapter(name)}
-            >
-              {name}
-            </button>
+        <div className="filter-chips" role="radiogroup" aria-label="分會篩選">
+          {["", ...CHAPTER_FILTERS].map((name) => (
+            <label key={name || "all"} className="chip chip-lg">
+              <input
+                type="radio"
+                className="chip-input"
+                name="chapter-filter"
+                value={name}
+                checked={chapter === name}
+                onChange={() => setChapter(name)}
+              />
+              {name || "全部"}
+            </label>
           ))}
         </div>
         <p className="meta result-count" aria-live="polite">
@@ -139,13 +133,13 @@ export function MemberDirectory() {
       {loading && members.length === 0 ? (
         <div className="card-list" aria-hidden="true">
           {Array.from({ length: 8 }, (_, i) => (
-            <div key={i} className="member-card skeleton" />
+            <div key={i} className="skeleton member-skeleton" />
           ))}
         </div>
       ) : null}
 
       {!loading && members.length === 0 ? (
-        <p className="panel hint">
+        <p className="card hint">
           {filtered ? "找不到符合條件的會員，換個關鍵字或分會試試。" : "還沒有會員。請到後台匯入 CSV，或手動新增。"}
         </p>
       ) : null}
@@ -155,15 +149,15 @@ export function MemberDirectory() {
           {members.map((member) => {
             const sub = [member.industry, member.company].filter(Boolean).join(" · ");
             return (
-              <article key={member.id} className="member-card no-copy">
+              <article key={member.id} className="card member-card no-copy">
                 <header className="member-head">
-                  <span className="avatar" aria-hidden="true">
+                  <span className="avatar avatar-lg" aria-hidden="true">
                     {member.name.slice(0, 1)}
                   </span>
                   <div className="member-title">
                     <h3>
                       {member.name}
-                      {member.role ? <span className="tag">{member.role}</span> : null}
+                      {member.role ? <span className="badge badge-outline">{member.role}</span> : null}
                     </h3>
                     <p className="member-chapter">{chapterLabel(member.chapter) || "尚未填分會"}</p>
                   </div>
@@ -188,7 +182,7 @@ export function MemberDirectory() {
 
       {!loading && hasMore ? (
         <div className="actions">
-          <button className="secondary" type="button" onClick={() => setOffset(members.length)}>
+          <button className="btn" type="button" onClick={() => setOffset(members.length)}>
             載入更多
           </button>
         </div>

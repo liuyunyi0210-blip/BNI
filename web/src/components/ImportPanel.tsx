@@ -44,14 +44,14 @@ export function ImportPanel() {
 
   return (
     <div className="grid">
-      <section className="panel">
-        <p className="kicker">匯入</p>
-        <h2>用 CSV 匯入會員</h2>
+      <section className="card">
+        <p className="eyebrow">匯入</p>
+        <h2 className="heading heading-sm">用 CSV 匯入會員</h2>
         <p className="hint">
           請下載空白範本，用 Excel／Google 試算表填入會員資料（產業鏈、想要的資源等）後上傳。真實名單請自行保管，不要放進公開網站目錄。
         </p>
         <div className="actions" style={{ margin: "12px 0" }}>
-          <a className="primary" href="/samples/members-template.csv" style={{ textDecoration: "none" }}>
+          <a className="btn btn-primary" href="/samples/members-template.csv" style={{ textDecoration: "none" }}>
             下載空白範本
           </a>
         </div>
@@ -61,14 +61,14 @@ export function ImportPanel() {
         </p>
       </section>
 
-      <section className="panel">
-        <h2>上傳檔案</h2>
-        {status ? <p className="status">{status}</p> : null}
-        {error ? <p className="status error">{error}</p> : null}
-        <form onSubmit={onSubmit}>
+      <section className="card">
+        <h2 className="heading heading-sm">上傳檔案</h2>
+        {status ? <p className="alert alert-success">{status}</p> : null}
+        {error ? <p className="alert alert-danger">{error}</p> : null}
+        <form className="form" onSubmit={onSubmit}>
           <label className="field">
             CSV 檔
-            <input
+            <input className="input"
               type="file"
               accept=".csv,text/csv"
               onChange={(e) => setFile(e.target.files?.[0] || null)}
@@ -76,16 +76,16 @@ export function ImportPanel() {
           </label>
           <label className="field">
             同名處理
-            <select value={mode} onChange={(e) => setMode(e.target.value as "upsert" | "skip")}>
+            <select className="select" value={mode} onChange={(e) => setMode(e.target.value as "upsert" | "skip")}>
               <option value="upsert">覆蓋更新（同名同分會）</option>
               <option value="skip">略過已存在</option>
             </select>
           </label>
           <div className="actions">
-            <button className="primary" type="submit" disabled={busy}>
+            <button className="btn btn-primary" type="submit" disabled={busy}>
               {busy ? "匯入中…" : "開始匯入"}
             </button>
-            <a className="text-btn" href="/host/members">
+            <a className="btn btn-quiet btn-sm" href="/host/members">
               回到會員管理
             </a>
           </div>

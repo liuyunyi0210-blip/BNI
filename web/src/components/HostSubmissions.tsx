@@ -121,13 +121,13 @@ export function HostSubmissions() {
   }
 
   return (
-    <section className="panel">
-      <p className="kicker">待審</p>
+    <section className="card">
+      <p className="eyebrow">待審</p>
       <div className="actions" style={{ justifyContent: "space-between", marginBottom: 8, flexWrap: "wrap", gap: 8 }}>
-        <h2 style={{ margin: 0 }}>訪客媒合申請（{rows.length}）</h2>
+        <h2 className="heading heading-sm">訪客媒合申請（{rows.length}）</h2>
         <div className="actions">
           <button
-            className="secondary"
+            className="btn"
             type="button"
             disabled={busy || rows.length === 0}
             onClick={clearAllConfirmed}
@@ -135,7 +135,7 @@ export function HostSubmissions() {
             清空待審
           </button>
           <button
-            className="secondary"
+            className="btn"
             type="button"
             disabled={busy || rows.length === 0}
             onClick={approveAllConfirmed}
@@ -145,43 +145,43 @@ export function HostSubmissions() {
         </div>
       </div>
       <p className="hint">訪客送出一律進待審。請逐筆核准，或「全部核准」寫入正式名單；卡住時可「清空待審」讓大家重送。</p>
-      {status ? <p className="status">{status}</p> : null}
-      {error ? <p className="status error">{error}</p> : null}
+      {status ? <p className="alert alert-success">{status}</p> : null}
+      {error ? <p className="alert alert-danger">{error}</p> : null}
       {rows.length === 0 ? (
         <p className="meta">目前沒有待審申請。</p>
       ) : (
         <div className="table-wrap">
-          <table>
+          <table className="table">
             <thead>
-              <tr>
-                <th>姓名</th>
-                <th>分會／職務</th>
-                <th>資源</th>
-                <th></th>
+              <tr className="table-row">
+                <th className="table-heading">姓名</th>
+                <th className="table-heading">分會／職務</th>
+                <th className="table-heading">資源</th>
+                <th className="table-heading"></th>
               </tr>
             </thead>
             <tbody>
               {rows.map((row) => (
-                <tr key={row.id}>
-                  <td>
+                <tr className="table-row" key={row.id}>
+                  <td className="table-cell table-primary">
                     <strong>{row.name}</strong>
                     <div className="meta">{row.company || "—"}</div>
                   </td>
-                  <td>
+                  <td className="table-cell">
                     {row.chapter || "—"}
                     {row.role ? ` · ${row.role}` : ""}
                     <div className="meta">{row.industry}</div>
                   </td>
-                  <td>
+                  <td className="table-cell">
                     <div className="meta">有：{row.have || "未填"}</div>
                     <div className="meta">要：{formatWantDisplay(row.want || "")}</div>
                   </td>
-                  <td>
+                  <td className="table-cell">
                     <div className="actions">
-                      <button className="primary" type="button" onClick={() => review(row.id, "approve")}>
+                      <button className="btn btn-primary btn-xs" type="button" onClick={() => review(row.id, "approve")}>
                         核准
                       </button>
-                      <button className="text-btn" type="button" onClick={() => review(row.id, "reject")}>
+                      <button className="btn btn-quiet btn-xs" type="button" onClick={() => review(row.id, "reject")}>
                         拒絕
                       </button>
                     </div>

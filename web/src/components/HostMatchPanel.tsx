@@ -99,18 +99,18 @@ export function HostMatchPanel() {
   }
 
   return (
-    <section className="panel">
-      <p className="kicker">媒合設定</p>
-      <h2>現場分組</h2>
+    <section className="card">
+      <p className="eyebrow">媒合設定</p>
+      <h2 className="heading heading-sm">現場分組</h2>
       <p className="hint">
         只有主辦登入後才能使用。會把資料庫名單帶進同站的媒合台；每輪可選資源媒合／產業鏈／同客群，引薦改自動同步。
       </p>
-      {status ? <p className="status">{status}</p> : null}
-      {error ? <p className="status error">{error}</p> : null}
+      {status ? <p className="alert alert-success">{status}</p> : null}
+      {error ? <p className="alert alert-danger">{error}</p> : null}
       <div className="grid two">
         <label className="field">
           每組人數
-          <input
+          <input className="input"
             type="number"
             min={2}
             max={8}
@@ -120,7 +120,7 @@ export function HostMatchPanel() {
         </label>
         <label className="field">
           輪數
-          <input
+          <input className="input"
             type="number"
             min={1}
             max={8}
@@ -133,7 +133,7 @@ export function HostMatchPanel() {
         {modeRows.map((mode, index) => (
           <label className="field" key={`mode-${index}`}>
             第 {index + 1} 輪評分
-            <select value={mode} onChange={(e) => updateMode(index, e.target.value as MatchMode)}>
+            <select className="select" value={mode} onChange={(e) => updateMode(index, e.target.value as MatchMode)}>
               {MATCH_MODES.map((item) => (
                 <option key={item.id} value={item.id}>
                   {item.label}
@@ -144,10 +144,10 @@ export function HostMatchPanel() {
         ))}
       </div>
       <div className="actions">
-        <button className="primary" type="button" disabled={busy} onClick={loadRosterAndOpen}>
+        <button className="btn btn-primary" type="button" disabled={busy} onClick={loadRosterAndOpen}>
           {busy ? "準備中…" : "載入名單並打開媒合台"}
         </button>
-        <a className="secondary" href="/match/match.html#host" style={{ textDecoration: "none" }}>
+        <a className="btn" href="/match/match.html#host" style={{ textDecoration: "none" }}>
           只打開媒合台（用本機既有名單）
         </a>
       </div>

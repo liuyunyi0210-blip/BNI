@@ -9,12 +9,12 @@ export const metadata: Metadata = {
 
 export default function RegisterPage() {
   return (
-    <main className="shell">
+    <main className="app-container">
       <header className="topbar">
         <div>
-          <p className="mark">BNI</p>
-          <h1>登錄媒合資料</h1>
-          <p className="sub">訪客專用，不必登入。</p>
+          <p className="eyebrow brand-mark">BNI</p>
+          <h1 className="heading heading-xl">登錄媒合資料</h1>
+          <p className="lead lead-sm sub">訪客專用，不必登入。</p>
         </div>
         <PublicNav current="register" />
       </header>
