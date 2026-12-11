@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { MemberDirectory } from "../components/MemberDirectory";
+import { MyGroup } from "../components/MyGroup";
 import { PublicNav } from "../components/PublicNav";
 
 const ENTRIES = [
@@ -9,13 +10,6 @@ const ENTRIES = [
     title: "登錄媒合資料",
     hint: "填姓名、分會、有的／想要的資源；已在名單直接更新，新朋友待主辦核准。",
     icon: "✍",
-  },
-  {
-    href: "/match/match.html",
-    kicker: "會員",
-    title: "我的組別",
-    hint: "用結果碼打開每一輪的桌子與同組夥伴。",
-    icon: "⌗",
   },
   {
     href: "/host",
@@ -33,7 +27,7 @@ export default function HomePage() {
         <div>
           <p className="mark">BNI</p>
           <h1>現場媒合 · 訪客區</h1>
-          <p className="sub">未登入可查看公開型錄、登錄媒合資料、打開自己的組別；主辦管理請從右上角入口登入。</p>
+          <p className="sub">未登入可查看公開型錄並登錄媒合資料。這支手機若已分組，組別會直接顯示在下面；個人資料仍可修改。</p>
         </div>
         <PublicNav current="home" />
       </header>
@@ -55,6 +49,8 @@ export default function HomePage() {
           </Link>
         ))}
       </nav>
+
+      <MyGroup />
 
       <section className="section-head" aria-labelledby="directory-title">
         <p className="kicker">公開型錄</p>
