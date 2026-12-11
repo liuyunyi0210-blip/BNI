@@ -4,15 +4,15 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>現場媒合 · 會員媒合系統</title>
-    <meta http-equiv="refresh" content="0; url=./match.html" />
+    <meta http-equiv="refresh" content="0; url=/match/match.html" />
     <script>
-      const target = new URL("./match.html", window.location.href);
+      const target = new URL("/match/match.html", window.location.origin);
       target.search = window.location.search;
       target.hash = window.location.hash;
       window.location.replace(target.toString());
     </script>
   </head>
   <body>
-    <p>正在前往媒合台… <a href="./match.html">若未自動跳轉請點這裡</a></p>
+    <p>正在前往媒合台… <a href="/match/match.html">若未自動跳轉請點這裡</a></p>
   </body>
 </html>
