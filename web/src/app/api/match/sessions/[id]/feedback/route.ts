@@ -34,7 +34,7 @@ export async function GET(
 
   const identity = rateIdentity(request);
   if (
-    rateLimitExceededPair(identity.id, "match-feedback-get", {
+    await rateLimitExceededPair(identity.id, "match-feedback-get", {
       windowMs: WINDOW_MS,
       max: 360,
       globalMax: 6000,
@@ -57,7 +57,7 @@ export async function POST(
 ) {
   const identity = rateIdentity(request);
   if (
-    rateLimitExceededPair(identity.id, "match-feedback-post", {
+    await rateLimitExceededPair(identity.id, "match-feedback-post", {
       windowMs: WINDOW_MS,
       max: 240,
       globalMax: 4000,
@@ -123,7 +123,7 @@ export async function DELETE(
 
   const identity = rateIdentity(request);
   if (
-    rateLimitExceededPair(identity.id, "match-feedback-clear", {
+    await rateLimitExceededPair(identity.id, "match-feedback-clear", {
       windowMs: WINDOW_MS,
       max: 30,
       globalMax: 200,

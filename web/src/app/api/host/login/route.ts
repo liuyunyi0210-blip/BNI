@@ -56,8 +56,8 @@ export async function POST(request: Request) {
     );
   }
 
-  if (isLocked(personalKey) || isLocked(globalFailKey)) {
-    const remain = Math.max(lockRemainingMs(personalKey), lockRemainingMs(globalFailKey));
+  if ((await isLocked(personalKey)) || (await isLocked(globalFailKey))) {
+    const remain = Math.max(await lockRemainingMs(personalKey), await lockRemainingMs(globalFailKey));
     const mins = Math.ceil(remain / 60000);
     return Response.json(
       { error: `嘗試過多，請約 ${Math.max(mins, 1)} 分鐘後再試` },
@@ -66,7 +66,7 @@ export async function POST(request: Request) {
   }
 
   if (
-    rateLimitExceededPair(identity.id, "host-login", {
+    await rateLimitExceededPair(identity.id, "host-login", {
       windowMs: LOGIN_WINDOW_MS,
       max: LOGIN_MAX_PER_WINDOW,
       globalMax: LOGIN_GLOBAL_MAX,
@@ -86,12 +86,12 @@ export async function POST(request: Request) {
   }
 
   if (!verifyHostPin(String(body.pin || ""))) {
-    const personal = recordAuthFailure(personalKey, {
+    const personal = await recordAuthFailure(personalKey, {
       maxFails: LOGIN_MAX_FAILS,
       lockMs: LOGIN_LOCK_MS,
       windowMs: LOGIN_WINDOW_MS,
     });
-    const global = recordAuthFailure(globalFailKey, {
+    const global = await recordAuthFailure(globalFailKey, {
       maxFails: LOGIN_GLOBAL_MAX_FAILS,
       lockMs: LOGIN_GLOBAL_LOCK_MS,
       windowMs: LOGIN_WINDOW_MS,
@@ -108,8 +108,8 @@ export async function POST(request: Request) {
     );
   }
 
-  clearFailures(personalKey);
-  clearFailures(globalFailKey);
+  await clearFailures(personalKey);
+  await clearFailures(globalFailKey);
   const token = mintHostSession();
   if (!token) {
     return Response.json(

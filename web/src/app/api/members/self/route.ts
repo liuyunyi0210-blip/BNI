@@ -27,12 +27,12 @@ export async function POST(request: Request) {
   const identity = rateIdentity(request);
 
   if (
-    rateLimitExceededPair(identity.id, "self-submit", {
+    await rateLimitExceededPair(identity.id, "self-submit", {
       windowMs: SELF_WINDOW_MS,
       max: SELF_MAX_PER_HOUR,
       globalMax: SELF_GLOBAL_PER_HOUR,
     }) ||
-    rateLimitExceededPair(identity.id, "self-submit-day", {
+    await rateLimitExceededPair(identity.id, "self-submit-day", {
       windowMs: SELF_DAY_MS,
       max: SELF_MAX_PER_DAY,
       globalMax: SELF_GLOBAL_PER_DAY,
