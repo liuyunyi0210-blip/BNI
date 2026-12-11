@@ -124,7 +124,14 @@ function mateLine(mate: Mate) {
 }
 
 function reportEntries(card: Card, bag: FeedbackBag) {
-  const entries = [];
+  const entries: Array<{
+    round: number;
+    mate: string;
+    giveNetwork: boolean;
+    recvNetwork: boolean;
+    giveBusiness: boolean;
+    recvBusiness: boolean;
+  }> = [];
   card.rounds.forEach((round, index) => {
     const saved = roundFlags(bag, card.name, index);
     for (const mate of round.mates) {
