@@ -188,8 +188,24 @@ p { margin: 0; }
 
 .feedback-flags {
   display: grid;
-  gap: 6px;
+  gap: 8px;
   margin-top: 6px;
+}
+
+.feedback-qty {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 4.5rem;
+  gap: 8px;
+  align-items: center;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.feedback-qty .input-qty {
+  width: 4.5rem;
+  min-height: 36px;
+  padding: 6px 8px;
+  text-align: center;
 }
 
 /* 公開型錄 */

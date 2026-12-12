@@ -34,20 +34,43 @@ type Card = {
 type DeviceState = "unknown" | "missing" | "invalid" | "waiting" | "ready";
 
 type Flags = {
-  giveNetwork: boolean;
-  recvNetwork: boolean;
-  giveBusiness: boolean;
-  recvBusiness: boolean;
+  giveNetwork: number;
+  recvNetwork: number;
+  giveBusiness: number;
+  recvBusiness: number;
 };
 
 type FeedbackBag = Record<string, Record<string, Flags>>;
 
 const EMPTY_FLAGS: Flags = {
-  giveNetwork: false,
-  recvNetwork: false,
-  giveBusiness: false,
-  recvBusiness: false,
+  giveNetwork: 0,
+  recvNetwork: 0,
+  giveBusiness: 0,
+  recvBusiness: 0,
 };
+
+function readQty(value: unknown): number {
+  if (value === true || value === "1") return 1;
+  if (value === false || value === "" || value == null) return 0;
+  const n = Math.floor(Number(value));
+  if (!Number.isFinite(n) || n <= 0) return 0;
+  return Math.min(99, n);
+}
+
+function normalizeFlags(raw: unknown): Flags {
+  if (!raw || typeof raw !== "object") return { ...EMPTY_FLAGS };
+  const row = raw as Record<string, unknown>;
+  return {
+    giveNetwork: readQty(row.giveNetwork),
+    recvNetwork: readQty(row.recvNetwork),
+    giveBusiness: readQty(row.giveBusiness),
+    recvBusiness: readQty(row.recvBusiness),
+  };
+}
+
+function hasQty(row: Flags) {
+  return row.giveNetwork > 0 || row.recvNetwork > 0 || row.giveBusiness > 0 || row.recvBusiness > 0;
+}
 
 function clean(value: unknown) {
   return typeof value === "string" ? value.replace(/\s+/g, " ").trim() : "";
@@ -120,7 +143,12 @@ function loadFeedback(): FeedbackBag {
 
 function roundFlags(bag: FeedbackBag, name: string, roundIndex: number) {
   const saved = bag[feedbackKey(name, roundIndex)];
-  return saved && typeof saved === "object" ? saved : {};
+  if (!saved || typeof saved !== "object") return {} as Record<string, Flags>;
+  const out: Record<string, Flags> = {};
+  for (const [mate, row] of Object.entries(saved)) {
+    out[mate] = normalizeFlags(row);
+  }
+  return out;
 }
 
 function deviceToken() {
@@ -140,23 +168,23 @@ function reportEntries(card: Card, bag: FeedbackBag) {
   const entries: Array<{
     round: number;
     mate: string;
-    giveNetwork: boolean;
-    recvNetwork: boolean;
-    giveBusiness: boolean;
-    recvBusiness: boolean;
+    giveNetwork: number;
+    recvNetwork: number;
+    giveBusiness: number;
+    recvBusiness: number;
   }> = [];
   card.rounds.forEach((round, index) => {
     const saved = roundFlags(bag, card.name, index);
     for (const mate of round.mates) {
-      const row = saved[mate.name];
-      if (!row || !(row.giveNetwork || row.recvNetwork || row.giveBusiness || row.recvBusiness)) continue;
+      const row = normalizeFlags(saved[mate.name]);
+      if (!hasQty(row)) continue;
       entries.push({
         round: index + 1,
         mate: mate.name,
-        giveNetwork: Boolean(row.giveNetwork),
-        recvNetwork: Boolean(row.recvNetwork),
-        giveBusiness: Boolean(row.giveBusiness),
-        recvBusiness: Boolean(row.recvBusiness),
+        giveNetwork: row.giveNetwork,
+        recvNetwork: row.recvNetwork,
+        giveBusiness: row.giveBusiness,
+        recvBusiness: row.recvBusiness,
       });
     }
   });
@@ -274,7 +302,7 @@ export function MyGroup() {
       return;
     }
     if (!device && !nextCard.memberToken) {
-      setSyncStatus("請用這支手機先送出媒合資料，勾選才會同步給主持");
+      setSyncStatus("請用這支手機先送出媒合資料，填寫後才會同步給主持");
       return;
     }
     setSyncStatus("同步中…");
@@ -294,20 +322,20 @@ export function MyGroup() {
         const data = (await res.json().catch(() => ({}))) as { error?: string };
         if (!res.ok) throw new Error(data.error || "同步失敗");
         const hasEntries = reportEntries(nextCard, nextBag).length > 0;
-        setSyncStatus(hasEntries ? "已自動同步給主持" : "已清除本輪勾選並同步");
+        setSyncStatus(hasEntries ? "已自動同步給主持" : "已清除本輪數量並同步");
       } catch (error) {
         setSyncStatus(error instanceof Error ? error.message : "同步失敗");
       }
     }, 450);
   }
 
-  function toggleFlag(mateName: string, field: keyof Flags, checked: boolean) {
+  function setQty(mateName: string, field: keyof Flags, raw: string) {
     if (!card) return;
     const key = feedbackKey(card.name, roundIndex);
     const saved = { ...roundFlags(feedback, card.name, roundIndex) };
     const row = { ...EMPTY_FLAGS, ...(saved[mateName] || {}) };
-    row[field] = checked;
-    if (row.giveNetwork || row.recvNetwork || row.giveBusiness || row.recvBusiness) saved[mateName] = row;
+    row[field] = readQty(raw);
+    if (hasQty(row)) saved[mateName] = row;
     else delete saved[mateName];
     const next = { ...feedback, [key]: saved };
     setFeedback(next);
@@ -349,12 +377,12 @@ export function MyGroup() {
   const saved = roundFlags(feedback, card.name, index);
   const hasDevice = Boolean(deviceToken());
   const syncHint = hasDevice
-    ? "勾選後會用這支手機自動同步給主持"
+    ? "填數量後會用這支手機自動同步給主持"
     : !card.sessionId
       ? "這張組別沒有同步場次，請主持重新媒合"
       : card.memberToken
-        ? "勾選後會自動同步"
-        : "請用這支手機先送出媒合資料，勾選才會同步給主持";
+        ? "填數量後會自動同步"
+        : "請用這支手機先送出媒合資料，填寫後才會同步給主持";
 
   return (
     <section className="card my-group" aria-label="這支手機的組別">
@@ -392,7 +420,7 @@ export function MyGroup() {
       {round.mates.length ? (
         <div>
           <h2 className="heading heading-sm">這一輪的引薦回饋</h2>
-          <p className="hint">對同組的人勾選即可。勾選後會用這支手機自動同步給主持。</p>
+          <p className="hint">對同組的人填數量即可，沒有就留 0。可填多筆；填完會用這支手機自動同步給主持。</p>
           {round.mates.map((mate) => {
             const row = saved[mate.name] || EMPTY_FLAGS;
             return (
@@ -407,14 +435,19 @@ export function MyGroup() {
                       ["recvBusiness", "我有收到商機引薦"],
                     ] as const
                   ).map(([field, label]) => (
-                    <label className="check" key={field}>
+                    <label className="feedback-qty" key={field}>
+                      <span>{label}</span>
                       <input
-                        className="checkbox"
-                        type="checkbox"
-                        checked={Boolean(row[field])}
-                        onChange={(event) => toggleFlag(mate.name, field, event.target.checked)}
+                        className="input input-qty"
+                        type="number"
+                        inputMode="numeric"
+                        min={0}
+                        max={99}
+                        step={1}
+                        value={row[field]}
+                        aria-label={`${label}數量`}
+                        onChange={(event) => setQty(mate.name, field, event.target.value)}
                       />
-                      {label}
                     </label>
                   ))}
                 </div>
