@@ -1992,12 +1992,17 @@
       if (sub) document.querySelector("#sub").textContent = sub;
     }
 
+    const HAVE_HINT = "請填寫你的BNI第二表：GAINS的人脈資源";
+    const NETWORK_HINT = "請填寫你的BNI第三表：業務人脈圈之內容";
+    const CLIENT_HINT = "請填寫你的BNI第四表：十大客戶表之內容";
+
     function field(name, label, value, opts) {
       const options = opts || {};
       const tag = options.area
         ? `<textarea class="input" name="${name}" maxlength="${options.max || 120}" placeholder="${esc(options.placeholder || "")}">${esc(value || "")}</textarea>`
         : `<input class="input" name="${name}" maxlength="${options.max || 40}" value="${esc(value || "")}" placeholder="${esc(options.placeholder || "")}" ${options.required ? "required" : ""}>`;
-      return `<label class="field">${esc(label)}${tag}</label>`;
+      const hint = options.hint ? `<span class="field-hint">${esc(options.hint)}</span>` : "";
+      return `<label class="field">${esc(label)}${tag}${hint}</label>`;
     }
 
     function chainField(value) {
@@ -2042,8 +2047,8 @@
 
     function wantFields(want) {
       const parts = unpackWant(want);
-      return field("wantNetwork", "想要的資源 · 業務人脈", parts.network, { area: true, max: 120, placeholder: "想認識哪些同行／合作夥伴" })
-        + field("wantClients", "想要的資源 · 目標客戶", parts.clients, { area: true, max: 120, placeholder: "想接觸哪類客戶或案源" });
+      return field("wantNetwork", "想要的資源 · 業務人脈", parts.network, { area: true, max: 120, placeholder: "想認識哪些同行／合作夥伴", hint: NETWORK_HINT })
+        + field("wantClients", "想要的資源 · 目標客戶", parts.clients, { area: true, max: 120, placeholder: "想接觸哪類客戶或案源", hint: CLIENT_HINT });
     }
 
     function takeWant(data) {
@@ -2160,7 +2165,7 @@
         try { svg = qrSvg(url); } catch (error) { svg = ""; }
         qr = `<section class="card phone-card"><p class="eyebrow">給主持掃</p><h2 class="heading heading-sm">${esc(me.name)}</h2><p class="meta">${esc(roleLine(me))}</p>${svg ? `<div class="qr">${svg}</div>` : ""}<p>請主持用相機掃描。掃完你就在這場名單裡。</p><p class="url">${esc(url)}</p><button class="btn" type="button" data-action="copy" data-id="me">複製連結</button></section>`;
       }
-      const form = `<section class="card"><h2 class="heading heading-sm">${saved ? "修改資料" : "登錄資料"}</h2><form data-action="save-member">${field("name", "姓名", me.name, { required: true, max: 20, placeholder: "示範姓名" })}${chapterField(me.chapter)}${roleField(me.role)}${field("company", "公司", me.company, { max: 40, placeholder: "公司名稱" })}${field("industry", "行業別", me.industry, { max: 20, placeholder: "例如：居家室內設計" })}${chainField(me.chain)}${field("have", "我有的資源", me.have, { area: true, placeholder: "例如：居家空間設計、能介紹要裝修的屋主" })}${wantFields(me.want)}<p class="hint">「我有的資源」必填；「業務人脈」與「目標客戶」至少填一項。分組會把想要的對上別人有的。</p><button class="btn btn-primary" type="submit">${saved ? "更新資料碼" : "完成，產生資料碼"}</button></form></section>`;
+      const form = `<section class="card"><h2 class="heading heading-sm">${saved ? "修改資料" : "登錄資料"}</h2><form data-action="save-member">${field("name", "姓名", me.name, { required: true, max: 20, placeholder: "示範姓名" })}${chapterField(me.chapter)}${roleField(me.role)}${field("company", "公司", me.company, { max: 40, placeholder: "公司名稱" })}${field("industry", "行業別", me.industry, { max: 20, placeholder: "例如：居家室內設計" })}${chainField(me.chain)}${field("have", "我有的資源", me.have, { area: true, placeholder: "例如：居家空間設計、能介紹要裝修的屋主", hint: HAVE_HINT })}${wantFields(me.want)}<p class="hint">「我有的資源」必填；「業務人脈」與「目標客戶」至少填一項。分組會把想要的對上別人有的。</p><button class="btn btn-primary" type="submit">${saved ? "更新資料碼" : "完成，產生資料碼"}</button></form></section>`;
       paint(`${statusHtml()}<p><button class="btn btn-quiet btn-sm" type="button" data-action="go" data-hash="">回到上一頁</button></p>${saved ? qr + form : form}`, "請把資料碼給主持，不要用自己的相機掃自己的碼。", "填完後把這張碼給主持掃。");
     }
 
@@ -2250,7 +2255,7 @@
       const people = roster.map(function (person) {
         const editing = editId === person.id;
         const body = editing
-          ? `<form data-action="save-edit">${field("name", "姓名", person.name, { required: true, max: 20 })}${chapterField(person.chapter)}${roleField(person.role)}${field("company", "公司", person.company, { max: 40 })}${field("industry", "行業別", person.industry, { max: 20 })}${chainField(person.chain)}${field("have", "我有的資源", person.have, { area: true })}${wantFields(person.want)}<div class="actions"><button class="btn btn-primary" type="submit">儲存</button><button class="btn" type="button" data-action="cancel-edit">取消</button></div></form>`
+          ? `<form data-action="save-edit">${field("name", "姓名", person.name, { required: true, max: 20 })}${chapterField(person.chapter)}${roleField(person.role)}${field("company", "公司", person.company, { max: 40 })}${field("industry", "行業別", person.industry, { max: 20 })}${chainField(person.chain)}${field("have", "我有的資源", person.have, { area: true, hint: HAVE_HINT })}${wantFields(person.want)}<div class="actions"><button class="btn btn-primary" type="submit">儲存</button><button class="btn" type="button" data-action="cancel-edit">取消</button></div></form>`
           : `<p class="meta">${esc(roleLine(person) || "未填公司與行業")}</p><p class="hint">有的：${esc(person.have || "未填")}</p><p class="hint">想要：${esc(person.want || "未填")}</p>${person.tags ? `<p class="hint">標籤：${esc([].concat(person.tags.offer || [], person.tags.want || [], person.tags.clients || []).slice(0, 8).join("、") || "尚未貼標")}</p>` : ""}<div class="row-actions"><button class="btn btn-quiet btn-sm" type="button" data-action="edit" data-id="${esc(person.id)}">編輯</button><button class="btn btn-quiet btn-sm danger" type="button" data-action="remove" data-id="${esc(person.id)}" ${pendingRemove === person.id ? 'aria-pressed="true"' : ""}>${pendingRemove === person.id ? "確定移除" : "移除"}</button></div>`;
         return `<article class="card person"><div class="person-top"><h3>${esc(person.name)}${person.role ? `<span class="badge badge-outline is-role">${esc(person.role)}</span>` : ""}${person.chapter ? "" : '<span class="badge badge-outline">未選分會</span>'}${person.chain ? "" : '<span class="badge badge-outline">未選產業鏈</span>'}${person.want ? "" : '<span class="badge badge-outline">未填想要</span>'}${person.tags ? `<span class="badge badge-outline">已貼標</span>` : ""}</h3></div>${body}</article>`;
       }).join("");
@@ -2259,7 +2264,7 @@
         const chapterMeta = row[4] ? chapterLabel(row[4]) : "";
         return `<label class="check${here ? " is-in" : ""}" data-chapter="${esc(row.join(" "))}"><input type="checkbox" class="checkbox" name="m" value="${index}" ${here ? "disabled" : ""}><span><strong>${esc(row[0])}</strong>${here ? " 已在名單" : ""}<span class="meta">${esc([chapterMeta, row[2], row[1]].filter(Boolean).join(" · "))}</span></span></label>`;
       }).join("")}<div class="actions"><button class="btn" type="button" data-action="check-chapter">全選尚未加入的人</button><button class="btn btn-primary" type="submit">加入勾選的人</button></div></form>` : `<p class="hint">${chapterRosterLoading ? "正在載入既有會員名單…" : "目前還沒有可勾選的既有名單。可先回主辦後台載入，或用手動加入／資料碼。"}</p>`}</div>` : "";
-      const manual = showManual ? `<form data-action="add-manual">${field("name", "姓名", "", { required: true, max: 20 })}${chapterField("")}${roleField("")}${field("company", "公司", "", { max: 40 })}${field("industry", "行業別", "", { max: 20 })}${chainField("")}${field("have", "我有的資源", "", { area: true })}${wantFields("")}<button class="btn btn-primary" type="submit">加入名單</button></form>` : "";
+      const manual = showManual ? `<form data-action="add-manual">${field("name", "姓名", "", { required: true, max: 20 })}${chapterField("")}${roleField("")}${field("company", "公司", "", { max: 40 })}${field("industry", "行業別", "", { max: 20 })}${chainField("")}${field("have", "我有的資源", "", { area: true, hint: HAVE_HINT })}${wantFields("")}<button class="btn btn-primary" type="submit">加入名單</button></form>` : "";
       const paste = showPaste ? `<form data-action="paste-code"><label class="field">資料碼<input class="input" name="code" placeholder="貼上會員資料碼"></label><button class="btn btn-primary" type="submit">收下</button></form>` : "";
       return `<section class="card"><p class="eyebrow">出席名單</p><h2 class="heading heading-sm">${roster.length} 人</h2><div class="actions"><button class="btn" type="button" data-action="toggle" data-flag="showPaste" aria-pressed="${showPaste}">貼上資料碼</button><button class="btn" type="button" data-action="toggle" data-flag="showManual" aria-pressed="${showManual}">手動加一位</button><button class="btn" type="button" data-action="toggle" data-flag="showChapter" aria-pressed="${showChapter}">從分會名單勾選</button></div>${paste}${manual}${chapter}<div class="roster">${people || `<p class="hint">還沒有人。請從主辦後台載入，或請會員打開「登錄我的資料」再把資料碼給你掃。</p>`}</div>${roster.length ? `<button class="btn btn-quiet btn-sm danger" type="button" data-action="clear" ${pendingClear ? 'aria-pressed="true"' : ""}>${pendingClear ? "確定清空名單" : "清空名單"}</button>` : ""}</section>`;
     }
