@@ -498,19 +498,27 @@
       return index >= 0 ? String(index) : "";
     }
 
-    var ROLE_RANKS = [["副主席", 1], ["主席", 0], ["秘書", 2], ["財務", 2], ["教育", 3], ["導師", 3], ["執事", 3], ["活動", 3], ["資訊", 3], ["接待", 3], ["成長", 3], ["大使", 4], ["董事", 4]];
+    var ROLE_RANKS = [
+      ["會長", 0], ["主席", 0],
+      ["副會長", 1], ["副主席", 1],
+      ["秘書", 2], ["財務", 2],
+      ["教育", 3], ["導師", 3], ["執事", 3], ["活動", 3], ["資訊", 3], ["接待", 3], ["成長", 3],
+      ["大使", 4], ["董事", 4]
+    ];
 
     function isCadre(person) {
-      return Boolean(person && clean(person.role));
+      const text = clean(person && person.role);
+      if (!text || text === "會員" || text === "來賓") return false;
+      return ROLE_RANKS.some(function (pair) { return text.includes(pair[0]); });
     }
 
     function roleRank(role) {
       const text = clean(role);
-      if (!text) return 99;
+      if (!text || text === "會員" || text === "來賓") return 99;
       for (const pair of ROLE_RANKS) {
         if (text.includes(pair[0])) return pair[1];
       }
-      return 5;
+      return 99;
     }
 
     function autoLeaders(roundGroups, people) {
@@ -638,6 +646,11 @@
     function offerPhrases(text) {
       const phrases = [];
       const seen = new Set();
+      function addPhrase(phrase) {
+        if (phrase.length < 2 || GENERIC.has(phrase) || seen.has(phrase)) return;
+        seen.add(phrase);
+        phrases.push(phrase);
+      }
       const chunks = [];
       clean(text).split(/[、,，;；。.!！？?／/|｜]+/).forEach(function (piece) {
         const chars = Array.from(piece.trim());
@@ -648,13 +661,14 @@
         }
       });
       for (const chars of chunks) {
+        // 先收整段詞，避免「設計師」拆出「計師」誤打「會計師」。
+        addPhrase(chars.join(""));
+        // 長句才再切 3～8 字片段，提高「稅務諮詢」這類片語命中。
+        if (chars.length <= 4) continue;
         const maxLen = Math.min(8, chars.length);
-        for (let len = maxLen; len >= 2; len--) {
+        for (let len = maxLen; len >= 3; len--) {
           for (let i = 0; i + len <= chars.length; i++) {
-            const phrase = chars.slice(i, i + len).join("");
-            if (GENERIC.has(phrase) || seen.has(phrase)) continue;
-            seen.add(phrase);
-            phrases.push(phrase);
+            addPhrase(chars.slice(i, i + len).join(""));
           }
         }
       }
@@ -665,12 +679,18 @@
       const chars = Array.from(clean(text)).slice(0, 120);
       const set = new Set();
       const maxLen = Math.min(8, chars.length);
-      for (let len = 2; len <= maxLen; len++) {
+      // 最短 3 字，降低雙字碎片誤配。
+      for (let len = 3; len <= maxLen; len++) {
         for (let i = 0; i + len <= chars.length; i++) {
           const phrase = chars.slice(i, i + len).join("");
           if (!GENERIC.has(phrase)) set.add(phrase);
         }
       }
+      // 整段短詞（如「行銷」「會計」）仍保留 2 字整詞。
+      clean(text).split(/[、,，;；。.!！？?／/|｜:\n：\s]+/).forEach(function (piece) {
+        const token = piece.trim();
+        if (token.length === 2 && !GENERIC.has(token)) set.add(token);
+      });
       return set;
     }
 
