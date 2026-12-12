@@ -178,7 +178,9 @@ type AiTagged = {
   chains?: string[];
 };
 
-async function tagRosterWithAi(people: TagPersonInput[]): Promise<MatchTags[] | null> {
+async function tagRosterWithAi(
+  people: TagPersonInput[],
+): Promise<{ tags: MatchTags[]; error?: string } | null> {
   const key = process.env.OPENAI_API_KEY?.trim();
   if (!key || !people.length) return null;
   const payload = people.map((person, index) => ({
@@ -191,8 +193,8 @@ async function tagRosterWithAi(people: TagPersonInput[]): Promise<MatchTags[] | 
   }));
   const prompt = [
     "你是 BNI 現場媒合助手。請把每位會員的資源描述整理成短標籤 JSON。",
-    "只輸出 JSON 陣列，不要 markdown。每項欄位：",
-    'id, offer(可提供的人脈/資源標籤), want(想要的人脈標籤), clients(目標客群標籤), chains(產業鏈標籤)。',
+    "只輸出 JSON 物件，不要 markdown。格式：",
+    '{"people":[{"id":"...","offer":[],"want":[],"clients":[],"chains":[]}]}',
     "標籤用繁中短詞，例如：會計師、設計師、裝修、中小企業主、屋主、金融產業鏈。每類最多 6 個。",
     "輸入：",
     JSON.stringify(payload),
@@ -218,19 +220,23 @@ async function tagRosterWithAi(people: TagPersonInput[]): Promise<MatchTags[] | 
         ],
       }),
     });
-    if (!res.ok) return null;
+    if (!res.ok) {
+      // 不回傳 body／金鑰，只給主持端可讀的狀態碼。
+      return { tags: [], error: `openai_http_${res.status}` };
+    }
     const data = (await res.json()) as {
       choices?: Array<{ message?: { content?: string } }>;
     };
     const content = data.choices?.[0]?.message?.content || "";
     const parsed = JSON.parse(content) as { people?: AiTagged[] } | AiTagged[];
     const rows = Array.isArray(parsed) ? parsed : Array.isArray(parsed.people) ? parsed.people : [];
+    if (!rows.length) return { tags: [], error: "openai_empty" };
     const byId = new Map<string, AiTagged>();
     for (const row of rows) {
       const id = clean(row.id, 40);
       if (id) byId.set(id, row);
     }
-    return people.map((person, index) => {
+    const tags = people.map((person, index) => {
       const id = clean(person.id || String(index), 40);
       const row = byId.get(id) || rows[index] || {};
       const fallback = tagPersonRules(person);
@@ -254,23 +260,30 @@ async function tagRosterWithAi(people: TagPersonInput[]): Promise<MatchTags[] | 
         source: "ai" as const,
       };
     });
+    return { tags };
   } catch {
-    return null;
+    return { tags: [], error: "openai_network_or_parse" };
   }
 }
 
 export async function tagRoster(
   people: TagPersonInput[],
   options?: { preferAi?: boolean },
-): Promise<{ people: Array<TagPersonInput & { tags: MatchTags }>; source: "rules" | "ai" }> {
+): Promise<{
+  people: Array<TagPersonInput & { tags: MatchTags }>;
+  source: "rules" | "ai";
+  aiError?: string;
+}> {
   const preferAi = options?.preferAi !== false;
   const ai = preferAi ? await tagRosterWithAi(people) : null;
-  const source = ai ? ("ai" as const) : ("rules" as const);
+  const tags = ai?.tags?.length ? ai.tags : null;
+  const source = tags ? ("ai" as const) : ("rules" as const);
   return {
     source,
+    aiError: tags ? undefined : ai?.error,
     people: people.map((person, index) => ({
       ...person,
-      tags: ai?.[index] || tagPersonRules(person),
+      tags: tags?.[index] || tagPersonRules(person),
     })),
   };
 }

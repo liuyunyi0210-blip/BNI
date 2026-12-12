@@ -56,6 +56,7 @@ export async function POST(request: Request) {
       ok: true,
       source: tagged.source,
       aiEnabled: Boolean(process.env.OPENAI_API_KEY?.trim()),
+      aiError: tagged.aiError || null,
       people: tagged.people,
     },
     { status: 200, headers: headersFor(identity) },
