@@ -421,6 +421,19 @@
       return String(text == null ? "" : text).replace(/\s+/g, " ").trim();
     }
 
+    /** 去掉 HTML 特殊字元，避免 URL／資料碼內容寫進 innerHTML 時被當成標記。 */
+    function sanitizePlain(text, max) {
+      const limit = Math.max(1, max | 0 || 120);
+      return Array.from(
+        String(text == null ? "")
+          .replace(/[\u0000-\u001F\u007F<>&"'`\\]/g, " ")
+          .replace(/\s+/g, " ")
+          .trim(),
+      )
+        .slice(0, limit)
+        .join("");
+    }
+
     function newDeviceKey() {
       const bytes = new Uint8Array(18);
       if (window.crypto && crypto.getRandomValues) crypto.getRandomValues(bytes);
@@ -592,16 +605,16 @@
 
     function decodeProfile(payload) {
       const lines = decodeText(payload).split("\n");
-      if ((lines[0] !== "1" && lines[0] !== "2" && lines[0] !== "3") || !clean(lines[1])) throw new Error("無法讀取資料碼");
+      if ((lines[0] !== "1" && lines[0] !== "2" && lines[0] !== "3") || !sanitizePlain(lines[1], 20)) throw new Error("無法讀取資料碼");
       return {
-        name: lines[1] || "",
-        company: lines[2] || "",
-        industry: lines[3] || "",
-        have: lines[4] || "",
-        want: lines[5] || "",
-        chain: decodeChains(lines[6]),
+        name: sanitizePlain(lines[1], 20),
+        company: sanitizePlain(lines[2], 40),
+        industry: sanitizePlain(lines[3], 20),
+        have: sanitizePlain(lines[4], 120),
+        want: sanitizePlain(lines[5], 120),
+        chain: knownChain(decodeChains(lines[6])),
         chapter: lines[7] === "g" ? GUEST_CHAPTER : knownChapter(lines[7]),
-        role: clip(lines[8], 12),
+        role: sanitizePlain(lines[8], 12),
         // 舊版碼若夾帶第 10 行金鑰也一律忽略，不同步進名單。
         deviceKey: ""
       };
@@ -629,7 +642,8 @@
     function decodePersonal(payload) {
       const lines = decodeText(payload).split("\n");
       const version = lines[0];
-      if ((version !== "1" && version !== "2") || !clean(lines[1])) throw new Error("無法讀取組別");
+      const selfName = sanitizePlain(lines[1], 20);
+      if ((version !== "1" && version !== "2") || !selfName) throw new Error("無法讀取組別");
       const rounds = [];
       let i = 2;
       while (i < lines.length) {
@@ -638,21 +652,27 @@
         const group = Number(head[0]);
         if (!Number.isInteger(group) || group < 1) throw new Error("無法讀取組別");
         const leaderAt = version === "2" ? head[1] : "";
-        const why = head.slice(version === "2" ? 2 : 1).join("|");
+        const why = sanitizePlain(head.slice(version === "2" ? 2 : 1).join("|"), 64);
         i += 1;
         const mates = [];
         while (i < lines.length && lines[i]) {
           const bits = lines[i].split("|");
-          mates.push({ name: bits[0] || "", industry: bits[1] || "", company: bits[2] || "", chain: decodeChains(bits[3]), chapter: knownChapter(bits[4]) });
+          mates.push({
+            name: sanitizePlain(bits[0], 20),
+            industry: sanitizePlain(bits[1], 20),
+            company: sanitizePlain(bits[2], 40),
+            chain: knownChain(decodeChains(bits[3])),
+            chapter: knownChapter(bits[4]),
+          });
           i += 1;
         }
         let leader = "";
-        if (leaderAt === "0") leader = lines[1];
+        if (leaderAt === "0") leader = selfName;
         else if (/^\d+$/.test(leaderAt) && mates[Number(leaderAt) - 1]) leader = mates[Number(leaderAt) - 1].name;
         rounds.push({ group: group, why: why, mates: mates, leader: leader });
       }
       if (!rounds.length) throw new Error("無法讀取組別");
-      return { name: lines[1], rounds: rounds };
+      return { name: selfName, rounds: rounds };
     }
 
     var GENERIC = new Set("服務 公司 企業 客戶 資源 合作 介紹 專業 有限 股份 我們 可以 以及 一個 需求 朋友 處理 認識 能夠 希望 提供 幫忙 引薦 想要 需要 一下 這個 那個 方面 相關 業務 產品 方案 規劃 管理 顧問 諮詢".split(" "));
@@ -2034,7 +2054,7 @@
     }
 
     function take(data, key, max) {
-      return Array.from(String(data.get(key) || "").trim()).slice(0, max).join("");
+      return sanitizePlain(data.get(key) || "", max || 40);
     }
 
     function clock(ms) {
@@ -2124,7 +2144,7 @@
       const modeFields = Array.from({ length: settings.rounds }, function (_, index) {
         return `<label class="field">第 ${index + 1} 輪評分<select class="select" name="mode${index + 1}" data-mode-round="${index}">${modeOptionsHtml(modes[index])}</select></label>`;
       }).join("");
-      return `<section class="card"><p class="eyebrow">官方媒合</p><h2 class="heading heading-sm">人數、輪數與評分</h2><ol class="steps"><li>請先主辦登入，再從後台載入名單或掃會員資料碼。</li><li>設定每組人數、輪數，並為每一輪選評分機制。</li><li>開始媒合前會先為名單貼標（有 Gemini／OpenAI 金鑰用 AI，否則用規則標籤），再依標籤分組。會員用登錄的那支手機打開前台就會看到組別，填寫引薦數量會自動同步。</li><li>先投影給全場。組別會自動出現在會員登錄時用的那支手機，不必掃條碼。</li></ol><form data-action="match"><label class="field">每組人數<input class="input" id="group-size" name="groupSize" type="number" min="2" max="8" value="${settings.groupSize}"></label><label class="field">輪數<input class="input" id="round-count" name="rounds" type="number" min="1" max="4" value="${settings.rounds}"></label><div class="stack">${modeFields}</div><p class="hint">三種機制可混搭：最近資源媒合（有／想要互補）、產業鏈機會（同產業鏈優先）、同客群（目標客戶接近）。領導幹部仍會分散當組長，下一輪盡量換人。</p>${need ? `<p class="hint">還有 ${need} 人沒填想要的資源，這些人會依行業錯開來排。</p>` : ""}<button class="btn btn-primary" type="submit" ${roster.length < 2 ? "disabled" : ""}>${matchLabel}</button></form>${plan && plan.sessionId ? `<p class="hint">本場已開啟同步（場次已建立）。</p>` : ""}${stale ? `<p class="alert alert-info">名單或資源已改過。請重新媒合，再讓會員重掃結果碼。</p>` : ""}</section>`;
+      return `<section class="card"><p class="eyebrow">官方媒合</p><h2 class="heading heading-sm">人數、輪數與評分</h2><ol class="steps"><li>請先主辦登入，再從後台載入名單或掃會員資料碼。</li><li>設定每組人數、輪數，並為每一輪選評分機制。</li><li>開始媒合前會先為名單貼標（有 Gemini／OpenAI 金鑰時，會把姓名與資源描述送到該服務產生標籤；沒有金鑰則用規則標籤），再依標籤分組。會員用登錄的那支手機打開前台就會看到組別，填寫引薦數量會自動同步。</li><li>先投影給全場。組別會自動出現在會員登錄時用的那支手機，不必掃條碼。</li></ol><form data-action="match"><label class="field">每組人數<input class="input" id="group-size" name="groupSize" type="number" min="2" max="8" value="${settings.groupSize}"></label><label class="field">輪數<input class="input" id="round-count" name="rounds" type="number" min="1" max="4" value="${settings.rounds}"></label><div class="stack">${modeFields}</div><p class="hint">三種機制可混搭：最近資源媒合（有／想要互補）、產業鏈機會（同產業鏈優先）、同客群（目標客戶接近）。領導幹部仍會分散當組長，下一輪盡量換人。</p>${need ? `<p class="hint">還有 ${need} 人沒填想要的資源，這些人會依行業錯開來排。</p>` : ""}<button class="btn btn-primary" type="submit" ${roster.length < 2 ? "disabled" : ""}>${matchLabel}</button></form>${plan && plan.sessionId ? `<p class="hint">本場已開啟同步（場次已建立）。</p>` : ""}${stale ? `<p class="alert alert-info">名單或資源已改過。請重新媒合，再讓會員重掃結果碼。</p>` : ""}</section>`;
 
     }
 
@@ -2447,7 +2467,7 @@
         render();
         const tagged = await tagRosterForMatch(roster);
         if (tagged.error) statusMessage = tagged.error + "；改用本機字詞媒合。";
-        else if (tagged.source === "ai") statusMessage = "已用 AI 標籤媒合。";
+        else if (tagged.source === "ai") statusMessage = "已用 AI 標籤媒合（名單內容已送至 Gemini／OpenAI 產生標籤）。";
         else statusMessage = tagged.aiEnabled === false
           ? "尚未設定 Gemini／OpenAI 金鑰，已用規則標籤媒合。"
           : "已用規則標籤媒合。";
