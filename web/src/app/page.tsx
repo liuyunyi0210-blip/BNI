@@ -27,7 +27,7 @@ export default function HomePage() {
         <div>
           <p className="eyebrow brand-mark">BNI</p>
           <h1 className="heading heading-xl">現場媒合 · 訪客區</h1>
-          <p className="lead lead-sm sub">未登入可查看公開型錄並登錄媒合資料。這支手機若已分組，組別會直接顯示在下面；個人資料仍可修改。</p>
+          <p className="lead lead-sm sub">用這支手機登錄媒合資料。這次會自動帶入目前場次，不必選場次、也不必掃條碼；主持完成媒合後，組別會直接顯示在下面。</p>
         </div>
         <PublicNav current="home" />
       </header>

@@ -75,6 +75,8 @@ export async function POST(request: Request) {
       ok: true,
       id: created.id,
       modes: normalizeModes(body.modes, rounds),
+      eventId: created.eventId,
+      eventTitle: created.eventTitle,
     },
     { status: 201, headers: headersFor(identity) },
   );

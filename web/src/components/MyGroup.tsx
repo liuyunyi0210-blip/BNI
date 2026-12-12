@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 
 const CARD_KEY = "bni-match-card-v1";
 const FEEDBACK_KEY = "bni-match-feedback-v1";
+const DEVICE_KEY = "bni-submission-edit-token-v1";
 const GUEST_CHAPTER = "來賓";
 
 type Mate = {
@@ -26,8 +27,11 @@ type Card = {
   name: string;
   sessionId: string;
   memberToken: string;
+  source: string;
   rounds: Round[];
 };
+
+type DeviceState = "unknown" | "missing" | "invalid" | "waiting" | "ready";
 
 type Flags = {
   giveNetwork: boolean;
@@ -92,6 +96,7 @@ function loadCard(): Card | null {
       name,
       sessionId: clean(record.sessionId),
       memberToken: clean(record.memberToken),
+      source: clean(record.source),
       rounds,
     };
   } catch {
@@ -116,6 +121,14 @@ function loadFeedback(): FeedbackBag {
 function roundFlags(bag: FeedbackBag, name: string, roundIndex: number) {
   const saved = bag[feedbackKey(name, roundIndex)];
   return saved && typeof saved === "object" ? saved : {};
+}
+
+function deviceToken() {
+  try {
+    return localStorage.getItem(DEVICE_KEY) || "";
+  } catch {
+    return "";
+  }
 }
 
 function mateLine(mate: Mate) {
@@ -156,27 +169,112 @@ export function MyGroup() {
   const [feedback, setFeedback] = useState<FeedbackBag>({});
   const [syncStatus, setSyncStatus] = useState("");
   const [ready, setReady] = useState(false);
+  const [deviceState, setDeviceState] = useState<DeviceState>("unknown");
+  const [waitingName, setWaitingName] = useState("");
+  const [eventTitle, setEventTitle] = useState("");
   const syncTimer = useRef<number | null>(null);
 
   useEffect(() => {
     setCard(loadCard());
     setFeedback(loadFeedback());
     setReady(true);
+    let stopped = false;
+
+    async function pullGroup() {
+      if (document.visibilityState === "hidden") return;
+      const token = deviceToken();
+      if (!token) {
+        if (!stopped) setDeviceState("missing");
+        return;
+      }
+      try {
+        const res = await fetch("/api/match/mine", {
+          method: "POST",
+          credentials: "same-origin",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ editToken: token }),
+        });
+        const data = (await res.json().catch(() => ({}))) as {
+          error?: string;
+          waiting?: boolean;
+          name?: string;
+          sessionId?: string;
+          rounds?: Round[];
+          eventTitle?: string;
+        };
+        if (stopped) return;
+        if (res.status === 401) {
+          setDeviceState("invalid");
+          setWaitingName("");
+          setEventTitle("");
+          return;
+        }
+        if (!res.ok) return;
+        setEventTitle(clean(data.eventTitle));
+        if (data.waiting || !data.sessionId || !Array.isArray(data.rounds) || !data.rounds.length) {
+          setDeviceState("waiting");
+          setWaitingName(clean(data.name));
+          const existing = loadCard();
+          if (existing?.source === "device") {
+            localStorage.removeItem(CARD_KEY);
+            setCard(null);
+          }
+          return;
+        }
+        const existing = loadCard();
+        const next: Card = {
+          name: clean(data.name),
+          sessionId: clean(data.sessionId),
+          memberToken:
+            existing && existing.name === clean(data.name) && existing.sessionId === clean(data.sessionId)
+              ? existing.memberToken
+              : "",
+          source: "device",
+          rounds: data.rounds,
+        };
+        localStorage.setItem(CARD_KEY, JSON.stringify(next));
+        const parsed = loadCard();
+        if (!parsed) return;
+        setCard(parsed);
+        setDeviceState("ready");
+        setWaitingName("");
+      } catch {
+        /* 下一輪再試 */
+      }
+    }
+
+    void pullGroup();
+    const poll = window.setInterval(() => {
+      void pullGroup();
+    }, 8000);
     function onStorage(event: StorageEvent) {
       if (event.key === CARD_KEY) setCard(loadCard());
       if (event.key === FEEDBACK_KEY) setFeedback(loadFeedback());
+      if (event.key === DEVICE_KEY) void pullGroup();
+    }
+    function onVisible() {
+      if (document.visibilityState === "visible") void pullGroup();
     }
     window.addEventListener("storage", onStorage);
+    document.addEventListener("visibilitychange", onVisible);
     return () => {
+      stopped = true;
+      window.clearInterval(poll);
       window.removeEventListener("storage", onStorage);
+      document.removeEventListener("visibilitychange", onVisible);
       if (syncTimer.current) window.clearTimeout(syncTimer.current);
     };
   }, []);
 
   function scheduleSync(nextCard: Card, nextBag: FeedbackBag) {
     if (syncTimer.current) window.clearTimeout(syncTimer.current);
-    if (!nextCard.sessionId || !nextCard.memberToken) {
-      setSyncStatus(nextCard.sessionId ? "缺少個人同步憑證，請主持重新媒合後再掃結果碼" : "這張組別沒有同步場次，請主持重新媒合後再掃");
+    const device = deviceToken();
+    if (!nextCard.sessionId) {
+      setSyncStatus("這張組別沒有同步場次，請主持重新媒合");
+      return;
+    }
+    if (!device && !nextCard.memberToken) {
+      setSyncStatus("請用這支手機先送出媒合資料，勾選才會同步給主持");
       return;
     }
     setSyncStatus("同步中…");
@@ -188,7 +286,8 @@ export function MyGroup() {
           headers: { "content-type": "application/json" },
           body: JSON.stringify({
             name: nextCard.name,
-            token: nextCard.memberToken,
+            token: device ? undefined : nextCard.memberToken,
+            deviceToken: device || undefined,
             entries: reportEntries(nextCard, nextBag),
           }),
         });
@@ -221,19 +320,45 @@ export function MyGroup() {
     setCard(null);
   }
 
-  if (!ready || !card) return null;
+  if (!ready) return null;
+  if (!card && deviceState === "waiting") {
+    return (
+      <section className="card my-group" aria-label="這支手機的組別">
+        <p className="eyebrow">這支手機的組別</p>
+        <p className="heading heading-sm" style={{ margin: "4px 0 0" }}>
+          {waitingName || "已登錄"}
+        </p>
+        <p className="hint">
+          {eventTitle ? `已自動帶入「${eventTitle}」。` : "已自動帶入目前場次。"}
+          這支手機就是憑證。主持完成媒合後，組別會顯示在這裡，不必掃條碼、也不必選場次。
+        </p>
+      </section>
+    );
+  }
+  if (!card && deviceState === "invalid") {
+    return (
+      <section className="card my-group" aria-label="這支手機的組別">
+        <p className="eyebrow">這支手機的組別</p>
+        <p className="hint">這支手機的登錄憑證已失效。請重新送出媒合資料，組別才會出現在這支手機。</p>
+      </section>
+    );
+  }
+  if (!card) return null;
   const index = Math.min(roundIndex, card.rounds.length - 1);
   const round = card.rounds[index];
   const saved = roundFlags(feedback, card.name, index);
-  const syncHint = !card.sessionId
-    ? "這張組別沒有同步場次，請主持重新媒合後再掃"
-    : card.memberToken
-      ? "勾選後會自動同步"
-      : "缺少個人同步憑證，請主持重新媒合後再掃結果碼";
+  const hasDevice = Boolean(deviceToken());
+  const syncHint = hasDevice
+    ? "勾選後會用這支手機自動同步給主持"
+    : !card.sessionId
+      ? "這張組別沒有同步場次，請主持重新媒合"
+      : card.memberToken
+        ? "勾選後會自動同步"
+        : "請用這支手機先送出媒合資料，勾選才會同步給主持";
 
   return (
     <section className="card my-group" aria-label="這支手機的組別">
-      <p className="eyebrow">這支手機的組別</p>
+      <p className="eyebrow">這支手機的組別{eventTitle ? ` · ${eventTitle}` : ""}</p>
       <p className="heading heading-sm" style={{ margin: "4px 0 0" }}>
         {card.name}
       </p>
@@ -267,7 +392,7 @@ export function MyGroup() {
       {round.mates.length ? (
         <div>
           <h2 className="heading heading-sm">這一輪的引薦回饋</h2>
-          <p className="hint">對同組的人勾選即可。勾選後會自動同步給主持。</p>
+          <p className="hint">對同組的人勾選即可。勾選後會用這支手機自動同步給主持。</p>
           {round.mates.map((mate) => {
             const row = saved[mate.name] || EMPTY_FLAGS;
             return (
@@ -318,9 +443,11 @@ export function MyGroup() {
         <Link className="btn" href="/register">
           修改個人資料
         </Link>
-        <button className="btn btn-quiet" type="button" onClick={clearCard}>
-          這不是我的組別
-        </button>
+        {card.source === "device" ? null : (
+          <button className="btn btn-quiet" type="button" onClick={clearCard}>
+            這不是我的組別
+          </button>
+        )}
       </div>
     </section>
   );

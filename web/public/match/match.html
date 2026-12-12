@@ -1263,6 +1263,7 @@
       me: "bni-match-me-v1",
       card: "bni-match-card-v1",
       feedback: "bni-match-feedback-v1",
+      device: "bni-submission-edit-token-v1",
       hostFeedback: "bni-match-host-feedback-v1",
       chapter: "bni-match-chapter-v1"
     };
@@ -1289,6 +1290,7 @@
     let syncStatus = "";
     let feedbackPollTimer = null;
     let syncTimer = null;
+    let cardPushTimer = null;
     const urlById = {};
 
     function esc(text) {
@@ -1327,8 +1329,35 @@
       return plan && plan.roundGroups ? plan : null;
     }
 
+    function deviceToken() {
+      try { return clean(localStorage.getItem(STORE.device) || ""); } catch (error) { return ""; }
+    }
+
     function savePlan(plan) {
       localStorage.setItem(STORE.plan, JSON.stringify(plan));
+      scheduleCardPush(plan);
+    }
+
+    function scheduleCardPush(plan) {
+      if (!plan || !clean(plan.sessionId) || !plan.cards) return;
+      if (cardPushTimer) clearTimeout(cardPushTimer);
+      cardPushTimer = setTimeout(function () {
+        pushSessionCards(plan);
+      }, 400);
+    }
+
+    async function pushSessionCards(plan) {
+      const sid = clean(plan && plan.sessionId);
+      if (!sid || !plan.cards) return;
+      const cards = Object.keys(plan.cards).map(function (id) { return plan.cards[id]; });
+      try {
+        await fetch("/api/match/sessions/" + encodeURIComponent(sid), {
+          method: "PATCH",
+          credentials: "same-origin",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ cards: cards })
+        });
+      } catch (error) {}
     }
 
     function loadMe() {
@@ -1574,7 +1603,8 @@
             roundCount: plan.roundCount,
             sizes: plan.sizes,
             modes: plan.modes,
-            at: plan.at
+            at: plan.at,
+            cards: Object.keys(plan.cards || {}).map(function (id) { return plan.cards[id]; })
           }
         })
       });
@@ -1585,7 +1615,10 @@
         }
         throw new Error(data.error || "無法建立同步場次");
       }
-      return { id: data.id };
+      return {
+        id: data.id,
+        eventTitle: clean(data.eventTitle || "")
+      };
     }
 
     async function pullSessionFeedback(sessionId, redraw) {
@@ -1621,8 +1654,9 @@
         syncStatus = sid ? "" : "這場尚未建立同步場次，請主持重新媒合。";
         return;
       }
-      if (!token) {
-        syncStatus = "這張組別缺少個人同步憑證，請主持重新媒合後再掃結果碼。";
+      const device = deviceToken();
+      if (!token && !device) {
+        syncStatus = "請用這支手機先送出媒合資料，勾選才會同步給主持。";
         const tipMissing = document.querySelector("[data-sync-status]");
         if (tipMissing) tipMissing.textContent = syncStatus;
         return;
@@ -1634,7 +1668,12 @@
           method: "POST",
           credentials: "same-origin",
           headers: { "content-type": "application/json" },
-          body: JSON.stringify({ name: report.name, token: token, entries: report.entries })
+          body: JSON.stringify({
+            name: report.name,
+            token: device ? "" : token,
+            deviceToken: device,
+            entries: report.entries
+          })
         });
         const data = await res.json().catch(function () { return {}; });
         if (!res.ok) throw new Error(data.error || "同步失敗");
@@ -1923,7 +1962,7 @@
         rounds: rounds,
         modes: Match.normalizeModes(plan && plan.modes ? plan.modes : (preset && preset.modes), rounds)
       };
-      paint(`${statusHtml()}<div class="host-top">${rosterHtml(roster)}${settingsHtml(roster, settings, plan, stale)}</div>${plan ? resultHtml(plan, roster, stale) : ""}`, "結果碼給會員用相機打開；引薦勾選會自動同步到主持統計。", `主持名單 ${roster.length} 人。`);
+      paint(`${statusHtml()}<div class="host-top">${rosterHtml(roster)}${settingsHtml(roster, settings, plan, stale)}</div>${plan ? resultHtml(plan, roster, stale) : ""}`, "會員用登錄資料的那支手機打開前台，就會看到組別。引薦勾選會自動同步到主持統計。", `主持名單 ${roster.length} 人。`);
     }
 
     function rosterHtml(roster) {
@@ -1952,12 +1991,12 @@
 
     function settingsHtml(roster, settings, plan, stale) {
       const need = roster.filter(function (person) { return !person.want; }).length;
-      const matchLabel = pendingMatch ? "確定重排，已掃過的碼要重掃" : (plan ? "重新媒合" : "開始媒合");
+      const matchLabel = pendingMatch ? "確定重排，前台組別會自動更新" : (plan ? "重新媒合" : "開始媒合");
       const modes = Match.normalizeModes(settings.modes, settings.rounds);
       const modeFields = Array.from({ length: settings.rounds }, function (_, index) {
         return `<label class="field">第 ${index + 1} 輪評分<select class="select" name="mode${index + 1}" data-mode-round="${index}">${modeOptionsHtml(modes[index])}</select></label>`;
       }).join("");
-      return `<section class="card"><p class="eyebrow">官方媒合</p><h2 class="heading heading-sm">人數、輪數與評分</h2><ol class="steps"><li>請先主辦登入，再從後台載入名單或掃會員資料碼。</li><li>設定每組人數、輪數，並為每一輪選評分機制。</li><li>開始媒合後會建立同步場次；會員掃自己的結果碼後會啟用本機同步，勾選引薦才會同步。</li><li>先投影給全場，再把結果碼投到會員手機（每位限掃一次）。</li></ol><form data-action="match"><label class="field">每組人數<input class="input" id="group-size" name="groupSize" type="number" min="2" max="8" value="${settings.groupSize}"></label><label class="field">輪數<input class="input" id="round-count" name="rounds" type="number" min="1" max="4" value="${settings.rounds}"></label><div class="stack">${modeFields}</div><p class="hint">三種機制可混搭：最近資源媒合（有／想要互補）、產業鏈機會（同產業鏈優先）、同客群（目標客戶接近）。領導幹部仍會分散當組長，下一輪盡量換人。</p>${need ? `<p class="hint">還有 ${need} 人沒填想要的資源，這些人會依行業錯開來排。</p>` : ""}<button class="btn btn-primary" type="submit" ${roster.length < 2 ? "disabled" : ""}>${matchLabel}</button></form>${plan && plan.sessionId ? `<p class="hint">本場已開啟同步（場次已建立）。</p>` : ""}${stale ? `<p class="alert alert-info">名單或資源已改過。請重新媒合，再讓會員重掃結果碼。</p>` : ""}</section>`;
+      return `<section class="card"><p class="eyebrow">官方媒合</p><h2 class="heading heading-sm">人數、輪數與評分</h2><ol class="steps"><li>請先主辦登入，再從後台載入名單或掃會員資料碼。</li><li>設定每組人數、輪數，並為每一輪選評分機制。</li><li>開始媒合後會建立同步場次。會員用登錄資料的那支手機打開前台，就會看到組別，勾選引薦會自動同步。</li><li>先投影給全場。組別會自動出現在會員登錄時用的那支手機，不必掃條碼。</li></ol><form data-action="match"><label class="field">每組人數<input class="input" id="group-size" name="groupSize" type="number" min="2" max="8" value="${settings.groupSize}"></label><label class="field">輪數<input class="input" id="round-count" name="rounds" type="number" min="1" max="4" value="${settings.rounds}"></label><div class="stack">${modeFields}</div><p class="hint">三種機制可混搭：最近資源媒合（有／想要互補）、產業鏈機會（同產業鏈優先）、同客群（目標客戶接近）。領導幹部仍會分散當組長，下一輪盡量換人。</p>${need ? `<p class="hint">還有 ${need} 人沒填想要的資源，這些人會依行業錯開來排。</p>` : ""}<button class="btn btn-primary" type="submit" ${roster.length < 2 ? "disabled" : ""}>${matchLabel}</button></form>${plan && plan.sessionId ? `<p class="hint">本場已開啟同步（場次已建立）。</p>` : ""}${stale ? `<p class="alert alert-info">名單或資源已改過。請重新媒合，再讓會員重掃結果碼。</p>` : ""}</section>`;
     }
 
     function resultHtml(plan, roster, stale) {
@@ -1988,7 +2027,7 @@
         return `<article class="card group-card" style="--swatch:${color}"><h3>第 ${index + 1} 組</h3><ul>${members.map(function (person) { return `<li><strong>${esc(person.name)}${person.id === leaders[index] ? '<span class="badge badge-outline is-leader">組長</span>' : ""}${person.role ? `<span class="badge badge-outline is-role">${esc(person.role)}</span>` : ""}</strong><span>${esc(roleLine(person))}</span></li>`; }).join("")}</ul>${picker}<p class="hint">${esc(hint)}</p></article>`;
       }).join("");
       const manualLeaders = Boolean(plan.leaderManual);
-      return `<section class="card" id="result-anchor"><p class="eyebrow">分組結果${plan.at ? " · " + esc(clock(plan.at)) : ""}</p><h2 class="heading heading-sm">第 ${showRound + 1} 輪</h2><p>${esc(summary)}</p><div class="actions"><button class="btn" type="button" data-action="panel" data-panel="project">投影這一輪</button><button class="btn btn-primary" type="button" data-action="panel" data-panel="phone" ${stale ? "disabled" : ""}>給會員掃結果碼</button></div>${stale ? `<p class="hint">名單已改過，結果碼先關掉。重新媒合後再投放。</p>` : ""}<p class="hint">組長先自動指派：優先由領導幹部擔任，同一人盡量不連續當。可以在每組下方改人。${manualLeaders ? `已手動改過組長，已掃過結果碼的人要重掃才會看到新的組長。 <button class="btn btn-quiet btn-sm" type="button" data-action="reset-leaders">組長改回自動</button>` : ""}</p><div class="actions"><button class="btn" type="button" data-action="panel" data-panel="stats">人脈統計</button></div><div class="round-switch">${plan.roundGroups.map(function (_, index) { return `<button class="btn" type="button" data-action="set-round" data-round="${index}" aria-pressed="${index === showRound}">第 ${index + 1} 輪</button>`; }).join("")}</div></section><div class="board">${cards}</div>`;
+      return `<section class="card" id="result-anchor"><p class="eyebrow">分組結果${plan.at ? " · " + esc(clock(plan.at)) : ""}</p><h2 class="heading heading-sm">第 ${showRound + 1} 輪</h2><p>${esc(summary)}</p><div class="actions"><button class="btn" type="button" data-action="panel" data-panel="project">投影這一輪</button><button class="btn btn-primary" type="button" data-action="panel" data-panel="phone" ${stale ? "disabled" : ""}>備用結果碼</button></div>${stale ? `<p class="hint">名單已改過。請重新媒合，前台組別才會更新。</p>` : ""}<p class="hint">組長先自動指派：優先由領導幹部擔任，同一人盡量不連續當。可以在每組下方改人。${manualLeaders ? `已手動改過組長，前台手機會自動更新。 <button class="btn btn-quiet btn-sm" type="button" data-action="reset-leaders">組長改回自動</button>` : ""}</p><div class="actions"><button class="btn" type="button" data-action="panel" data-panel="stats">人脈統計</button></div><div class="round-switch">${plan.roundGroups.map(function (_, index) { return `<button class="btn" type="button" data-action="set-round" data-round="${index}" aria-pressed="${index === showRound}">第 ${index + 1} 輪</button>`; }).join("")}</div></section><div class="board">${cards}</div>`;
     }
 
     function rankListHtml(rows, emptyText) {
@@ -2180,9 +2219,12 @@
       const saved = preview ? {} : loadRoundFeedback(card.name, index);
       const sid = clean(card.sessionId || activeSessionId || "");
       const hasToken = Boolean(clean(card.memberToken || ""));
-      const syncHint = !sid
-        ? "這張組別沒有同步場次，請主持重新媒合後再掃"
-        : (hasToken ? "勾選後會自動同步" : "缺少個人同步憑證，請主持重新媒合後再掃結果碼");
+      const hasDevice = Boolean(deviceToken());
+      const syncHint = hasDevice
+        ? "勾選後會用這支手機自動同步"
+        : (!sid
+          ? "這張組別沒有同步場次，請主持重新媒合"
+          : (hasToken ? "勾選後會自動同步" : "請用這支手機先送出媒合資料，勾選才會同步給主持"));
       const feedback = !preview && round.mates.length ? `<div class="feedback-block"><h2 class="heading heading-sm">這一輪的引薦回饋</h2><p class="hint">對同組的人勾選即可，可複選。勾選後會自動同步給主持，不用再產生回饋碼。</p>${round.mates.map(function (mate) {
         const row = saved[mate.name] || {};
         return `<div class="feedback-mate" data-mate="${esc(mate.name)}"><strong>${esc(mate.name)}</strong><div class="feedback-flags"><label class="check"><input type="checkbox" class="checkbox" data-fb="giveNetwork" data-card="${esc(card.name)}" data-round="${index}" data-mate="${esc(mate.name)}"${row.giveNetwork ? " checked" : ""}>我有提供人脈引薦</label><label class="check"><input type="checkbox" class="checkbox" data-fb="recvNetwork" data-card="${esc(card.name)}" data-round="${index}" data-mate="${esc(mate.name)}"${row.recvNetwork ? " checked" : ""}>我有收到人脈引薦</label><label class="check"><input type="checkbox" class="checkbox" data-fb="giveBusiness" data-card="${esc(card.name)}" data-round="${index}" data-mate="${esc(mate.name)}"${row.giveBusiness ? " checked" : ""}>我有提供商機引薦</label><label class="check"><input type="checkbox" class="checkbox" data-fb="recvBusiness" data-card="${esc(card.name)}" data-round="${index}" data-mate="${esc(mate.name)}"${row.recvBusiness ? " checked" : ""}>我有收到商機引薦</label></div></div>`;
@@ -2190,8 +2232,8 @@
       const memberActions = preview
         ? `<button class="btn btn-quiet btn-sm" type="button" data-action="panel" data-panel="phone">返回主持</button>`
         : placement === "inline"
-          ? `<div class="actions"><button class="btn btn-quiet btn-sm" type="button" data-action="go" data-hash="#member">修改個人資料</button><button class="btn btn-quiet btn-sm" type="button" data-action="clear-card">這不是我的組別</button></div>`
-          : `<div class="actions"><button class="btn btn-quiet btn-sm" type="button" data-action="go" data-hash="#member">修改個人資料</button><button class="btn btn-quiet btn-sm" type="button" data-action="go" data-hash="">回到首頁</button><button class="btn btn-quiet btn-sm" type="button" data-action="clear-card">這不是我的組別</button></div>`;
+          ? `<div class="actions"><button class="btn btn-quiet btn-sm" type="button" data-action="go" data-hash="#member">修改個人資料</button>${card.source === "device" ? "" : '<button class="btn btn-quiet btn-sm" type="button" data-action="clear-card">這不是我的組別</button>'}</div>`
+          : `<div class="actions"><button class="btn btn-quiet btn-sm" type="button" data-action="go" data-hash="#member">修改個人資料</button><button class="btn btn-quiet btn-sm" type="button" data-action="go" data-hash="">回到首頁</button>${card.source === "device" ? "" : '<button class="btn btn-quiet btn-sm" type="button" data-action="clear-card">這不是我的組別</button>'}</div>`;
       return `<section class="card ticket" style="--swatch:${color}">${warn}<p class="me-name">${esc(card.name)}</p><p class="eyebrow">第 ${index + 1} 輪，共 ${card.rounds.length} 輪</p><p class="group-no">第 ${round.group} 組</p><p class="walk">走到第 ${round.group} 桌</p>${round.leader ? `<p class="leader-line${round.leader === card.name ? " is-me" : ""}">${round.leader === card.name ? "這一輪你是組長，請帶大家自我介紹、交換需求。" : "組長：" + esc(round.leader)}</p>` : ""}<div class="why">${esc(round.why || "這一輪先認識同組的人")}</div><h2 class="heading heading-sm">同組</h2><ul class="mates">${mates || "<li>這一輪沒有其他組員</li>"}</ul>${feedback}<div class="round-switch">${card.rounds.map(function (item, roundIndex) { return `<button class="btn btn-sm${roundIndex === index ? " btn-primary" : ""}" type="button" data-action="set-round" data-round="${roundIndex}" aria-pressed="${roundIndex === index}">第 ${roundIndex + 1} 輪</button>`; }).join("")}</div>${memberActions}</section>`;
     }
 
@@ -2236,9 +2278,10 @@
           result.sessionId = created.id;
           activeSessionId = result.sessionId;
           saveHostFeedback({ edges: [], reporters: [] });
+          const eventHint = created.eventTitle ? "已寫入「" + created.eventTitle + "」。" : "已寫入目前開啟場次。";
           statusMessage = result.singleGroup
-            ? "人數只夠一組，已排成 1 輪，並開啟自動同步。"
-            : "分組完成，已開啟引薦自動同步。可以投影，或把結果碼給會員掃。";
+            ? "人數只夠一組，已排成 1 輪，並開啟自動同步。" + eventHint
+            : "分組完成，已開啟引薦自動同步。" + eventHint + "會員用登錄的那支手機打開前台就會看到組別。";
         } catch (syncError) {
           result.sessionId = "";
           statusMessage = (result.singleGroup ? "人數只夠一組，已排成 1 輪。" : "分組完成。") + "但同步場次建立失敗：" + (syncError.message || "請稍後重試");
@@ -2737,6 +2780,52 @@
       }
     });
 
+    function cardSnapshot(card) {
+      if (!card) return "";
+      return JSON.stringify({
+        name: card.name || "",
+        sessionId: card.sessionId || "",
+        rounds: card.rounds || []
+      });
+    }
+
+    async function pullDeviceGroup() {
+      const device = deviceToken();
+      if (!device || document.visibilityState === "hidden") return;
+      if ((location.hash || "").startsWith("#host")) return;
+      try {
+        const res = await fetch("/api/match/mine", {
+          method: "POST",
+          credentials: "same-origin",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ editToken: device })
+        });
+        const data = await res.json().catch(function () { return {}; });
+        if (!res.ok || !data) return;
+        const existing = loadJson(STORE.card, null);
+        if (data.waiting) {
+          if (existing && existing.source === "device") {
+            localStorage.removeItem(STORE.card);
+            if (!location.hash || location.hash === "#") render();
+          } else if ((!location.hash || location.hash === "#") && clean(data.eventTitle || "")) {
+            statusMessage = "已自動帶入「" + clean(data.eventTitle) + "」。主持完成媒合後，組別會顯示在這裡。";
+          }
+          return;
+        }
+        if (!data.sessionId || !Array.isArray(data.rounds) || !data.rounds.length) return;
+        const next = {
+          name: clean(data.name),
+          sessionId: clean(data.sessionId),
+          memberToken: existing && existing.name === clean(data.name) && clean(existing.sessionId || "") === clean(data.sessionId) ? clean(existing.memberToken || "") : "",
+          rounds: data.rounds,
+          source: "device"
+        };
+        if (existing && existing.source === "device" && cardSnapshot(existing) === cardSnapshot(next)) return;
+        localStorage.setItem(STORE.card, JSON.stringify(next));
+        if (!location.hash || location.hash === "#") render();
+      } catch (error) {}
+    }
+
     window.addEventListener("hashchange", render);
     window.addEventListener("storage", function (event) {
       if (!location.hash.startsWith("#host")) return;
@@ -2748,10 +2837,14 @@
       render();
     });
     document.addEventListener("visibilitychange", function () {
-      if (document.visibilityState !== "visible" || !location.hash.startsWith("#host")) return;
+      if (document.visibilityState !== "visible") return;
+      pullDeviceGroup();
+      if (!location.hash.startsWith("#host")) return;
       if (editId || document.querySelector("#app input:focus, #app textarea:focus")) return;
       render();
     });
+    setInterval(pullDeviceGroup, 8000);
+    pullDeviceGroup();
     render();
   </script>
 </body>

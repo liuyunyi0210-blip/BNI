@@ -1,5 +1,6 @@
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { sql } from "./db";
+import { ensureDefaultOpenEvent, getOpenMatchEvent } from "./match-events";
 
 export const MATCH_MODES = ["resource", "chain", "clients"] as const;
 export type MatchMode = (typeof MATCH_MODES)[number];
@@ -80,6 +81,124 @@ function parseJsonRecord(raw: unknown): Record<string, string> {
   return out;
 }
 
+function parseJsonValue(raw: unknown): unknown {
+  if (typeof raw !== "string") return raw;
+  try {
+    return JSON.parse(raw) as unknown;
+  } catch {
+    return null;
+  }
+}
+
+export type GroupMate = {
+  name: string;
+  industry: string;
+  company: string;
+  chain: string;
+  chapter: string;
+};
+
+export type GroupRound = {
+  group: number;
+  why: string;
+  leader: string;
+  mates: GroupMate[];
+};
+
+export type GroupCard = {
+  name: string;
+  rounds: GroupRound[];
+};
+
+function sanitizeMate(raw: unknown): GroupMate | null {
+  if (!raw || typeof raw !== "object") return null;
+  const row = raw as Record<string, unknown>;
+  const name = clean(row.name, 40);
+  if (!name) return null;
+  return {
+    name,
+    industry: clean(row.industry, 40),
+    company: clean(row.company, 40),
+    chain: clean(row.chain, 80),
+    chapter: clean(row.chapter, 20),
+  };
+}
+
+function sanitizeRound(raw: unknown): GroupRound | null {
+  if (!raw || typeof raw !== "object") return null;
+  const row = raw as Record<string, unknown>;
+  const group = Number(row.group);
+  if (!Number.isInteger(group) || group < 1 || group > 40) return null;
+  const mates = Array.isArray(row.mates)
+    ? row.mates
+        .map(sanitizeMate)
+        .filter((mate): mate is GroupMate => Boolean(mate))
+        .slice(0, 8)
+    : [];
+  return {
+    group,
+    why: clean(row.why, 80),
+    leader: clean(row.leader, 40),
+    mates,
+  };
+}
+
+/** 主持送來的個人組別。陣列或 { id: card } 都收，姓名對到出席名單才留。 */
+export function sanitizeGroupCards(raw: unknown, roster?: string[]): GroupCard[] {
+  const list = Array.isArray(raw)
+    ? raw
+    : raw && typeof raw === "object"
+      ? Object.values(raw as Record<string, unknown>)
+      : [];
+  const allowed = roster ? new Set(roster.map((name) => clean(name, 20)).filter(Boolean)) : null;
+  const cards: GroupCard[] = [];
+  const seen = new Set<string>();
+  for (const item of list) {
+    if (!item || typeof item !== "object") continue;
+    const row = item as Record<string, unknown>;
+    const name = clean(row.name, 40);
+    const key = clean(name, 20);
+    if (!key || seen.has(key)) continue;
+    if (allowed && !allowed.has(key)) continue;
+    const rounds = Array.isArray(row.rounds)
+      ? row.rounds
+          .map(sanitizeRound)
+          .filter((round): round is GroupRound => Boolean(round))
+          .slice(0, 8)
+      : [];
+    if (!rounds.length) continue;
+    seen.add(key);
+    cards.push({ name, rounds });
+  }
+  return cards.slice(0, 200);
+}
+
+function parsePlan(raw: unknown): Record<string, unknown> {
+  const value = parseJsonValue(raw);
+  if (!value || typeof value !== "object" || Array.isArray(value)) return {};
+  return value as Record<string, unknown>;
+}
+
+function parseRoster(raw: unknown): string[] {
+  const value = parseJsonValue(raw);
+  if (!Array.isArray(value)) return [];
+  return value.map((name) => clean(name, 20)).filter(Boolean);
+}
+
+function storedPlan(raw: unknown, cards: GroupCard[], rounds: number, modes: MatchMode[]) {
+  const plan = parsePlan(raw);
+  const sizes = Array.isArray(plan.sizes)
+    ? plan.sizes.slice(0, 40).map((size) => Math.max(0, Math.min(40, Number(size) || 0)))
+    : [];
+  return {
+    roundCount: Math.max(0, Math.min(8, Number(plan.roundCount) || rounds)),
+    sizes,
+    modes,
+    at: Number(plan.at) || Date.now(),
+    cards,
+  };
+}
+
 function deviceHash(key: string): string {
   return createHash("sha256").update(key).digest("base64url");
 }
@@ -92,7 +211,7 @@ export async function createMatchSession(input: {
   plan: unknown;
   roster: unknown;
   devices?: unknown;
-}): Promise<{ id: string }> {
+}): Promise<{ id: string; eventId: number; eventTitle: string }> {
   const id = randomBytes(18).toString("base64url");
   const groupSize = Math.max(2, Math.min(8, Number(input.groupSize) || 4));
   const rounds = Math.max(1, Math.min(8, Number(input.rounds) || 3));
@@ -113,23 +232,29 @@ export async function createMatchSession(input: {
     const key = clean(devices[name], 80);
     if (key) claims[name] = deviceHash(key);
   }
+  const event = await ensureDefaultOpenEvent();
+  const title = clean(input.title, 80) || event.title;
+  const planRecord = input.plan && typeof input.plan === "object" ? (input.plan as Record<string, unknown>) : {};
+  const cards = sanitizeGroupCards(planRecord.cards, roster);
   await sql(
-    `insert into match_sessions (id, title, group_size, rounds, modes_json, plan_json, roster_json, tokens_json, claims_json)
-     values ($1, $2, $3, $4, $5::jsonb, $6::jsonb, $7::jsonb, $8::jsonb, $9::jsonb)`,
+    `insert into match_sessions
+      (id, title, group_size, rounds, modes_json, plan_json, roster_json, tokens_json, claims_json, event_id)
+     values ($1, $2, $3, $4, $5::jsonb, $6::jsonb, $7::jsonb, $8::jsonb, $9::jsonb, $10)`,
     [
       id,
-      clean(input.title, 80),
+      title,
       groupSize,
       rounds,
       JSON.stringify(modes),
-      JSON.stringify(input.plan ?? {}),
+      JSON.stringify(storedPlan(input.plan, cards, rounds, modes)),
       JSON.stringify(roster),
       JSON.stringify(tokens),
       JSON.stringify(claims),
+      event.id,
     ],
   );
   // 不回傳任何憑證。結果連結不能兌換同步憑證；只有會員自己手機上的登錄鑰匙可以。
-  return { id };
+  return { id, eventId: event.id, eventTitle: event.title };
 }
 
 /** 場次摘要（主辦用）：不含 tokens／claims。 */
@@ -259,16 +384,7 @@ export async function listMatchFeedback(sessionId: string) {
   };
 }
 
-export async function replaceReporterFeedback(
-  sessionId: string,
-  reporter: string,
-  token: string,
-  entries: MatchFeedbackEntry[],
-) {
-  const verified = await verifyMemberToken(sessionId, reporter, token);
-  if ("error" in verified) return verified;
-  const who = verified.name;
-
+async function writeReporterEdges(sessionId: string, who: string, entries: MatchFeedbackEntry[]) {
   const edges = edgesFromEntries(who, entries);
   await sql(`delete from match_feedback where session_id = $1 and reporter = $2`, [sessionId, who]);
   for (const edge of edges) {
@@ -279,7 +395,7 @@ export async function replaceReporterFeedback(
       [sessionId, who, edge.round, edge.giver, edge.receiver, edge.kind],
     );
   }
-  // 會員同步只回傳本人資料，避免單一 token 洩漏全場引薦統計。
+  // 會員同步只回傳本人資料，避免單一憑證洩漏全場引薦統計。
   return {
     reporter: who,
     edges: edges.map((edge) => ({
@@ -291,6 +407,123 @@ export async function replaceReporterFeedback(
     })),
     saved: edges.length,
   };
+}
+
+export async function replaceReporterFeedback(
+  sessionId: string,
+  reporter: string,
+  token: string,
+  entries: MatchFeedbackEntry[],
+) {
+  const verified = await verifyMemberToken(sessionId, reporter, token);
+  if ("error" in verified) return verified;
+  return writeReporterEdges(sessionId, verified.name, entries);
+}
+
+/** 登錄媒合資料時寫進這支手機的 edit token。核准或仍待審都算這支手機。 */
+async function nameForDeviceToken(
+  deviceToken: string,
+): Promise<{ name: string; full: string } | { error: string }> {
+  const token = clean(deviceToken, 80);
+  if (token.length < 16) return { error: "這支手機還沒有登錄憑證" };
+  const rows = await sql<{ name: string }>(
+    `select name from member_submissions
+     where edit_token = $1 and status in ('pending', 'approved')
+     order by created_at desc
+     limit 1`,
+    [token],
+  );
+  const full = clean(rows[0]?.name, 40);
+  const name = clean(full, 20);
+  if (!name) return { error: "這支手機還沒有登錄憑證" };
+  return { name, full };
+}
+
+/**
+ * 目前開啟場次裡，最新一場媒合對應這支手機的組別。
+ * 人不在這一場時回 waiting，不把舊場或已關閉場次的組別再送出來。
+ */
+export async function getGroupForDevice(deviceToken: string): Promise<
+  | { waiting: true; name: string; eventTitle: string; eventDate: string }
+  | {
+      waiting: false;
+      name: string;
+      sessionId: string;
+      rounds: GroupRound[];
+      eventTitle: string;
+      eventDate: string;
+    }
+  | { error: string }
+> {
+  const who = await nameForDeviceToken(deviceToken);
+  if ("error" in who) return who;
+  const event = (await getOpenMatchEvent()) || (await ensureDefaultOpenEvent());
+  const rows = await sql<{ id: string; roster_json: unknown; plan_json: unknown }>(
+    `select id, roster_json, plan_json
+     from match_sessions
+     where event_id = $1
+     order by created_at desc
+     limit 1`,
+    [event.id],
+  );
+  const session = rows[0];
+  if (!session) {
+    return { waiting: true, name: who.full, eventTitle: event.title, eventDate: event.eventDate };
+  }
+  const roster = parseRoster(session.roster_json);
+  if (!roster.includes(who.name)) {
+    return { waiting: true, name: who.full, eventTitle: event.title, eventDate: event.eventDate };
+  }
+  const card = sanitizeGroupCards(parsePlan(session.plan_json).cards, roster).find(
+    (item) => clean(item.name, 20) === who.name,
+  );
+  if (!card) {
+    return { waiting: true, name: who.full, eventTitle: event.title, eventDate: event.eventDate };
+  }
+  return {
+    waiting: false,
+    name: card.name,
+    sessionId: clean(session.id, 64),
+    rounds: card.rounds,
+    eventTitle: event.title,
+    eventDate: event.eventDate,
+  };
+}
+
+/** 用手機上的登錄憑證同步引薦，不必掃結果碼。 */
+export async function replaceReporterFeedbackForDevice(
+  sessionId: string,
+  deviceToken: string,
+  claimedName: string,
+  entries: MatchFeedbackEntry[],
+) {
+  const who = await nameForDeviceToken(deviceToken);
+  if ("error" in who) return who;
+  const claimed = clean(claimedName, 20);
+  if (claimed && claimed !== who.name) return { error: "這支手機的登錄姓名和組別不一致" };
+  const session = await getMatchSession(sessionId);
+  if (!session) return { error: "找不到這場媒合" };
+  if (!session.roster.includes(who.name)) return { error: "這個人不在本場名單" };
+  return writeReporterEdges(session.id, who.name, entries);
+}
+
+/** 主持改組長後，把最新組別寫回場次，前台手機下一輪詢詢就會看到。 */
+export async function updateSessionCards(sessionId: string, cards: unknown) {
+  const session = await getMatchSession(sessionId);
+  if (!session) return { error: "找不到這場媒合" as const };
+  const filtered = sanitizeGroupCards(cards, session.roster);
+  if (!filtered.length) return { error: "沒有可更新的組別" as const };
+  const rows = await sql<{ plan_json: unknown }>(
+    `select plan_json from match_sessions where id = $1 limit 1`,
+    [session.id],
+  );
+  const plan = parsePlan(rows[0]?.plan_json);
+  plan.cards = filtered;
+  await sql(`update match_sessions set plan_json = $2::jsonb where id = $1`, [
+    session.id,
+    JSON.stringify(plan),
+  ]);
+  return { ok: true as const, cards: filtered.length };
 }
 
 export async function addHostFeedbackEdges(sessionId: string, edges: MatchFeedbackEdge[]) {
