@@ -193,6 +193,7 @@ export function AdminMembers() {
               value={form.have}
               onChange={(e) => setForm({ ...form, have: e.target.value })}
             />
+            <span className="field-hint">請填寫你的BNI第二表：GAINS的人脈資源</span>
           </label>
           <div className="want-pair">
             <label className="field">
@@ -201,6 +202,7 @@ export function AdminMembers() {
                 value={form.wantNetwork}
                 onChange={(e) => setForm({ ...form, wantNetwork: e.target.value })}
               />
+              <span className="field-hint">請填寫你的BNI第三表：業務人脈圈之內容</span>
             </label>
             <label className="field">
               想要的資源 · 目標客戶
@@ -208,6 +210,7 @@ export function AdminMembers() {
                 value={form.wantClients}
                 onChange={(e) => setForm({ ...form, wantClients: e.target.value })}
               />
+              <span className="field-hint">請填寫你的BNI第四表：十大客戶表之內容</span>
             </label>
           </div>
           <label className="field">

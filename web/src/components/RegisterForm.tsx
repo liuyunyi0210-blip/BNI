@@ -194,6 +194,7 @@ export function RegisterForm() {
             onChange={(e) => setForm({ ...form, have: e.target.value })}
             placeholder="例如：能介紹裝修案源、企業系統導入經驗"
           />
+          <span className="field-hint">請填寫你的BNI第二表：GAINS的人脈資源</span>
         </label>
         <div className="want-pair">
           <label className="field">
@@ -203,6 +204,7 @@ export function RegisterForm() {
               onChange={(e) => setForm({ ...form, wantNetwork: e.target.value })}
               placeholder="想認識哪些同行／合作夥伴"
             />
+            <span className="field-hint">請填寫你的BNI第三表：業務人脈圈之內容</span>
           </label>
           <label className="field">
             想要的資源 · 目標客戶
@@ -211,16 +213,20 @@ export function RegisterForm() {
               onChange={(e) => setForm({ ...form, wantClients: e.target.value })}
               placeholder="想接觸哪類客戶或案源"
             />
+            <span className="field-hint">請填寫你的BNI第四表：十大客戶表之內容</span>
           </label>
         </div>
         <section className="well want-help" style={{ gridColumn: "1 / -1" }}>
-          <strong>怎麼分？</strong>
+          <strong>怎麼填？</strong>
           <ul>
             <li>
-              <strong>業務人脈</strong>：想認識能合作、能轉介紹、能交換資源的人，例如會計師、設計師、房仲。
+              <strong>我有的資源</strong>：請填寫你的BNI第二表：GAINS的人脈資源
             </li>
             <li>
-              <strong>目標客戶</strong>：想接觸可能直接購買你服務的人，例如想裝修的屋主、需要貸款的企業主。
+              <strong>業務人脈</strong>：請填寫你的BNI第三表：業務人脈圈之內容
+            </li>
+            <li>
+              <strong>目標客戶</strong>：請填寫你的BNI第四表：十大客戶表之內容
             </li>
           </ul>
         </section>
