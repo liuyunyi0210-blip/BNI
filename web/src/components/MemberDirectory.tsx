@@ -30,6 +30,14 @@ export function MemberDirectory() {
   const [q, setQ] = useState("");
   const [debouncedQ, setDebouncedQ] = useState("");
   const [chapter, setChapter] = useState("");
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const initialChapter = params.get("chapter") || "";
+    const initialQ = params.get("q") || "";
+    if (initialChapter) setChapter(initialChapter);
+    if (initialQ) setQ(initialQ);
+  }, []);
   const [offset, setOffset] = useState(0);
   const [hasMore, setHasMore] = useState(false);
   const [sample, setSample] = useState(false);

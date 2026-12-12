@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useEffect, useRef, useState } from "react";
 import { CHAPTERS, GUEST_CHAPTER } from "../lib/constants";
 import { packWant } from "../lib/want";
 import { ChainSelect } from "./ChainSelect";
@@ -8,6 +8,17 @@ import { RoleSelect } from "./RoleSelect";
 
 const EDIT_TOKEN_KEY = "bni-submission-edit-token-v1";
 const ME_KEY = "bni-match-me-v1";
+
+type Receipt = {
+  ok: true;
+  name: string;
+  chapter: string;
+  appliedDirect: boolean;
+  updatesExisting: boolean;
+} | {
+  ok: false;
+  message: string;
+};
 
 const empty = {
   name: "",
@@ -24,9 +35,9 @@ const empty = {
 export function RegisterForm() {
   const [form, setForm] = useState(empty);
   const [editToken, setEditToken] = useState("");
-  const [status, setStatus] = useState("");
-  const [error, setError] = useState("");
+  const [receipt, setReceipt] = useState<Receipt | null>(null);
   const [busy, setBusy] = useState(false);
+  const dialogRef = useRef<HTMLDialogElement>(null);
   const [honeypot, setHoneypot] = useState("");
   const [formStartedAt] = useState(() => Date.now());
 
@@ -48,16 +59,36 @@ export function RegisterForm() {
     }
   }, []);
 
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    if (busy || receipt) {
+      if (!busy) dialog.setAttribute("closedby", "any");
+      else dialog.removeAttribute("closedby");
+      if (!dialog.open) dialog.showModal();
+    } else if (dialog.open) {
+      dialog.close();
+    }
+  }, [busy, receipt]);
+
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
     setBusy(true);
-    setError("");
-    setStatus("");
+    setReceipt(null);
     const want = packWant(form.wantNetwork, form.wantClients);
     if (!want) {
-      setError("請至少填「業務人脈」或「目標客戶」其中一項");
+      setReceipt({ ok: false, message: "請至少填「業務人脈」或「目標客戶」其中一項" });
       setBusy(false);
       return;
+    }
+    const age = Date.now() - formStartedAt;
+    if (age > 6 * 60 * 60 * 1000) {
+      setReceipt({ ok: false, message: "這頁開太久了，請重新整理後再送一次。" });
+      setBusy(false);
+      return;
+    }
+    if (age < 2500) {
+      await new Promise((resolve) => setTimeout(resolve, 2500 - age + 80));
     }
     try {
       const res = await fetch("/api/members/self", {
@@ -78,26 +109,31 @@ export function RegisterForm() {
           formStartedAt,
         }),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setError(data.error || "儲存失敗");
+        setReceipt({ ok: false, message: data.error || "沒有送出，請再按一次。" });
         return;
       }
-      setStatus(data.message || `已送出 ${data.member?.name || ""}。`);
+      const name = String(data.member?.name || form.name);
+      const chapter = String(data.member?.chapter || form.chapter);
+      setReceipt({
+        ok: true,
+        name,
+        chapter,
+        appliedDirect: Boolean(data.appliedDirect),
+        updatesExisting: Boolean(data.updatesExisting),
+      });
       try {
         if (data.editToken) {
           localStorage.setItem(EDIT_TOKEN_KEY, data.editToken);
           setEditToken(data.editToken);
         }
-        localStorage.setItem(
-          ME_KEY,
-          JSON.stringify({ name: data.member.name, chapter: data.member.chapter }),
-        );
+        localStorage.setItem(ME_KEY, JSON.stringify({ name, chapter }));
       } catch {
         /* ignore */
       }
     } catch {
-      setError("網路錯誤，請稍後再試");
+      setReceipt({ ok: false, message: "沒有送出。網路中斷，請再按一次。" });
     } finally {
       setBusy(false);
     }
@@ -107,9 +143,7 @@ export function RegisterForm() {
     <section className="card">
       <p className="eyebrow">訪客</p>
       <h2 className="heading heading-sm">登錄我的媒合資料</h2>
-      <p className="hint">不必登入。名單裡還沒有你的話，送出後會直接出現在這個分會。原本就有資料，更新要等主辦核准。同一裝置可再送出修改。</p>
-      {status ? <p className="alert alert-success">{status}</p> : null}
-      {error ? <p className="alert alert-danger">{error}</p> : null}
+      <p className="hint">不必登入。按下送出後會跳出訊息窗，寫明已送出或沒有送出。名單裡還沒有你的話，會直接出現在這個分會。原本就有資料，更新要等主辦核准。</p>
       <form className="form grid two" onSubmit={onSubmit}>
         <label className="hp" aria-hidden="true">
           網站
@@ -195,13 +229,67 @@ export function RegisterForm() {
         </p>
         <div className="actions" style={{ gridColumn: "1 / -1" }}>
           <button className="btn btn-primary" type="submit" disabled={busy}>
-            {busy ? "送出中…" : "送出媒合資料"}
+            {busy ? "送出中…" : receipt?.ok ? "已送出，可再改後重送" : receipt ? "再送一次" : "送出媒合資料"}
           </button>
           <a className="btn" href="/match/match.html#member">
             打開媒合會員頁
           </a>
         </div>
       </form>
+      <dialog
+        ref={dialogRef}
+        className="dialog dialog-sm submit-dialog"
+        aria-labelledby="submit-dialog-title"
+        onCancel={(event) => {
+          if (busy) event.preventDefault();
+        }}
+      >
+        <header className="dialog-header">
+          <h3 id="submit-dialog-title" className="dialog-title">
+            {busy ? "正在送出" : receipt?.ok ? "已送出" : "沒有送出"}
+          </h3>
+        </header>
+        <div className="dialog-body">
+          {busy ? (
+            <p>請留在這頁。送到了，這個視窗會改成「已送出」。</p>
+          ) : receipt?.ok ? (
+            <>
+              <p>
+                <strong>{receipt.name}</strong>
+                {receipt.chapter ? ` · ${receipt.chapter}` : ""}
+              </p>
+              <p>
+                {receipt.appliedDirect
+                  ? "已寫進這個分會的名單。可以打開型錄核對。"
+                  : receipt.updatesExisting
+                    ? "更新已送到主辦。核准前，型錄上仍是原來的資料。"
+                    : "這筆資料已收下。"}
+              </p>
+            </>
+          ) : (
+            <p>{receipt?.message || "請再按一次送出。"}</p>
+          )}
+        </div>
+        {busy ? null : (
+          <footer className="dialog-footer">
+            <button
+              type="button"
+              className="btn"
+              onClick={() => dialogRef.current?.close()}
+            >
+              {receipt?.ok ? "知道了" : "回到表單"}
+            </button>
+            {receipt?.ok && receipt.appliedDirect ? (
+              <a
+                className="btn btn-primary"
+                href={`/?chapter=${encodeURIComponent(receipt.chapter)}&q=${encodeURIComponent(receipt.name)}#directory-title`}
+              >
+                打開型錄核對
+              </a>
+            ) : null}
+          </footer>
+        )}
+      </dialog>
     </section>
   );
 }

@@ -350,3 +350,13 @@ p { margin: 0; }
 }
 
 .want-help li + li { margin-top: 6px; }
+
+.submit-dialog .dialog-title {
+  font-size: 1.6rem;
+  letter-spacing: 0.04em;
+}
+
+.submit-dialog .dialog-body {
+  display: grid;
+  gap: 8px;
+}
