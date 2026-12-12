@@ -143,7 +143,7 @@ export function RegisterForm() {
     <section className="card">
       <p className="eyebrow">訪客</p>
       <h2 className="heading heading-sm">登錄我的媒合資料</h2>
-      <p className="hint">不必登入。按下送出後會跳出訊息窗，寫明已送出或沒有送出。名單裡還沒有你的話，會直接出現在這個分會。原本就有資料，更新要等主辦核准。</p>
+      <p className="hint">不必登入。按下送出後會跳出訊息窗，寫明已送出或沒有送出。送出後型錄與媒合會立刻看到你；原本就在正式名單裡的人，更新名片要等主辦核准。</p>
       <form className="form grid two" onSubmit={onSubmit}>
         <label className="hp" aria-hidden="true">
           網站
@@ -259,11 +259,9 @@ export function RegisterForm() {
                 {receipt.chapter ? ` · ${receipt.chapter}` : ""}
               </p>
               <p>
-                {receipt.appliedDirect
-                  ? "已寫進這個分會的名單。可以打開型錄核對。"
-                  : receipt.updatesExisting
-                    ? "更新已送到主辦。核准前，型錄上仍是原來的資料。"
-                    : "這筆資料已收下。"}
+                {receipt.updatesExisting
+                  ? "更新已送到主辦。核准前，型錄上仍是原來的資料。"
+                  : "已送出。型錄與媒合名單會立刻看到你，不必等核准。"}
               </p>
               <p>請留在這支手機。這次會自動帶入目前場次；主持媒合完成後，回到首頁就會看到你的組別，不必掃條碼。</p>
             </>
@@ -280,7 +278,7 @@ export function RegisterForm() {
             >
               {receipt?.ok ? "知道了" : "回到表單"}
             </button>
-            {receipt?.ok && receipt.appliedDirect ? (
+            {receipt?.ok && !receipt.updatesExisting ? (
               <a
                 className="btn btn-primary"
                 href={`/?chapter=${encodeURIComponent(receipt.chapter)}&q=${encodeURIComponent(receipt.name)}#directory-title`}
