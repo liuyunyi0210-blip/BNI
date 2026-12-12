@@ -107,7 +107,7 @@ export function RegisterForm() {
     <section className="card">
       <p className="eyebrow">訪客</p>
       <h2 className="heading heading-sm">登錄我的媒合資料</h2>
-      <p className="hint">不必登入。送出後會進資料庫待審；主辦核准後才寫入正式名單。同一裝置可再次送出修改自己的待審；若卡住請洽主辦清空待審。</p>
+      <p className="hint">不必登入。送出後名片會出現在公開型錄，可依分會篩選看到。同一裝置可再送出修改；若卡住請洽主辦。</p>
       {status ? <p className="alert alert-success">{status}</p> : null}
       {error ? <p className="alert alert-danger">{error}</p> : null}
       <form className="form grid two" onSubmit={onSubmit}>

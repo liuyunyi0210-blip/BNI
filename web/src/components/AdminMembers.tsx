@@ -303,14 +303,18 @@ export function AdminMembers() {
                     <div className="meta">要：{formatWantDisplay(member.want || "")}</div>
                   </td>
                   <td className="table-cell">
-                    <div className="actions">
-                      <button className="btn btn-quiet btn-xs" type="button" onClick={() => startEdit(member)}>
-                        編輯
-                      </button>
-                      <button className="btn btn-quiet btn-xs" type="button" onClick={() => removeMember(member)}>
-                        停用
-                      </button>
-                    </div>
+                    {member.id < 0 ? (
+                      <span className="meta">待審，已在名單</span>
+                    ) : (
+                      <div className="actions">
+                        <button className="btn btn-quiet btn-xs" type="button" onClick={() => startEdit(member)}>
+                          編輯
+                        </button>
+                        <button className="btn btn-quiet btn-xs" type="button" onClick={() => removeMember(member)}>
+                          停用
+                        </button>
+                      </div>
+                    )}
                   </td>
                 </tr>
               ))}

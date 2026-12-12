@@ -92,13 +92,65 @@ function memberWhere(opts: {
   return { where, params };
 }
 
+/**
+ * 正式名單，並把尚未核准的訪客填寫併進去。
+ * 大商之道等沒有預載名單的分會，填完表就要能在型錄與媒合名單看到。
+ * 待審列用負的 id，避免和 members.id 撞號。
+ */
+function rosterQuery(opts: {
+  q?: string;
+  chapter?: string;
+  includeInactive?: boolean;
+}, columns: string): { sqlText: string; params: unknown[] } {
+  const { where, params } = memberWhere(opts);
+  const sqlText = `with official as (
+      select m.id, m.name, m.chapter,
+             coalesce(nullif(s.role, ''), m.role) as role,
+             coalesce(nullif(s.company, ''), m.company) as company,
+             coalesce(nullif(s.industry, ''), m.industry) as industry,
+             coalesce(nullif(s.chain, ''), m.chain) as chain,
+             coalesce(nullif(s.have, ''), m.have) as have,
+             coalesce(nullif(s.want, ''), m.want) as want,
+             m.phone, m.email, m.notes, m.active, m.created_at, m.updated_at
+      from members m
+      left join lateral (
+        select role, company, industry, chain, have, want
+        from member_submissions
+        where status = 'pending'
+          and lower(name) = lower(m.name)
+          and lower(chapter) = lower(m.chapter)
+        order by created_at desc
+        limit 1
+      ) s on true
+    ),
+    pending_only as (
+      select -s.id as id, s.name, s.chapter, s.role, s.company, s.industry, s.chain, s.have, s.want,
+             ''::text as phone, ''::text as email, '待審'::text as notes, true as active,
+             s.created_at, s.created_at as updated_at
+      from member_submissions s
+      where s.status = 'pending'
+        and not exists (
+          select 1 from members m
+          where m.active = true
+            and lower(m.name) = lower(s.name)
+            and lower(m.chapter) = lower(s.chapter)
+        )
+    ),
+    roster as (
+      select * from official
+      union all
+      select * from pending_only
+    )
+    select ${columns} from roster${where.length ? ` where ${where.join(" and ")}` : ""} order by chapter, name`;
+  return { sqlText, params };
+}
+
 export async function listMembers(opts: {
   q?: string;
   chapter?: string;
   includeInactive?: boolean;
 } = {}): Promise<Member[]> {
-  const { where, params } = memberWhere(opts);
-  const sqlText = `select * from members${where.length ? ` where ${where.join(" and ")}` : ""} order by chapter, name`;
+  const { sqlText, params } = rosterQuery(opts, "*");
   return sql<Member>(sqlText, params);
 }
 
@@ -116,17 +168,17 @@ export async function listPublicMembers(opts: {
   limit?: number;
   offset?: number;
 } = {}): Promise<PublicMember[]> {
-  const { where, params } = memberWhere(opts);
+  const { sqlText: rosterSql, params } = rosterQuery(
+    opts,
+    "id, name, chapter, role, company, industry, chain, have, want",
+  );
   const limit = Math.max(1, Math.min(100, Math.trunc(opts.limit || 50)));
   const offset = Math.max(0, Math.trunc(opts.offset || 0));
   params.push(limit + 1);
   const limitIndex = params.length;
   params.push(offset);
   const offsetIndex = params.length;
-  const sqlText = `select id, name, chapter, role, company, industry, chain, have, want
-    from members${where.length ? ` where ${where.join(" and ")}` : ""}
-    order by chapter, name
-    limit $${limitIndex} offset $${offsetIndex}`;
+  const sqlText = `${rosterSql} limit $${limitIndex} offset $${offsetIndex}`;
   return sql<PublicMember>(sqlText, params);
 }
 
