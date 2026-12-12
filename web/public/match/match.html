@@ -2124,7 +2124,7 @@
       const modeFields = Array.from({ length: settings.rounds }, function (_, index) {
         return `<label class="field">第 ${index + 1} 輪評分<select class="select" name="mode${index + 1}" data-mode-round="${index}">${modeOptionsHtml(modes[index])}</select></label>`;
       }).join("");
-      return `<section class="card"><p class="eyebrow">官方媒合</p><h2 class="heading heading-sm">人數、輪數與評分</h2><ol class="steps"><li>請先主辦登入，再從後台載入名單或掃會員資料碼。</li><li>設定每組人數、輪數，並為每一輪選評分機制。</li><li>開始媒合前會先為名單貼標（有 OpenAI 金鑰用 AI，否則用規則標籤），再依標籤分組。會員用登錄的那支手機打開前台就會看到組別，填寫引薦數量會自動同步。</li><li>先投影給全場。組別會自動出現在會員登錄時用的那支手機，不必掃條碼。</li></ol><form data-action="match"><label class="field">每組人數<input class="input" id="group-size" name="groupSize" type="number" min="2" max="8" value="${settings.groupSize}"></label><label class="field">輪數<input class="input" id="round-count" name="rounds" type="number" min="1" max="4" value="${settings.rounds}"></label><div class="stack">${modeFields}</div><p class="hint">三種機制可混搭：最近資源媒合（有／想要互補）、產業鏈機會（同產業鏈優先）、同客群（目標客戶接近）。領導幹部仍會分散當組長，下一輪盡量換人。</p>${need ? `<p class="hint">還有 ${need} 人沒填想要的資源，這些人會依行業錯開來排。</p>` : ""}<button class="btn btn-primary" type="submit" ${roster.length < 2 ? "disabled" : ""}>${matchLabel}</button></form>${plan && plan.sessionId ? `<p class="hint">本場已開啟同步（場次已建立）。</p>` : ""}${stale ? `<p class="alert alert-info">名單或資源已改過。請重新媒合，再讓會員重掃結果碼。</p>` : ""}</section>`;
+      return `<section class="card"><p class="eyebrow">官方媒合</p><h2 class="heading heading-sm">人數、輪數與評分</h2><ol class="steps"><li>請先主辦登入，再從後台載入名單或掃會員資料碼。</li><li>設定每組人數、輪數，並為每一輪選評分機制。</li><li>開始媒合前會先為名單貼標（有 Gemini／OpenAI 金鑰用 AI，否則用規則標籤），再依標籤分組。會員用登錄的那支手機打開前台就會看到組別，填寫引薦數量會自動同步。</li><li>先投影給全場。組別會自動出現在會員登錄時用的那支手機，不必掃條碼。</li></ol><form data-action="match"><label class="field">每組人數<input class="input" id="group-size" name="groupSize" type="number" min="2" max="8" value="${settings.groupSize}"></label><label class="field">輪數<input class="input" id="round-count" name="rounds" type="number" min="1" max="4" value="${settings.rounds}"></label><div class="stack">${modeFields}</div><p class="hint">三種機制可混搭：最近資源媒合（有／想要互補）、產業鏈機會（同產業鏈優先）、同客群（目標客戶接近）。領導幹部仍會分散當組長，下一輪盡量換人。</p>${need ? `<p class="hint">還有 ${need} 人沒填想要的資源，這些人會依行業錯開來排。</p>` : ""}<button class="btn btn-primary" type="submit" ${roster.length < 2 ? "disabled" : ""}>${matchLabel}</button></form>${plan && plan.sessionId ? `<p class="hint">本場已開啟同步（場次已建立）。</p>` : ""}${stale ? `<p class="alert alert-info">名單或資源已改過。請重新媒合，再讓會員重掃結果碼。</p>` : ""}</section>`;
 
     }
 
@@ -2449,7 +2449,7 @@
         if (tagged.error) statusMessage = tagged.error + "；改用本機字詞媒合。";
         else if (tagged.source === "ai") statusMessage = "已用 AI 標籤媒合。";
         else statusMessage = tagged.aiEnabled === false
-          ? "尚未設定 OPENAI_API_KEY，已用規則標籤媒合。"
+          ? "尚未設定 Gemini／OpenAI 金鑰，已用規則標籤媒合。"
           : "已用規則標籤媒合。";
         saveRoster(tagged.roster);
         const result = Match.planMeeting(tagged.roster, settings.groupSize, settings.rounds, Date.now() >>> 0, settings.modes);

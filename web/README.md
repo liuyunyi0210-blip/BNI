@@ -17,8 +17,8 @@
 ```bash
 npm install
 cp .env.example .env.local   # 本機密鑰放這裡，勿提交
-# 編輯 .env.local：填 OPENAI_API_KEY（媒合 AI 貼標；沒填則用規則標籤）
+# 編輯 .env.local：填 GEMINI_API_KEY（或 OPENAI_API_KEY；沒填則用規則標籤）
 npm run dev
 ```
 
-`OPENAI_API_KEY` 也可在 Cursor Apps → App Secrets 綁定；已發佈環境會自動讀取。本機請用 `web/.env.local`。
+`GEMINI_API_KEY`（建議）或 `OPENAI_API_KEY` 也可在 Cursor Apps → App Secrets 綁定；已發佈環境會自動讀取。本機請用 `web/.env.local`。

@@ -1,5 +1,5 @@
 import { requireAdmin } from "../../../../lib/auth";
-import { tagRoster, type TagPersonInput } from "../../../../lib/match-tags";
+import { aiKeyConfigured, tagRoster, type TagPersonInput } from "../../../../lib/match-tags";
 import {
   appendRateCookie,
   rateIdentity,
@@ -17,7 +17,7 @@ function headersFor(identity: ReturnType<typeof rateIdentity>) {
   return headers;
 }
 
-/** 主持媒合前幫名單貼標：有 OPENAI_API_KEY 用 AI，否則用規則。 */
+/** 主持媒合前幫名單貼標：有 Gemini／OpenAI 金鑰用 AI，否則用規則。 */
 export async function POST(request: Request) {
   const admin = await requireAdmin(request);
   if (admin instanceof Response) return admin;
@@ -55,7 +55,8 @@ export async function POST(request: Request) {
     {
       ok: true,
       source: tagged.source,
-      aiEnabled: Boolean(process.env.OPENAI_API_KEY?.trim()),
+      aiEnabled: aiKeyConfigured(),
+      aiProvider: tagged.aiProvider || null,
       aiError: tagged.aiError || null,
       people: tagged.people,
     },
