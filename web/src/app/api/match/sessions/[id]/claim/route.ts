@@ -1,4 +1,4 @@
-import { redeemMemberClaim } from "../../../../../../lib/match-sessions";
+import { redeemMemberDevice } from "../../../../../../lib/match-sessions";
 import {
   appendRateCookie,
   rateIdentity,
@@ -16,7 +16,7 @@ function headersFor(identity: ReturnType<typeof rateIdentity>) {
   return headers;
 }
 
-/** 會員用結果碼上的一次性 claim 兌換本機同步憑證。 */
+/** 會員用自己手機上的登錄鑰匙兌換同步憑證。結果連結本身不能兌換。 */
 export async function POST(
   request: Request,
   context: { params: Promise<{ id: string }> },
@@ -39,14 +39,14 @@ export async function POST(
   }
 
   const { id } = await context.params;
-  let body: { name?: string; claim?: string };
+  let body: { name?: string; deviceKey?: string };
   try {
     body = (await request.json()) as typeof body;
   } catch {
     return Response.json({ error: "JSON 格式不正確" }, { status: 400, headers: headersFor(identity) });
   }
 
-  const result = await redeemMemberClaim(id, String(body.name || ""), String(body.claim || ""));
+  const result = await redeemMemberDevice(id, String(body.name || ""), String(body.deviceKey || ""));
   if ("error" in result) {
     const status =
       result.error === "找不到這場媒合"

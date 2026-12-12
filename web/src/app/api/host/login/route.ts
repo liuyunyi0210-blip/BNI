@@ -5,6 +5,7 @@ import {
   mintHostSession,
   verifyHostPin,
 } from "../../../../lib/host-session";
+import { assertSameSiteMutation } from "../../../../lib/request-guard";
 import {
   appendRateCookie,
   clearFailures,
@@ -38,6 +39,9 @@ function headersFor(identity: ReturnType<typeof rateIdentity>, extraCookies: str
 }
 
 export async function POST(request: Request) {
+  const blocked = assertSameSiteMutation(request);
+  if (blocked) return blocked;
+
   const identity = rateIdentity(request);
   const personalKey = clientLimitKey(identity.id, "host-login");
   const globalFailKey = globalLimitKey("host-login-fail");
@@ -125,6 +129,9 @@ export async function POST(request: Request) {
 }
 
 export async function DELETE(request: Request) {
+  const blocked = assertSameSiteMutation(request);
+  if (blocked) return blocked;
+
   const identity = rateIdentity(request);
   return Response.json(
     { ok: true },
