@@ -1,4 +1,4 @@
-/** 媒合用結構化標籤：先規則貼標，有 OPENAI_API_KEY 再用 AI 補強。 */
+/** 媒合用結構化標籤：先規則貼標；有 Gemini／OpenAI 金鑰再用 AI 補強。 */
 
 export type MatchTags = {
   offer: string[];
@@ -178,11 +178,23 @@ type AiTagged = {
   chains?: string[];
 };
 
-async function tagRosterWithAi(
-  people: TagPersonInput[],
-): Promise<{ tags: MatchTags[]; error?: string } | null> {
-  const key = process.env.OPENAI_API_KEY?.trim();
-  if (!key || !people.length) return null;
+type AiProvider = { kind: "gemini" | "openai"; key: string };
+
+/** Gemini 金鑰常以 AIza 開頭；若誤填在 OPENAI_API_KEY 也改走 Gemini。 */
+export function resolveAiProvider(): AiProvider | null {
+  const gemini = process.env.GEMINI_API_KEY?.trim() || "";
+  if (gemini) return { kind: "gemini", key: gemini };
+  const openai = process.env.OPENAI_API_KEY?.trim() || "";
+  if (!openai) return null;
+  if (openai.startsWith("AIza")) return { kind: "gemini", key: openai };
+  return { kind: "openai", key: openai };
+}
+
+export function aiKeyConfigured(): boolean {
+  return Boolean(resolveAiProvider());
+}
+
+function buildTagPrompt(people: TagPersonInput[]): string {
   const payload = people.map((person, index) => ({
     id: clean(person.id || String(index), 40),
     name: clean(person.name, 20),
@@ -191,7 +203,7 @@ async function tagRosterWithAi(
     have: clean(person.have, 160),
     want: clean(person.want, 160),
   }));
-  const prompt = [
+  return [
     "你是 BNI 現場媒合助手。請把每位會員的資源描述整理成短標籤 JSON。",
     "只輸出 JSON 物件，不要 markdown。格式：",
     '{"people":[{"id":"...","offer":[],"want":[],"clients":[],"chains":[]}]}',
@@ -199,70 +211,118 @@ async function tagRosterWithAi(
     "輸入：",
     JSON.stringify(payload),
   ].join("\n");
+}
+
+function tagsFromAiRows(people: TagPersonInput[], rows: AiTagged[]): MatchTags[] {
+  const byId = new Map<string, AiTagged>();
+  for (const row of rows) {
+    const id = clean(row.id, 40);
+    if (id) byId.set(id, row);
+  }
+  return people.map((person, index) => {
+    const id = clean(person.id || String(index), 40);
+    const row = byId.get(id) || rows[index] || {};
+    const fallback = tagPersonRules(person);
+    return {
+      offer: uniq(
+        [...(Array.isArray(row.offer) ? row.offer : []), ...fallback.offer].flatMap((piece) =>
+          canonicalize(piece),
+        ),
+      ),
+      want: uniq(
+        [...(Array.isArray(row.want) ? row.want : []), ...fallback.want].flatMap((piece) =>
+          canonicalize(piece),
+        ),
+      ),
+      clients: uniq(
+        [...(Array.isArray(row.clients) ? row.clients : []), ...fallback.clients].flatMap((piece) =>
+          canonicalize(piece),
+        ),
+      ),
+      chains: uniq([...(Array.isArray(row.chains) ? row.chains : []), ...fallback.chains]),
+      source: "ai" as const,
+    };
+  });
+}
+
+function parseAiPeopleJson(content: string): AiTagged[] {
+  const parsed = JSON.parse(content) as { people?: AiTagged[] } | AiTagged[];
+  return Array.isArray(parsed) ? parsed : Array.isArray(parsed.people) ? parsed.people : [];
+}
+
+async function callGemini(key: string, prompt: string): Promise<{ content?: string; error?: string }> {
+  const model = process.env.GEMINI_MATCH_MODEL?.trim() || "gemini-2.0-flash";
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+  const res = await fetch(url, {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      "x-goog-api-key": key,
+    },
+    body: JSON.stringify({
+      contents: [{ role: "user", parts: [{ text: prompt }] }],
+      generationConfig: {
+        temperature: 0,
+        responseMimeType: "application/json",
+      },
+    }),
+  });
+  if (!res.ok) return { error: `gemini_http_${res.status}` };
+  const data = (await res.json()) as {
+    candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+  };
+  const content = data.candidates?.[0]?.content?.parts?.map((part) => part.text || "").join("") || "";
+  if (!content) return { error: "gemini_empty" };
+  return { content };
+}
+
+async function callOpenAi(key: string, prompt: string): Promise<{ content?: string; error?: string }> {
+  const res = await fetch("https://api.openai.com/v1/chat/completions", {
+    method: "POST",
+    headers: {
+      authorization: `Bearer ${key}`,
+      "content-type": "application/json",
+    },
+    body: JSON.stringify({
+      model: process.env.OPENAI_MATCH_MODEL?.trim() || "gpt-4o-mini",
+      temperature: 0,
+      response_format: { type: "json_object" },
+      messages: [
+        {
+          role: "system",
+          content: '回傳格式：{"people":[{"id":"...","offer":[],"want":[],"clients":[],"chains":[]}]}',
+        },
+        { role: "user", content: prompt },
+      ],
+    }),
+  });
+  if (!res.ok) return { error: `openai_http_${res.status}` };
+  const data = (await res.json()) as {
+    choices?: Array<{ message?: { content?: string } }>;
+  };
+  const content = data.choices?.[0]?.message?.content || "";
+  if (!content) return { error: "openai_empty" };
+  return { content };
+}
+
+async function tagRosterWithAi(
+  people: TagPersonInput[],
+): Promise<{ tags: MatchTags[]; error?: string; provider?: string } | null> {
+  const provider = resolveAiProvider();
+  if (!provider || !people.length) return null;
+  const prompt = buildTagPrompt(people);
 
   try {
-    const res = await fetch("https://api.openai.com/v1/chat/completions", {
-      method: "POST",
-      headers: {
-        authorization: `Bearer ${key}`,
-        "content-type": "application/json",
-      },
-      body: JSON.stringify({
-        model: process.env.OPENAI_MATCH_MODEL?.trim() || "gpt-4o-mini",
-        temperature: 0,
-        response_format: { type: "json_object" },
-        messages: [
-          {
-            role: "system",
-            content: '回傳格式：{"people":[{"id":"...","offer":[],"want":[],"clients":[],"chains":[]}]}',
-          },
-          { role: "user", content: prompt },
-        ],
-      }),
-    });
-    if (!res.ok) {
-      // 不回傳 body／金鑰，只給主持端可讀的狀態碼。
-      return { tags: [], error: `openai_http_${res.status}` };
-    }
-    const data = (await res.json()) as {
-      choices?: Array<{ message?: { content?: string } }>;
-    };
-    const content = data.choices?.[0]?.message?.content || "";
-    const parsed = JSON.parse(content) as { people?: AiTagged[] } | AiTagged[];
-    const rows = Array.isArray(parsed) ? parsed : Array.isArray(parsed.people) ? parsed.people : [];
-    if (!rows.length) return { tags: [], error: "openai_empty" };
-    const byId = new Map<string, AiTagged>();
-    for (const row of rows) {
-      const id = clean(row.id, 40);
-      if (id) byId.set(id, row);
-    }
-    const tags = people.map((person, index) => {
-      const id = clean(person.id || String(index), 40);
-      const row = byId.get(id) || rows[index] || {};
-      const fallback = tagPersonRules(person);
-      return {
-        offer: uniq(
-          [...(Array.isArray(row.offer) ? row.offer : []), ...fallback.offer].flatMap((piece) =>
-            canonicalize(piece),
-          ),
-        ),
-        want: uniq(
-          [...(Array.isArray(row.want) ? row.want : []), ...fallback.want].flatMap((piece) =>
-            canonicalize(piece),
-          ),
-        ),
-        clients: uniq(
-          [...(Array.isArray(row.clients) ? row.clients : []), ...fallback.clients].flatMap((piece) =>
-            canonicalize(piece),
-          ),
-        ),
-        chains: uniq([...(Array.isArray(row.chains) ? row.chains : []), ...fallback.chains]),
-        source: "ai" as const,
-      };
-    });
-    return { tags };
+    const result =
+      provider.kind === "gemini"
+        ? await callGemini(provider.key, prompt)
+        : await callOpenAi(provider.key, prompt);
+    if (result.error) return { tags: [], error: result.error, provider: provider.kind };
+    const rows = parseAiPeopleJson(result.content || "");
+    if (!rows.length) return { tags: [], error: `${provider.kind}_empty`, provider: provider.kind };
+    return { tags: tagsFromAiRows(people, rows), provider: provider.kind };
   } catch {
-    return { tags: [], error: "openai_network_or_parse" };
+    return { tags: [], error: `${provider.kind}_network_or_parse`, provider: provider.kind };
   }
 }
 
@@ -273,6 +333,7 @@ export async function tagRoster(
   people: Array<TagPersonInput & { tags: MatchTags }>;
   source: "rules" | "ai";
   aiError?: string;
+  aiProvider?: string;
 }> {
   const preferAi = options?.preferAi !== false;
   const ai = preferAi ? await tagRosterWithAi(people) : null;
@@ -281,6 +342,7 @@ export async function tagRoster(
   return {
     source,
     aiError: tags ? undefined : ai?.error,
+    aiProvider: ai?.provider || resolveAiProvider()?.kind,
     people: people.map((person, index) => ({
       ...person,
       tags: tags?.[index] || tagPersonRules(person),
