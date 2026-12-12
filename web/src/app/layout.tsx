@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import "@master/ui/base.css";
+import "@master/ui/standalone.css";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -24,7 +26,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="zh-Hant">
+    <html lang="zh-Hant" data-theme="light">
       <body>{children}</body>
     </html>
   );

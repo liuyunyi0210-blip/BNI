@@ -37,20 +37,25 @@ export function ChainSelect({
   }
 
   return (
-    <fieldset className="field chains">
-      <legend>產業鏈（可多選）</legend>
+    <fieldset className="fieldset chains">
+      <legend className="fieldset-legend">產業鏈（可多選）</legend>
       <p className="chains-summary">
         {selectedCount ? `已選 ${selectedCount} 項` : "尚未選擇，可跨分類勾選"}
       </p>
 
       {extras.length ? (
-        <div className="chain-group">
+        <div className="well chain-group">
           <h3 className="chain-group-title">原資料</h3>
-          <div className="chain-options">
+          <div className="chain-options" role="group" aria-label="原資料">
             {extras.map((name) => (
-              <label key={`extra-${name}`} className={`chain-option${selected.has(name) ? " is-on" : ""}`}>
-                <input type="checkbox" checked={selected.has(name)} onChange={() => toggle(name)} />
-                <span>{shortLabel(name)}</span>
+              <label key={`extra-${name}`} className="chip">
+                <input
+                  type="checkbox"
+                  className="chip-input"
+                  checked={selected.has(name)}
+                  onChange={() => toggle(name)}
+                />
+                {shortLabel(name)}
               </label>
             ))}
           </div>
@@ -59,13 +64,18 @@ export function ChainSelect({
 
       <div className="chain-groups">
         {CHAIN_GROUPS.map((group) => (
-          <div key={group.id} className="chain-group">
+          <div key={group.id} className="well chain-group">
             <h3 className="chain-group-title">{group.label}</h3>
-            <div className="chain-options">
+            <div className="chain-options" role="group" aria-label={group.label}>
               {group.items.map((name) => (
-                <label key={name} className={`chain-option${selected.has(name) ? " is-on" : ""}`}>
-                  <input type="checkbox" checked={selected.has(name)} onChange={() => toggle(name)} />
-                  <span>{shortLabel(name)}</span>
+                <label key={name} className="chip">
+                  <input
+                    type="checkbox"
+                    className="chip-input"
+                    checked={selected.has(name)}
+                    onChange={() => toggle(name)}
+                  />
+                  {shortLabel(name)}
                 </label>
               ))}
             </div>
