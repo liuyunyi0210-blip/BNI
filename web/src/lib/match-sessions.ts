@@ -10,17 +10,27 @@ export type MatchFeedbackEdge = {
   giver: string;
   receiver: string;
   kind: "network" | "business";
+  qty: number;
   reporter?: string;
 };
 
 export type MatchFeedbackEntry = {
   round: number;
   mate: string;
-  giveNetwork?: boolean;
-  recvNetwork?: boolean;
-  giveBusiness?: boolean;
-  recvBusiness?: boolean;
+  giveNetwork?: boolean | number;
+  recvNetwork?: boolean | number;
+  giveBusiness?: boolean | number;
+  recvBusiness?: boolean | number;
 };
+
+/** 引薦數量：相容舊的 true/false，預設與上限為 0～99。 */
+export function normalizeReferralQty(value: unknown): number {
+  if (value === true || value === "1") return 1;
+  if (value === false || value === "" || value == null) return 0;
+  const n = Math.floor(Number(value));
+  if (!Number.isFinite(n) || n <= 0) return 0;
+  return Math.min(99, n);
+}
 
 function clean(text: unknown, max = 40): string {
   return String(text ?? "")
@@ -60,10 +70,22 @@ function edgesFromEntries(reporter: string, entries: MatchFeedbackEntry[]): Matc
     const mate = clean(entry.mate, 20);
     const round = Number(entry.round);
     if (!who || !mate || who === mate || !Number.isInteger(round) || round < 1 || round > 8) continue;
-    if (entry.giveNetwork) edges.push({ round, giver: who, receiver: mate, kind: "network", reporter: who });
-    if (entry.recvNetwork) edges.push({ round, giver: mate, receiver: who, kind: "network", reporter: who });
-    if (entry.giveBusiness) edges.push({ round, giver: who, receiver: mate, kind: "business", reporter: who });
-    if (entry.recvBusiness) edges.push({ round, giver: mate, receiver: who, kind: "business", reporter: who });
+    const giveNetwork = normalizeReferralQty(entry.giveNetwork);
+    const recvNetwork = normalizeReferralQty(entry.recvNetwork);
+    const giveBusiness = normalizeReferralQty(entry.giveBusiness);
+    const recvBusiness = normalizeReferralQty(entry.recvBusiness);
+    if (giveNetwork) {
+      edges.push({ round, giver: who, receiver: mate, kind: "network", qty: giveNetwork, reporter: who });
+    }
+    if (recvNetwork) {
+      edges.push({ round, giver: mate, receiver: who, kind: "network", qty: recvNetwork, reporter: who });
+    }
+    if (giveBusiness) {
+      edges.push({ round, giver: who, receiver: mate, kind: "business", qty: giveBusiness, reporter: who });
+    }
+    if (recvBusiness) {
+      edges.push({ round, giver: mate, receiver: who, kind: "business", qty: recvBusiness, reporter: who });
+    }
   }
   return edges;
 }
@@ -362,8 +384,9 @@ export async function listMatchFeedback(sessionId: string) {
     receiver: string;
     kind: "network" | "business";
     reporter: string;
+    qty: number;
   }>(
-    `select round, giver, receiver, kind, reporter
+    `select round, giver, receiver, kind, reporter, qty
      from match_feedback
      where session_id = $1
      order by created_at asc, id asc`,
@@ -378,6 +401,7 @@ export async function listMatchFeedback(sessionId: string) {
       giver: row.giver,
       receiver: row.receiver,
       kind: row.kind === "business" ? ("business" as const) : ("network" as const),
+      qty: Math.max(1, normalizeReferralQty(row.qty) || 1),
       reporter: row.reporter,
     })),
     reporters,
@@ -389,10 +413,11 @@ async function writeReporterEdges(sessionId: string, who: string, entries: Match
   await sql(`delete from match_feedback where session_id = $1 and reporter = $2`, [sessionId, who]);
   for (const edge of edges) {
     await sql(
-      `insert into match_feedback (session_id, reporter, round, giver, receiver, kind)
-       values ($1, $2, $3, $4, $5, $6)
-       on conflict (session_id, round, giver, receiver, kind) do nothing`,
-      [sessionId, who, edge.round, edge.giver, edge.receiver, edge.kind],
+      `insert into match_feedback (session_id, reporter, round, giver, receiver, kind, qty)
+       values ($1, $2, $3, $4, $5, $6, $7)
+       on conflict (session_id, reporter, round, giver, receiver, kind)
+       do update set qty = excluded.qty`,
+      [sessionId, who, edge.round, edge.giver, edge.receiver, edge.kind, edge.qty],
     );
   }
   // 會員同步只回傳本人資料，避免單一憑證洩漏全場引薦統計。
@@ -403,9 +428,10 @@ async function writeReporterEdges(sessionId: string, who: string, entries: Match
       giver: edge.giver,
       receiver: edge.receiver,
       kind: edge.kind,
+      qty: edge.qty,
       reporter: who,
     })),
-    saved: edges.length,
+    saved: edges.reduce((sum, edge) => sum + edge.qty, 0),
   };
 }
 
@@ -536,23 +562,30 @@ export async function addHostFeedbackEdges(sessionId: string, edges: MatchFeedba
     const receiver = clean(edge.receiver, 20);
     const round = Number(edge.round);
     const kind = edge.kind === "business" ? "business" : "network";
+    const qty = Math.max(1, normalizeReferralQty(edge.qty) || 1);
     if (!giver || !receiver || giver === receiver) continue;
     if (!Number.isInteger(round) || round < 1 || round > 8) continue;
     if (roster.size && (!roster.has(giver) || !roster.has(receiver))) continue;
-    const before = await sql<{ id: number }>(
-      `select id from match_feedback
-       where session_id = $1 and round = $2 and giver = $3 and receiver = $4 and kind = $5
+    const before = await sql<{ id: number; qty: number }>(
+      `select id, qty from match_feedback
+       where session_id = $1 and reporter = '__host__' and round = $2 and giver = $3 and receiver = $4 and kind = $5
        limit 1`,
       [session.id, round, giver, receiver, kind],
     );
-    if (before.length) continue;
+    if (before.length) {
+      const nextQty = Math.min(99, Math.max(1, Number(before[0].qty) || 1) + qty);
+      await sql(`update match_feedback set qty = $2 where id = $1`, [before[0].id, nextQty]);
+      added += qty;
+      continue;
+    }
     await sql(
-      `insert into match_feedback (session_id, reporter, round, giver, receiver, kind)
-       values ($1, '__host__', $2, $3, $4, $5)
-       on conflict (session_id, round, giver, receiver, kind) do nothing`,
-      [session.id, round, giver, receiver, kind],
+      `insert into match_feedback (session_id, reporter, round, giver, receiver, kind, qty)
+       values ($1, '__host__', $2, $3, $4, $5, $6)
+       on conflict (session_id, reporter, round, giver, receiver, kind)
+       do update set qty = least(99, match_feedback.qty + excluded.qty)`,
+      [session.id, round, giver, receiver, kind, qty],
     );
-    added += 1;
+    added += qty;
   }
   const listed = await listMatchFeedback(session.id);
   return { ...listed, added };

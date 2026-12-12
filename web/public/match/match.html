@@ -106,17 +106,31 @@
     .feedback-mate strong { display: block; margin-bottom: 6px; }
     .feedback-flags {
       display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 6px;
+      grid-template-columns: 1fr;
+      gap: 8px;
     }
-    .feedback-flags label {
+    .feedback-flags label.feedback-qty {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 4.5rem;
+      gap: 8px;
+      align-items: center;
+      font-size: 13px;
+      font-weight: 500;
+    }
+    .feedback-flags .input-qty {
+      width: 4.5rem;
+      min-height: 36px;
+      padding: 6px 8px;
+      text-align: center;
+    }
+    .feedback-flags label.check {
       display: flex;
       gap: 6px;
       align-items: flex-start;
       font-size: 13px;
       font-weight: 500;
     }
-    .feedback-flags input { width: auto; margin-top: 2px; }
+    .feedback-flags input.checkbox { width: auto; margin-top: 2px; }
     .rank-list { list-style: none; margin: 0; padding: 0; }
     .rank-list li {
       display: flex;
@@ -1223,31 +1237,39 @@
       });
     }
 
+    function readQty(value) {
+      if (value === true || value === "1") return 1;
+      if (value === false || value === "" || value == null) return 0;
+      const n = Math.floor(Number(value));
+      if (!Number.isFinite(n) || n <= 0) return 0;
+      return Math.min(99, n);
+    }
+
     function encodeFeedback(report) {
       const name = clean(report && report.name);
       if (!name) throw new Error("無法產生回饋碼");
-      const lines = ["1", cleanCell(name)];
+      const lines = ["2", cleanCell(name)];
       const entries = Array.isArray(report.entries) ? report.entries : [];
       for (const entry of entries) {
         const mate = cleanCell(entry.mate);
         const round = Number(entry.round);
         if (!mate || !Number.isInteger(round) || round < 1) continue;
         const flags = [
-          entry.giveNetwork ? "1" : "0",
-          entry.recvNetwork ? "1" : "0",
-          entry.giveBusiness ? "1" : "0",
-          entry.recvBusiness ? "1" : "0"
+          String(readQty(entry.giveNetwork)),
+          String(readQty(entry.recvNetwork)),
+          String(readQty(entry.giveBusiness)),
+          String(readQty(entry.recvBusiness))
         ].join("|");
         if (flags === "0|0|0|0") continue;
         lines.push([String(round), mate, flags].join("|"));
       }
-      if (lines.length < 3) throw new Error("還沒有勾選任何引薦");
+      if (lines.length < 3) throw new Error("還沒有填任何引薦");
       return encodeText(lines.join("\n"));
     }
 
     function decodeFeedback(payload) {
       const lines = decodeText(payload).split("\n");
-      if (lines[0] !== "1" || !clean(lines[1])) throw new Error("無法讀取回饋碼");
+      if ((lines[0] !== "1" && lines[0] !== "2") || !clean(lines[1])) throw new Error("無法讀取回饋碼");
       const entries = [];
       for (let i = 2; i < lines.length; i++) {
         if (!lines[i]) continue;
@@ -1255,10 +1277,10 @@
         const round = Number(bits[0]);
         const mate = clean(bits[1]);
         if (!mate || !Number.isInteger(round) || round < 1) continue;
-        const giveNetwork = bits[2] === "1";
-        const recvNetwork = bits[3] === "1";
-        const giveBusiness = bits[4] === "1";
-        const recvBusiness = bits[5] === "1";
+        const giveNetwork = readQty(bits[2]);
+        const recvNetwork = readQty(bits[3]);
+        const giveBusiness = readQty(bits[4]);
+        const recvBusiness = readQty(bits[5]);
         if (!(giveNetwork || recvNetwork || giveBusiness || recvBusiness)) continue;
         entries.push({
           round: round,
@@ -1280,36 +1302,56 @@
         const mate = clean(entry.mate);
         const round = Number(entry.round);
         if (!who || !mate || who === mate || !Number.isInteger(round) || round < 1) continue;
-        if (entry.giveNetwork) edges.push({ round: round, giver: who, receiver: mate, kind: "network" });
-        if (entry.recvNetwork) edges.push({ round: round, giver: mate, receiver: who, kind: "network" });
-        if (entry.giveBusiness) edges.push({ round: round, giver: who, receiver: mate, kind: "business" });
-        if (entry.recvBusiness) edges.push({ round: round, giver: mate, receiver: who, kind: "business" });
+        const giveNetwork = readQty(entry.giveNetwork);
+        const recvNetwork = readQty(entry.recvNetwork);
+        const giveBusiness = readQty(entry.giveBusiness);
+        const recvBusiness = readQty(entry.recvBusiness);
+        if (giveNetwork) edges.push({ round: round, giver: who, receiver: mate, kind: "network", qty: giveNetwork });
+        if (recvNetwork) edges.push({ round: round, giver: mate, receiver: who, kind: "network", qty: recvNetwork });
+        if (giveBusiness) edges.push({ round: round, giver: who, receiver: mate, kind: "business", qty: giveBusiness });
+        if (recvBusiness) edges.push({ round: round, giver: mate, receiver: who, kind: "business", qty: recvBusiness });
       }
       return edges;
     }
 
-    function mergeFeedbackEdges(existing, incoming) {
+    function edgeQty(edge) {
+      const qty = readQty(edge && edge.qty);
+      return qty > 0 ? qty : 1;
+    }
+
+    function collapseFeedbackEdges(edges) {
       const map = new Map();
-      function add(edge) {
+      for (const edge of edges || []) {
         const giver = clean(edge.giver);
         const receiver = clean(edge.receiver);
         const kind = edge.kind === "business" ? "business" : "network";
         const round = Number(edge.round);
-        if (!giver || !receiver || giver === receiver || !Number.isInteger(round) || round < 1) return;
+        if (!giver || !receiver || giver === receiver || !Number.isInteger(round) || round < 1) continue;
         const key = [round, giver, receiver, kind].join("|");
-        if (map.has(key)) return;
-        map.set(key, { round: round, giver: giver, receiver: receiver, kind: kind });
+        const qty = edgeQty(edge);
+        const prev = map.get(key);
+        if (!prev || qty > prev.qty) {
+          map.set(key, { round: round, giver: giver, receiver: receiver, kind: kind, qty: qty });
+        }
       }
-      (existing || []).forEach(add);
-      (incoming || []).forEach(add);
       return Array.from(map.values());
+    }
+
+    function mergeFeedbackEdges(existing, incoming) {
+      return collapseFeedbackEdges([].concat(existing || [], incoming || []));
+    }
+
+    function referralTotal(edges) {
+      return collapseFeedbackEdges(edges).reduce(function (sum, edge) {
+        return sum + edge.qty;
+      }, 0);
     }
 
     function rankReferrals(edges, kind) {
       const scores = new Map();
-      for (const edge of edges || []) {
+      for (const edge of collapseFeedbackEdges(edges)) {
         if (kind && edge.kind !== kind) continue;
-        scores.set(edge.giver, (scores.get(edge.giver) || 0) + 1);
+        scores.set(edge.giver, (scores.get(edge.giver) || 0) + edge.qty);
       }
       return Array.from(scores.entries()).map(function (pair) {
         return { name: pair[0], count: pair[1] };
@@ -1480,14 +1522,18 @@
         const names = card.rounds[i].mates.map(function (mate) { return mate.name; });
         names.forEach(function (mateName) {
           const row = saved[mateName] || {};
-          if (!(row.giveNetwork || row.recvNetwork || row.giveBusiness || row.recvBusiness)) return;
+          const giveNetwork = readQty(row.giveNetwork);
+          const recvNetwork = readQty(row.recvNetwork);
+          const giveBusiness = readQty(row.giveBusiness);
+          const recvBusiness = readQty(row.recvBusiness);
+          if (!(giveNetwork || recvNetwork || giveBusiness || recvBusiness)) return;
           entries.push({
             round: i + 1,
             mate: mateName,
-            giveNetwork: Boolean(row.giveNetwork),
-            recvNetwork: Boolean(row.recvNetwork),
-            giveBusiness: Boolean(row.giveBusiness),
-            recvBusiness: Boolean(row.recvBusiness)
+            giveNetwork: giveNetwork,
+            recvNetwork: recvNetwork,
+            giveBusiness: giveBusiness,
+            recvBusiness: recvBusiness
           });
         });
       }
@@ -1518,11 +1564,11 @@
       if (reporters.indexOf(report.name) < 0) reporters.push(report.name);
       saveHostFeedback({ edges: merged, reporters: reporters });
       return {
-        added: merged.length - current.edges.length,
-        total: merged.length,
+        added: referralTotal(merged) - referralTotal(current.edges),
+        total: referralTotal(merged),
         reporter: report.name,
         reporters: reporters.length,
-        edges: incoming.length
+        edges: referralTotal(incoming)
       };
     }
 
@@ -1740,7 +1786,7 @@
       }
       const device = deviceToken();
       if (!token && !device) {
-        syncStatus = "請用這支手機先送出媒合資料，勾選才會同步給主持。";
+        syncStatus = "請用這支手機先送出媒合資料，填寫後才會同步給主持。";
         const tipMissing = document.querySelector("[data-sync-status]");
         if (tipMissing) tipMissing.textContent = syncStatus;
         return;
@@ -1761,7 +1807,7 @@
         });
         const data = await res.json().catch(function () { return {}; });
         if (!res.ok) throw new Error(data.error || "同步失敗");
-        syncStatus = report.entries.length ? "已自動同步給主持" : "已清除本輪勾選並同步";
+        syncStatus = report.entries.length ? "已自動同步給主持" : "已清除本輪數量並同步";
       } catch (error) {
         syncStatus = error.message || "同步失敗";
       }
@@ -2034,7 +2080,7 @@
       }
       if (hostPanel === "stats") {
         startFeedbackPoll();
-        paint(`${statusHtml()}${statsHtml(plan, roster)}`, "會員在組別頁勾選後會自動同步到這裡。", "人脈與商機引薦統計。");
+        paint(`${statusHtml()}${statsHtml(plan, roster)}`, "會員在組別頁填數量後會自動同步到這裡。", "人脈與商機引薦統計。");
         return;
       }
       stopFeedbackPoll();
@@ -2046,7 +2092,7 @@
         rounds: rounds,
         modes: Match.normalizeModes(plan && plan.modes ? plan.modes : (preset && preset.modes), rounds)
       };
-      paint(`${statusHtml()}<div class="host-top">${rosterHtml(roster)}${settingsHtml(roster, settings, plan, stale)}</div>${plan ? resultHtml(plan, roster, stale) : ""}`, "會員用登錄資料的那支手機打開前台，就會看到組別。引薦勾選會自動同步到主持統計。", `主持名單 ${roster.length} 人。`);
+      paint(`${statusHtml()}<div class="host-top">${rosterHtml(roster)}${settingsHtml(roster, settings, plan, stale)}</div>${plan ? resultHtml(plan, roster, stale) : ""}`, "會員用登錄資料的那支手機打開前台，就會看到組別。引薦數量會自動同步到主持統計。", `主持名單 ${roster.length} 人。`);
     }
 
     function rosterHtml(roster) {
@@ -2080,7 +2126,8 @@
       const modeFields = Array.from({ length: settings.rounds }, function (_, index) {
         return `<label class="field">第 ${index + 1} 輪評分<select class="select" name="mode${index + 1}" data-mode-round="${index}">${modeOptionsHtml(modes[index])}</select></label>`;
       }).join("");
-      return `<section class="card"><p class="eyebrow">官方媒合</p><h2 class="heading heading-sm">人數、輪數與評分</h2><ol class="steps"><li>請先主辦登入，再從後台載入名單或掃會員資料碼。</li><li>設定每組人數、輪數，並為每一輪選評分機制。</li><li>開始媒合前會先為名單貼標（有 OpenAI 金鑰用 AI，否則用規則標籤），再依標籤分組。會員用登錄的那支手機打開前台就會看到組別。</li><li>先投影給全場。組別會自動出現在會員登錄時用的那支手機，不必掃條碼。</li></ol><form data-action="match"><label class="field">每組人數<input class="input" id="group-size" name="groupSize" type="number" min="2" max="8" value="${settings.groupSize}"></label><label class="field">輪數<input class="input" id="round-count" name="rounds" type="number" min="1" max="4" value="${settings.rounds}"></label><div class="stack">${modeFields}</div><p class="hint">三種機制可混搭：最近資源媒合（有／想要互補）、產業鏈機會（同產業鏈優先）、同客群（目標客戶接近）。領導幹部仍會分散當組長，下一輪盡量換人。</p>${need ? `<p class="hint">還有 ${need} 人沒填想要的資源，這些人會依行業錯開來排。</p>` : ""}<button class="btn btn-primary" type="submit" ${roster.length < 2 ? "disabled" : ""}>${matchLabel}</button></form>${plan && plan.sessionId ? `<p class="hint">本場已開啟同步（場次已建立）。</p>` : ""}${stale ? `<p class="alert alert-info">名單或資源已改過。請重新媒合，再讓會員重掃結果碼。</p>` : ""}</section>`;
+      return `<section class="card"><p class="eyebrow">官方媒合</p><h2 class="heading heading-sm">人數、輪數與評分</h2><ol class="steps"><li>請先主辦登入，再從後台載入名單或掃會員資料碼。</li><li>設定每組人數、輪數，並為每一輪選評分機制。</li><li>開始媒合前會先為名單貼標（有 OpenAI 金鑰用 AI，否則用規則標籤），再依標籤分組。會員用登錄的那支手機打開前台就會看到組別，填寫引薦數量會自動同步。</li><li>先投影給全場。組別會自動出現在會員登錄時用的那支手機，不必掃條碼。</li></ol><form data-action="match"><label class="field">每組人數<input class="input" id="group-size" name="groupSize" type="number" min="2" max="8" value="${settings.groupSize}"></label><label class="field">輪數<input class="input" id="round-count" name="rounds" type="number" min="1" max="4" value="${settings.rounds}"></label><div class="stack">${modeFields}</div><p class="hint">三種機制可混搭：最近資源媒合（有／想要互補）、產業鏈機會（同產業鏈優先）、同客群（目標客戶接近）。領導幹部仍會分散當組長，下一輪盡量換人。</p>${need ? `<p class="hint">還有 ${need} 人沒填想要的資源，這些人會依行業錯開來排。</p>` : ""}<button class="btn btn-primary" type="submit" ${roster.length < 2 ? "disabled" : ""}>${matchLabel}</button></form>${plan && plan.sessionId ? `<p class="hint">本場已開啟同步（場次已建立）。</p>` : ""}${stale ? `<p class="alert alert-info">名單或資源已改過。請重新媒合，再讓會員重掃結果碼。</p>` : ""}</section>`;
+
     }
 
     function resultHtml(plan, roster, stale) {
@@ -2145,14 +2192,15 @@
       const nameOptions = names.map(function (name) {
         return `<option value="${esc(name)}">${esc(name)}</option>`;
       }).join("");
-      const manual = names.length >= 2 ? `<form data-action="add-feedback"><h3>手動補一筆</h3><label class="field">輪次<select class="select" name="round">${Array.from({ length: Math.max(1, roundCount) }, function (_, index) { return `<option value="${index + 1}">第 ${index + 1} 輪</option>`; }).join("")}</select></label><label class="field">提供者<select class="select" name="giver" required><option value="">請選擇</option>${nameOptions}</select></label><label class="field">對象<select class="select" name="receiver" required><option value="">請選擇</option>${nameOptions}</select></label><div class="feedback-flags"><label class="check"><input type="checkbox" class="checkbox" name="network" value="1" checked>人脈引薦</label><label class="check"><input type="checkbox" class="checkbox" name="business" value="1">商機引薦</label></div><button class="btn btn-primary" type="submit">加入紀錄</button></form>` : `<p class="hint">名單至少兩人，才能手動補引薦。</p>`;
+      const edgeCount = referralTotal(edges);
+      const manual = names.length >= 2 ? `<form data-action="add-feedback"><h3>手動補一筆</h3><label class="field">輪次<select class="select" name="round">${Array.from({ length: Math.max(1, roundCount) }, function (_, index) { return `<option value="${index + 1}">第 ${index + 1} 輪</option>`; }).join("")}</select></label><label class="field">提供者<select class="select" name="giver" required><option value="">請選擇</option>${nameOptions}</select></label><label class="field">對象<select class="select" name="receiver" required><option value="">請選擇</option>${nameOptions}</select></label><div class="feedback-flags"><label class="feedback-qty"><span>人脈引薦</span><input class="input input-qty" type="number" inputmode="numeric" min="0" max="99" step="1" name="networkQty" value="1"></label><label class="feedback-qty"><span>商機引薦</span><input class="input input-qty" type="number" inputmode="numeric" min="0" max="99" step="1" name="businessQty" value="0"></label></div><button class="btn btn-primary" type="submit">加入紀錄</button></form>` : `<p class="hint">名單至少兩人，才能手動補引薦。</p>`;
       const awardBtn = king
         ? `<button class="btn btn-primary" type="button" data-action="panel" data-panel="award">人脈王頒獎</button>`
         : `<button class="btn btn-primary" type="button" disabled>人脈王頒獎</button>`;
       const sessionHint = plan && plan.sessionId
         ? `自動同步中（每 3 秒更新）· 場次 ${plan.sessionId}`
         : "本場尚未建立同步場次，請重新媒合後才會自動收引薦。";
-      return `<section class="card"><p class="eyebrow">現場統計</p><h2 class="heading heading-sm">人脈王</h2><p>${king ? `${esc(king.name)} 目前 ${king.count} 筆引薦（人脈＋商機）。` : "還沒有引薦紀錄。請會員在組別頁勾選，系統會自動同步。"}</p><p class="hint">已同步 ${store.reporters.length}${roster.length ? " / " + roster.length : ""} 人 · 引薦紀錄 ${edges.length} 筆</p><p class="hint">${esc(sessionHint)}</p><label class="field">統計範圍<select class="select" id="stats-round">${roundOptions.join("")}</select></label><div class="actions">${awardBtn}<button class="btn" type="button" data-action="refresh-feedback">立即同步</button><button class="btn" type="button" data-action="panel" data-panel="board">回到分組表</button><button class="btn btn-quiet btn-sm" type="button" data-action="clear-feedback">清空引薦統計</button></div></section><div class="split"><section class="card"><h2 class="heading heading-sm">人脈王榜</h2><p class="hint">人脈引薦提供次數</p>${rankListHtml(network, "尚無人脈引薦")}</section><section class="card"><h2 class="heading heading-sm">商機王榜</h2><p class="hint">商機引薦提供次數</p>${rankListHtml(business, "尚無商機引薦")}</section><section class="card"><h2 class="heading heading-sm">總引薦榜</h2><p class="hint">人脈＋商機合計</p>${rankListHtml(total, "尚無紀錄")}</section><section class="card">${manual}<p class="hint">同一輪、同一對人、同一類型只會算一次，雙方都勾也不會重複。</p></section></div>`;
+      return `<section class="card"><p class="eyebrow">現場統計</p><h2 class="heading heading-sm">人脈王</h2><p>${king ? `${esc(king.name)} 目前 ${king.count} 筆引薦（人脈＋商機）。` : "還沒有引薦紀錄。請會員在組別頁填數量，系統會自動同步。"}</p><p class="hint">已同步 ${store.reporters.length}${roster.length ? " / " + roster.length : ""} 人 · 引薦紀錄 ${edgeCount} 筆</p><p class="hint">${esc(sessionHint)}</p><label class="field">統計範圍<select class="select" id="stats-round">${roundOptions.join("")}</select></label><div class="actions">${awardBtn}<button class="btn" type="button" data-action="refresh-feedback">立即同步</button><button class="btn" type="button" data-action="panel" data-panel="board">回到分組表</button><button class="btn btn-quiet btn-sm" type="button" data-action="clear-feedback">清空引薦統計</button></div></section><div class="split"><section class="card"><h2 class="heading heading-sm">人脈王榜</h2><p class="hint">人脈引薦提供次數</p>${rankListHtml(network, "尚無人脈引薦")}</section><section class="card"><h2 class="heading heading-sm">商機王榜</h2><p class="hint">商機引薦提供次數</p>${rankListHtml(business, "尚無商機引薦")}</section><section class="card"><h2 class="heading heading-sm">總引薦榜</h2><p class="hint">人脈＋商機合計</p>${rankListHtml(total, "尚無紀錄")}</section><section class="card">${manual}<p class="hint">同一輪、同一對人、同一類型以較大數量為準，雙方都填不會重複加總。</p></section></div>`;
     }
 
     function personLookup(roster) {
@@ -2203,7 +2251,7 @@
       const scope = statsRound === "all" ? "全部輪次" : `第 ${statsRound} 輪`;
       const controls = `<div class="award-controls"><button class="btn btn-primary" type="button" data-action="replay-award">再播一次</button><button class="btn" type="button" data-action="panel" data-panel="stats">回到人脈統計</button><button class="btn btn-quiet btn-sm" type="button" data-action="panel" data-panel="board">回到分組表</button></div>`;
       if (!total.length) {
-        return `<section class="award-stage"><div class="card award-card"><p class="eyebrow">現場頒獎</p><h2 class="award-title">人脈王</h2><p class="award-empty">還沒有引薦紀錄，等會員勾選自動同步後再頒獎。</p></div>${controls}</section>`;
+        return `<section class="award-stage"><div class="card award-card"><p class="eyebrow">現場頒獎</p><h2 class="award-title">人脈王</h2><p class="award-empty">還沒有引薦紀錄，等會員填數量並自動同步後再頒獎。</p></div>${controls}</section>`;
       }
       const side = `<div class="award-side"><div class="card chip-card"><span>人脈引薦王</span><strong>${network[0] ? esc(network[0].name) : "從缺"}</strong><span>${network[0] ? network[0].count + " 筆人脈引薦" : "尚無紀錄"}</span></div><div class="card chip-card"><span>商機引薦王</span><strong>${business[0] ? esc(business[0].name) : "從缺"}</strong><span>${business[0] ? business[0].count + " 筆商機引薦" : "尚無紀錄"}</span></div></div>`;
       return `<section class="award-stage">${awardConfettiHtml()}<div class="card award-card"><p class="eyebrow">現場頒獎 · ${esc(scope)}</p><h2 class="award-title">本場人脈王</h2><p class="award-sub">依人脈＋商機引薦合計，先揭曉第三名、第二名，最後是人脈王。</p><div class="award-podium">${awardPlaceHtml(total[2], 3, byName)}${awardPlaceHtml(total[1], 2, byName)}${awardPlaceHtml(total[0], 1, byName)}</div>${side}</div>${controls}</section>`;
@@ -2271,7 +2319,7 @@
       if (!preview) localStorage.setItem(STORE.card, JSON.stringify(card));
       document.body.classList.add("focus-result");
       document.body.classList.remove("projecting", "awarding");
-      paint(personalHtml(card, false), "組別存在這支手機。勾選引薦後會自動同步給主持。", `${card.name} 的組別`);
+      paint(personalHtml(card, false), "組別存在這支手機。填寫引薦數量後會自動同步給主持。", `${card.name} 的組別`);
       if (!preview && !clean(card.memberToken || "")) {
         const ownKey = localDeviceKey(card.name);
         syncStatus = ownKey ? "正在啟用同步…" : "請用登錄過資料的那支手機打開，才會同步引薦。";
@@ -2280,12 +2328,12 @@
         if (!ownKey) return;
         redeemMemberDevice(card, card.sessionId).then(function (token) {
           if (token) {
-            syncStatus = "已啟用同步，勾選後會自動同步給主持";
+            syncStatus = "已啟用同步，填數量後會自動同步給主持";
           }
           const statusTip = document.querySelector("[data-sync-status]");
           if (statusTip) statusTip.textContent = syncStatus || (token ? "已啟用同步" : "缺少個人同步憑證，請主持重新媒合後再掃結果碼");
           // 重新繪製以反映 hasToken 狀態
-          paint(personalHtml(card, false), "組別存在這支手機。勾選引薦後會自動同步給主持。", `${card.name} 的組別`);
+          paint(personalHtml(card, false), "組別存在這支手機。填寫引薦數量後會自動同步給主持。", `${card.name} 的組別`);
         });
       }
     }
@@ -2305,13 +2353,13 @@
       const hasToken = Boolean(clean(card.memberToken || ""));
       const hasDevice = Boolean(deviceToken());
       const syncHint = hasDevice
-        ? "勾選後會用這支手機自動同步"
+        ? "填數量後會用這支手機自動同步"
         : (!sid
           ? "這張組別沒有同步場次，請主持重新媒合"
-          : (hasToken ? "勾選後會自動同步" : "請用這支手機先送出媒合資料，勾選才會同步給主持"));
-      const feedback = !preview && round.mates.length ? `<div class="feedback-block"><h2 class="heading heading-sm">這一輪的引薦回饋</h2><p class="hint">對同組的人勾選即可，可複選。勾選後會自動同步給主持，不用再產生回饋碼。</p>${round.mates.map(function (mate) {
+          : (hasToken ? "填數量後會自動同步" : "請用這支手機先送出媒合資料，填寫後才會同步給主持"));
+      const feedback = !preview && round.mates.length ? `<div class="feedback-block"><h2 class="heading heading-sm">這一輪的引薦回饋</h2><p class="hint">對同組的人填數量即可，沒有就留 0。可填多筆；填完會自動同步給主持。</p>${round.mates.map(function (mate) {
         const row = saved[mate.name] || {};
-        return `<div class="feedback-mate" data-mate="${esc(mate.name)}"><strong>${esc(mate.name)}</strong><div class="feedback-flags"><label class="check"><input type="checkbox" class="checkbox" data-fb="giveNetwork" data-card="${esc(card.name)}" data-round="${index}" data-mate="${esc(mate.name)}"${row.giveNetwork ? " checked" : ""}>我有提供人脈引薦</label><label class="check"><input type="checkbox" class="checkbox" data-fb="recvNetwork" data-card="${esc(card.name)}" data-round="${index}" data-mate="${esc(mate.name)}"${row.recvNetwork ? " checked" : ""}>我有收到人脈引薦</label><label class="check"><input type="checkbox" class="checkbox" data-fb="giveBusiness" data-card="${esc(card.name)}" data-round="${index}" data-mate="${esc(mate.name)}"${row.giveBusiness ? " checked" : ""}>我有提供商機引薦</label><label class="check"><input type="checkbox" class="checkbox" data-fb="recvBusiness" data-card="${esc(card.name)}" data-round="${index}" data-mate="${esc(mate.name)}"${row.recvBusiness ? " checked" : ""}>我有收到商機引薦</label></div></div>`;
+        return `<div class="feedback-mate" data-mate="${esc(mate.name)}"><strong>${esc(mate.name)}</strong><div class="feedback-flags"><label class="feedback-qty"><span>我有提供人脈引薦</span><input class="input input-qty" type="number" inputmode="numeric" min="0" max="99" step="1" value="${readQty(row.giveNetwork)}" data-fb="giveNetwork" data-card="${esc(card.name)}" data-round="${index}" data-mate="${esc(mate.name)}" aria-label="我有提供人脈引薦數量"></label><label class="feedback-qty"><span>我有收到人脈引薦</span><input class="input input-qty" type="number" inputmode="numeric" min="0" max="99" step="1" value="${readQty(row.recvNetwork)}" data-fb="recvNetwork" data-card="${esc(card.name)}" data-round="${index}" data-mate="${esc(mate.name)}" aria-label="我有收到人脈引薦數量"></label><label class="feedback-qty"><span>我有提供商機引薦</span><input class="input input-qty" type="number" inputmode="numeric" min="0" max="99" step="1" value="${readQty(row.giveBusiness)}" data-fb="giveBusiness" data-card="${esc(card.name)}" data-round="${index}" data-mate="${esc(mate.name)}" aria-label="我有提供商機引薦數量"></label><label class="feedback-qty"><span>我有收到商機引薦</span><input class="input input-qty" type="number" inputmode="numeric" min="0" max="99" step="1" value="${readQty(row.recvBusiness)}" data-fb="recvBusiness" data-card="${esc(card.name)}" data-round="${index}" data-mate="${esc(mate.name)}" aria-label="我有收到商機引薦數量"></label></div></div>`;
       }).join("")}<p class="hint" data-sync-status>${esc(syncStatus || syncHint)}</p></div>` : "";
       const memberActions = preview
         ? `<button class="btn btn-quiet btn-sm" type="button" data-action="panel" data-panel="phone">返回主持</button>`
@@ -2460,7 +2508,7 @@
       }
       const result = ingestHostFeedback(report);
       hostPanel = "stats";
-      paint(`<section class="card"><p class="eyebrow">已收下回饋</p><h2 class="heading heading-sm">${esc(result.reporter)}</h2><p>這次讀到 ${result.edges} 筆勾選，名單裡新增 ${result.added} 筆引薦紀錄。</p><p>目前共 ${result.reporters} 人交過回饋碼，引薦紀錄 ${result.total} 筆。</p><div class="actions"><button class="btn btn-primary" type="button" data-action="go-stats">看人脈統計</button><button class="btn" type="button" data-action="go" data-hash="#host">回到主持</button></div></section>`, "請繼續掃下一位，或打開人脈統計。", "回饋已進人脈統計。");
+      paint(`<section class="card"><p class="eyebrow">已收下回饋</p><h2 class="heading heading-sm">${esc(result.reporter)}</h2><p>這次讀到 ${result.edges} 筆引薦，名單裡新增 ${result.added} 筆引薦紀錄。</p><p>目前共 ${result.reporters} 人交過回饋碼，引薦紀錄 ${result.total} 筆。</p><div class="actions"><button class="btn btn-primary" type="button" data-action="go-stats">看人脈統計</button><button class="btn" type="button" data-action="go" data-hash="#host">回到主持</button></div></section>`, "請繼續掃下一位，或打開人脈統計。", "回饋已進人脈統計。");
     }
 
     function render() {
@@ -2680,14 +2728,24 @@
         if (!name || !mate || !Number.isInteger(roundIndex)) return;
         const saved = loadRoundFeedback(name, roundIndex);
         const row = Object.assign({
-          giveNetwork: false,
-          recvNetwork: false,
-          giveBusiness: false,
-          recvBusiness: false
+          giveNetwork: 0,
+          recvNetwork: 0,
+          giveBusiness: 0,
+          recvBusiness: 0
         }, saved[mate] || {});
-        row[fieldName] = Boolean(event.target.checked);
-        if (!(row.giveNetwork || row.recvNetwork || row.giveBusiness || row.recvBusiness)) delete saved[mate];
-        else saved[mate] = row;
+        row[fieldName] = event.target.type === "checkbox"
+          ? (event.target.checked ? 1 : 0)
+          : readQty(event.target.value);
+        if (!(readQty(row.giveNetwork) || readQty(row.recvNetwork) || readQty(row.giveBusiness) || readQty(row.recvBusiness))) {
+          delete saved[mate];
+        } else {
+          saved[mate] = {
+            giveNetwork: readQty(row.giveNetwork),
+            recvNetwork: readQty(row.recvNetwork),
+            giveBusiness: readQty(row.giveBusiness),
+            recvBusiness: readQty(row.recvBusiness)
+          };
+        }
         saveRoundFeedback(name, roundIndex, saved);
         const card = loadJson(STORE.card, null);
         if (card && card.name === name) {
@@ -2860,19 +2918,19 @@
         const giver = take(data, "giver", 20);
         const receiver = take(data, "receiver", 20);
         const round = Number(data.get("round"));
-        const network = data.get("network") === "1";
-        const business = data.get("business") === "1";
+        const networkQty = readQty(data.get("networkQty"));
+        const businessQty = readQty(data.get("businessQty"));
         if (!giver || !receiver) { statusMessage = "請選提供者和對象"; render(); return; }
         if (giver === receiver) { statusMessage = "提供者和對象不能是同一人"; render(); return; }
         if (!Number.isInteger(round) || round < 1) { statusMessage = "請選輪次"; render(); return; }
-        if (!network && !business) { statusMessage = "請至少勾人脈或商機"; render(); return; }
+        if (!networkQty && !businessQty) { statusMessage = "請至少填 1 筆人脈或商機"; render(); return; }
         const incoming = [];
-        if (network) incoming.push({ round: round, giver: giver, receiver: receiver, kind: "network" });
-        if (business) incoming.push({ round: round, giver: giver, receiver: receiver, kind: "business" });
+        if (networkQty) incoming.push({ round: round, giver: giver, receiver: receiver, kind: "network", qty: networkQty });
+        if (businessQty) incoming.push({ round: round, giver: giver, receiver: receiver, kind: "business", qty: businessQty });
         const plan = loadPlan();
         const applyLocal = function (edges, reporters, added) {
           saveHostFeedback({ edges: edges, reporters: reporters });
-          statusMessage = added === 0 ? "這筆引薦已經在統計裡" : "已補上引薦紀錄";
+          statusMessage = added === 0 ? "這筆引薦沒有新增數量" : "已補上引薦紀錄";
           hostPanel = "stats";
           render();
         };
@@ -2893,7 +2951,7 @@
             .catch(function (error) {
               const current = loadHostFeedback();
               const merged = Match.mergeFeedbackEdges(current.edges, incoming);
-              applyLocal(merged, current.reporters, merged.length - current.edges.length);
+              applyLocal(merged, current.reporters, referralTotal(merged) - referralTotal(current.edges));
               statusMessage = (error.message || "同步失敗") + "；已先寫入本機統計";
               render();
             });
@@ -2901,7 +2959,7 @@
         }
         const current = loadHostFeedback();
         const merged = Match.mergeFeedbackEdges(current.edges, incoming);
-        applyLocal(merged, current.reporters, merged.length - current.edges.length);
+        applyLocal(merged, current.reporters, referralTotal(merged) - referralTotal(current.edges));
         return;
       }
       if (action === "match") {
