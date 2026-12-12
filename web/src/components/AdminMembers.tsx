@@ -139,7 +139,7 @@ export function AdminMembers() {
       <section className="card">
         <p className="eyebrow">後台</p>
         <h2 className="heading heading-sm">{editId ? "編輯會員" : "新增會員"}</h2>
-        <form onSubmit={onSubmit} className="grid two">
+        <form className="form grid two" onSubmit={onSubmit}>
           <label className="field">
             姓名*
             <input className="input"

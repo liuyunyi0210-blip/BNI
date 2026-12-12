@@ -136,7 +136,7 @@ export function HostGate({ children }: { children: ReactNode }) {
         訪客前台不必登入；只有後台與媒合設定需要主辦身分。
       </p>
       <div className="actions">
-        <Link className="btn" href="/" style={{ textDecoration: "none" }}>
+        <Link className="btn" href="/">
           回訪客前台
         </Link>
       </div>

@@ -147,7 +147,7 @@ export function HostMatchPanel() {
         <button className="btn btn-primary" type="button" disabled={busy} onClick={loadRosterAndOpen}>
           {busy ? "準備中…" : "載入名單並打開媒合台"}
         </button>
-        <a className="btn" href="/match/match.html#host" style={{ textDecoration: "none" }}>
+        <a className="btn" href="/match/match.html#host">
           只打開媒合台（用本機既有名單）
         </a>
       </div>

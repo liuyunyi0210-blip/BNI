@@ -4,10 +4,11 @@
   "private": true,
   "scripts": {
     "dev": "env -u DATABASE_URL next dev --turbopack",
-    "build": "next build && node scripts/migrate.mjs",
+    "build": "npm run sync:master-ui && next build && node scripts/migrate.mjs",
     "start": "next start",
     "lint": "next lint",
-    "migrate": "node scripts/migrate.mjs"
+    "migrate": "node scripts/migrate.mjs",
+    "sync:master-ui": "node scripts/sync-master-ui.mjs"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.6.0",

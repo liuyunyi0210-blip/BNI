@@ -51,7 +51,7 @@ export function ImportPanel() {
           請下載空白範本，用 Excel／Google 試算表填入會員資料（產業鏈、想要的資源等）後上傳。真實名單請自行保管，不要放進公開網站目錄。
         </p>
         <div className="actions" style={{ margin: "12px 0" }}>
-          <a className="btn btn-primary" href="/samples/members-template.csv" style={{ textDecoration: "none" }}>
+          <a className="btn btn-primary" href="/samples/members-template.csv">
             下載空白範本
           </a>
         </div>

@@ -110,7 +110,7 @@ export function RegisterForm() {
       <p className="hint">不必登入。送出後會進資料庫待審；主辦核准後才寫入正式名單。同一裝置可再次送出修改自己的待審；若卡住請洽主辦清空待審。</p>
       {status ? <p className="alert alert-success">{status}</p> : null}
       {error ? <p className="alert alert-danger">{error}</p> : null}
-      <form onSubmit={onSubmit} className="grid two">
+      <form className="form grid two" onSubmit={onSubmit}>
         <label className="hp" aria-hidden="true">
           網站
           <input
@@ -197,7 +197,7 @@ export function RegisterForm() {
           <button className="btn btn-primary" type="submit" disabled={busy}>
             {busy ? "送出中…" : "送出媒合資料"}
           </button>
-          <a className="btn" href="/match/match.html#member" style={{ textDecoration: "none" }}>
+          <a className="btn" href="/match/match.html#member">
             打開媒合會員頁
           </a>
         </div>
