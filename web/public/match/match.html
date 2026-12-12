@@ -575,8 +575,9 @@
     }
 
     function encodeProfile(person) {
+      // 資料碼只帶名片欄，不帶本機 deviceKey（避免掃碼／截圖外洩同步憑證）。
       const lines = [
-        "2",
+        "3",
         clean(person.name),
         clean(person.company),
         clean(person.industry),
@@ -586,14 +587,12 @@
         encodeChapter(person.chapter),
         clip(person.role, 12)
       ];
-      const key = clean(person.deviceKey || "");
-      if (key) lines.push(key);
       return encodeText(lines.join("\n"));
     }
 
     function decodeProfile(payload) {
       const lines = decodeText(payload).split("\n");
-      if ((lines[0] !== "1" && lines[0] !== "2") || !clean(lines[1])) throw new Error("無法讀取資料碼");
+      if ((lines[0] !== "1" && lines[0] !== "2" && lines[0] !== "3") || !clean(lines[1])) throw new Error("無法讀取資料碼");
       return {
         name: lines[1] || "",
         company: lines[2] || "",
@@ -603,7 +602,8 @@
         chain: decodeChains(lines[6]),
         chapter: lines[7] === "g" ? GUEST_CHAPTER : knownChapter(lines[7]),
         role: clip(lines[8], 12),
-        deviceKey: lines[0] === "2" ? clean(lines[9] || "") : ""
+        // 舊版碼若夾帶第 10 行金鑰也一律忽略，不同步進名單。
+        deviceKey: ""
       };
     }
 
@@ -1598,7 +1598,8 @@
         role: clean(profile.role),
         have: profile.have || "",
         want: profile.want || "",
-        deviceKey: clean(profile.deviceKey || "") || (index >= 0 ? clean(roster[index].deviceKey || "") : "")
+        // 主持名單不保存 deviceKey（資料碼也不再夾帶）。
+        deviceKey: ""
       };
       if (index >= 0) roster[index] = row;
       else roster.unshift(row);
@@ -1724,11 +1725,8 @@
           rounds: settings.rounds,
           modes: settings.modes || plan.modes || Match.defaultModes(settings.rounds),
           roster: roster.map(function (person) { return person.name; }),
-          devices: roster.reduce(function (bag, person) {
-            const key = clean(person.deviceKey || "");
-            if (key) bag[person.name] = key;
-            return bag;
-          }, {}),
+          // 同步憑證改由會員手機上的登錄 editToken 綁定，不把 deviceKey 送進場次。
+          devices: {},
           plan: {
             roundCount: plan.roundCount,
             sizes: plan.sizes,

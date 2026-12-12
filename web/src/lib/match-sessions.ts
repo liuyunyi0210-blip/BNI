@@ -243,16 +243,12 @@ export async function createMatchSession(input: {
         new Set(input.roster.map((name) => clean(name, 20)).filter(Boolean)),
       )
     : [];
-  const devices =
-    input.devices && typeof input.devices === "object" && !Array.isArray(input.devices)
-      ? (input.devices as Record<string, unknown>)
-      : {};
+  // 不接受客戶端送上的 deviceKey：資料碼／QR 不再夾帶本機金鑰，
+  // 組別與引薦同步改走會員登錄 editToken（getGroupForDevice／replaceReporterFeedbackForDevice）。
   const tokens: Record<string, string> = {};
   const claims: Record<string, string> = {};
   for (const name of roster) {
     tokens[name] = randomBytes(18).toString("base64url");
-    const key = clean(devices[name], 80);
-    if (key) claims[name] = deviceHash(key);
   }
   const event = await ensureDefaultOpenEvent();
   const title = clean(input.title, 80) || event.title;
