@@ -22,7 +22,7 @@ function headersFor(identity: ReturnType<typeof rateIdentity>) {
   return headers;
 }
 
-/** 訪客送出媒合資料：一律進待審；主辦須手動核准後才寫入正式名單。 */
+/** 訪客送出媒合資料：名單裡沒有這個人就直接寫入；已有資料才留待審。 */
 export async function POST(request: Request) {
   const identity = rateIdentity(request);
 
@@ -79,12 +79,14 @@ export async function POST(request: Request) {
   const updatesExisting = Boolean(result.updatesExisting);
   const appliedDirect = Boolean(result.appliedDirect);
   let message: string;
-  if (result.replacedPending) {
-    message = "已更新。名片會出現在公開型錄與媒合名單。";
+  if (appliedDirect) {
+    message = "已寫入名單，現在就能在這個分會看到。";
   } else if (updatesExisting) {
-    message = "已送出。填寫的內容會顯示在公開型錄。";
+    message = "已送出更新。這個人原本就在名單裡，請主辦核准後才會改正式資料。";
+  } else if (result.replacedPending) {
+    message = "已更新。名片會出現在公開型錄。";
   } else {
-    message = "已送出。這筆名片已出現在公開型錄，可依分會篩選看到。";
+    message = "已送出。名片會出現在公開型錄。";
   }
 
   return Response.json(

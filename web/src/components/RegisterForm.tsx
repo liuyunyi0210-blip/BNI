@@ -83,7 +83,7 @@ export function RegisterForm() {
         setError(data.error || "儲存失敗");
         return;
       }
-      setStatus(data.message || `已送出 ${data.member?.name || ""} 的申請，待主辦核准。`);
+      setStatus(data.message || `已送出 ${data.member?.name || ""}。`);
       try {
         if (data.editToken) {
           localStorage.setItem(EDIT_TOKEN_KEY, data.editToken);
@@ -107,7 +107,7 @@ export function RegisterForm() {
     <section className="card">
       <p className="eyebrow">訪客</p>
       <h2 className="heading heading-sm">登錄我的媒合資料</h2>
-      <p className="hint">不必登入。送出後名片會出現在公開型錄，可依分會篩選看到。同一裝置可再送出修改；若卡住請洽主辦。</p>
+      <p className="hint">不必登入。名單裡還沒有你的話，送出後會直接出現在這個分會。原本就有資料，更新要等主辦核准。同一裝置可再送出修改。</p>
       {status ? <p className="alert alert-success">{status}</p> : null}
       {error ? <p className="alert alert-danger">{error}</p> : null}
       <form className="form grid two" onSubmit={onSubmit}>

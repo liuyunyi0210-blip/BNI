@@ -93,9 +93,9 @@ function memberWhere(opts: {
 }
 
 /**
- * 正式名單，並把尚未核准的訪客填寫併進去。
- * 大商之道等沒有預載名單的分會，填完表就要能在型錄與媒合名單看到。
- * 待審列用負的 id，避免和 members.id 撞號。
+ * 正式名單，再加上還沒寫進 members、仍在待審的訪客。
+ * 名單裡原本沒有的人送出時會直接核准；這段是給核准前就已存在的待審，避免漏看。
+ * 已在名單上的人，待審更新不會蓋掉正式資料。待審列用負的 id。
  */
 function rosterQuery(opts: {
   q?: string;
@@ -104,24 +104,9 @@ function rosterQuery(opts: {
 }, columns: string): { sqlText: string; params: unknown[] } {
   const { where, params } = memberWhere(opts);
   const sqlText = `with official as (
-      select m.id, m.name, m.chapter,
-             coalesce(nullif(s.role, ''), m.role) as role,
-             coalesce(nullif(s.company, ''), m.company) as company,
-             coalesce(nullif(s.industry, ''), m.industry) as industry,
-             coalesce(nullif(s.chain, ''), m.chain) as chain,
-             coalesce(nullif(s.have, ''), m.have) as have,
-             coalesce(nullif(s.want, ''), m.want) as want,
+      select m.id, m.name, m.chapter, m.role, m.company, m.industry, m.chain, m.have, m.want,
              m.phone, m.email, m.notes, m.active, m.created_at, m.updated_at
       from members m
-      left join lateral (
-        select role, company, industry, chain, have, want
-        from member_submissions
-        where status = 'pending'
-          and lower(name) = lower(m.name)
-          and lower(chapter) = lower(m.chapter)
-        order by created_at desc
-        limit 1
-      ) s on true
     ),
     pending_only as (
       select -s.id as id, s.name, s.chapter, s.role, s.company, s.industry, s.chain, s.have, s.want,
