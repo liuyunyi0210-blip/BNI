@@ -1,4 +1,4 @@
-import { randomBytes, timingSafeEqual } from "node:crypto";
+import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { sql } from "./db";
 import { ensureDefaultOpenEvent, getOpenMatchEvent } from "./match-events";
 
@@ -199,6 +199,10 @@ function storedPlan(raw: unknown, cards: GroupCard[], rounds: number, modes: Mat
   };
 }
 
+function deviceHash(key: string): string {
+  return createHash("sha256").update(key).digest("base64url");
+}
+
 export async function createMatchSession(input: {
   title?: string;
   groupSize: number;
@@ -206,7 +210,8 @@ export async function createMatchSession(input: {
   modes: unknown;
   plan: unknown;
   roster: unknown;
-}): Promise<{ id: string; claims: Record<string, string>; eventId: number; eventTitle: string }> {
+  devices?: unknown;
+}): Promise<{ id: string; eventId: number; eventTitle: string }> {
   const id = randomBytes(18).toString("base64url");
   const groupSize = Math.max(2, Math.min(8, Number(input.groupSize) || 4));
   const rounds = Math.max(1, Math.min(8, Number(input.rounds) || 3));
@@ -216,11 +221,16 @@ export async function createMatchSession(input: {
         new Set(input.roster.map((name) => clean(name, 20)).filter(Boolean)),
       )
     : [];
+  const devices =
+    input.devices && typeof input.devices === "object" && !Array.isArray(input.devices)
+      ? (input.devices as Record<string, unknown>)
+      : {};
   const tokens: Record<string, string> = {};
   const claims: Record<string, string> = {};
   for (const name of roster) {
     tokens[name] = randomBytes(18).toString("base64url");
-    claims[name] = randomBytes(18).toString("base64url");
+    const key = clean(devices[name], 80);
+    if (key) claims[name] = deviceHash(key);
   }
   const event = await ensureDefaultOpenEvent();
   const title = clean(input.title, 80) || event.title;
@@ -243,8 +253,8 @@ export async function createMatchSession(input: {
       event.id,
     ],
   );
-  // 只回傳一次性 claim；長期 sync token 不下發到主辦端，避免再寫進可分享連結。
-  return { id, claims, eventId: event.id, eventTitle: event.title };
+  // 不回傳任何憑證。結果連結不能兌換同步憑證；只有會員自己手機上的登錄鑰匙可以。
+  return { id, eventId: event.id, eventTitle: event.title };
 }
 
 /** 場次摘要（主辦用）：不含 tokens／claims。 */
@@ -293,20 +303,20 @@ async function loadSessionTokens(sessionId: string): Promise<Record<string, stri
 }
 
 /**
- * 用結果碼上的一次性 claim 兌換長期 sync token。
- * 成功後立刻作廢 claim，之後同一連結無法再換到憑證。
+ * 用會員自己手機上的登錄鑰匙兌換長期 sync token。
+ * 結果連結裡沒有這把鑰匙。成功後立刻作廢，同一把鑰匙不能再換第二次。
  */
-export async function redeemMemberClaim(
+export async function redeemMemberDevice(
   sessionId: string,
   reporter: string,
-  claim: string,
+  deviceKey: string,
 ): Promise<{ ok: true; name: string; token: string } | { error: string }> {
   const session = await getMatchSession(sessionId);
   if (!session) return { error: "找不到這場媒合" };
   const who = clean(reporter, 20);
-  const provided = clean(claim, 64);
+  const provided = clean(deviceKey, 80);
   if (!who) return { error: "請填姓名" };
-  if (!provided) return { error: "缺少結果碼憑證" };
+  if (!provided) return { error: "請用登錄過資料的那支手機打開" };
   if (!session.roster.includes(who)) return { error: "這個人不在本場名單" };
 
   const rows = await sql<{ token: string | null }>(
@@ -315,12 +325,11 @@ export async function redeemMemberClaim(
      where id = $1
        and coalesce(claims_json->>$2, '') = $3
      returning tokens_json->>$2 as token`,
-    [session.id, who, provided],
+    [session.id, who, deviceHash(provided)],
   );
   const token = clean(rows[0]?.token, 64);
   if (!token) {
-    // 可能已兌換、claim 錯，或舊場次沒有 claims。
-    return { error: "結果碼憑證無效或已使用，請主持重新媒合後再掃" };
+    return { error: "請用登錄過資料的那支手機打開。若已經同步過，請主持重新媒合後再試。" };
   }
   return { ok: true, name: who, token };
 }
