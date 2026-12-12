@@ -232,9 +232,9 @@ export function MyGroup() {
       : "缺少個人同步憑證，請主持重新媒合後再掃結果碼";
 
   return (
-    <section className="panel my-group" aria-label="這支手機的組別">
-      <p className="kicker">這支手機的組別</p>
-      <p className="me-name" style={{ margin: "4px 0 0", fontSize: 22, fontWeight: 700 }}>
+    <section className="card my-group" aria-label="這支手機的組別">
+      <p className="eyebrow">這支手機的組別</p>
+      <p className="heading heading-sm" style={{ margin: "4px 0 0" }}>
         {card.name}
       </p>
       <p className="hint" style={{ marginBottom: 0 }}>
@@ -248,7 +248,7 @@ export function MyGroup() {
         </p>
       ) : null}
       <p>{round.why || "這一輪先認識同組的人"}</p>
-      <h2>同組</h2>
+      <h2 className="heading heading-sm">同組</h2>
       <ul className="mate-list">
         {round.mates.length ? (
           round.mates.map((mate) => (
@@ -266,7 +266,7 @@ export function MyGroup() {
       </ul>
       {round.mates.length ? (
         <div>
-          <h2>這一輪的引薦回饋</h2>
+          <h2 className="heading heading-sm">這一輪的引薦回饋</h2>
           <p className="hint">對同組的人勾選即可。勾選後會自動同步給主持。</p>
           {round.mates.map((mate) => {
             const row = saved[mate.name] || EMPTY_FLAGS;
@@ -282,8 +282,9 @@ export function MyGroup() {
                       ["recvBusiness", "我有收到商機引薦"],
                     ] as const
                   ).map(([field, label]) => (
-                    <label key={field}>
+                    <label className="check" key={field}>
                       <input
+                        className="checkbox"
                         type="checkbox"
                         checked={Boolean(row[field])}
                         onChange={(event) => toggleFlag(mate.name, field, event.target.checked)}
@@ -303,7 +304,7 @@ export function MyGroup() {
           {card.rounds.map((item, itemIndex) => (
             <button
               key={`round-${item.group}-${itemIndex}`}
-              className={itemIndex === index ? "primary" : "secondary"}
+              className={itemIndex === index ? "btn btn-primary btn-sm" : "btn btn-sm"}
               type="button"
               aria-pressed={itemIndex === index}
               onClick={() => setRoundIndex(itemIndex)}
@@ -314,10 +315,10 @@ export function MyGroup() {
         </div>
       ) : null}
       <div className="actions">
-        <Link className="secondary" href="/register" style={{ textDecoration: "none" }}>
+        <Link className="btn" href="/register">
           修改個人資料
         </Link>
-        <button className="text-btn" type="button" onClick={clearCard}>
+        <button className="btn btn-quiet" type="button" onClick={clearCard}>
           這不是我的組別
         </button>
       </div>

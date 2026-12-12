@@ -133,16 +133,16 @@ export function AdminMembers() {
 
   return (
     <div className="grid">
-      {status ? <p className="status">{status}</p> : null}
-      {error ? <p className="status error">{error}</p> : null}
+      {status ? <p className="alert alert-success">{status}</p> : null}
+      {error ? <p className="alert alert-danger">{error}</p> : null}
 
-      <section className="panel">
-        <p className="kicker">後台</p>
-        <h2>{editId ? "編輯會員" : "新增會員"}</h2>
-        <form onSubmit={onSubmit} className="grid two">
+      <section className="card">
+        <p className="eyebrow">後台</p>
+        <h2 className="heading heading-sm">{editId ? "編輯會員" : "新增會員"}</h2>
+        <form className="form grid two" onSubmit={onSubmit}>
           <label className="field">
             姓名*
-            <input
+            <input className="input"
               required
               value={form.name}
               onChange={(e) => setForm({ ...form, name: e.target.value })}
@@ -150,7 +150,7 @@ export function AdminMembers() {
           </label>
           <label className="field">
             分會
-            <select
+            <select className="select"
               value={form.chapter}
               onChange={(e) => setForm({ ...form, chapter: e.target.value })}
             >
@@ -168,14 +168,14 @@ export function AdminMembers() {
           </label>
           <label className="field">
             公司
-            <input
+            <input className="input"
               value={form.company}
               onChange={(e) => setForm({ ...form, company: e.target.value })}
             />
           </label>
           <label className="field" style={{ gridColumn: "1 / -1" }}>
             行業別
-            <input
+            <input className="input"
               value={form.industry}
               onChange={(e) => setForm({ ...form, industry: e.target.value })}
             />
@@ -183,7 +183,7 @@ export function AdminMembers() {
           <ChainSelect value={form.chain} onChange={(chain) => setForm({ ...form, chain })} />
           <label className="field" style={{ gridColumn: "1 / -1" }}>
             我有的資源
-            <textarea
+            <textarea className="input"
               value={form.have}
               onChange={(e) => setForm({ ...form, have: e.target.value })}
             />
@@ -191,14 +191,14 @@ export function AdminMembers() {
           <div className="want-pair">
             <label className="field">
               想要的資源 · 業務人脈
-              <textarea
+              <textarea className="input"
                 value={form.wantNetwork}
                 onChange={(e) => setForm({ ...form, wantNetwork: e.target.value })}
               />
             </label>
             <label className="field">
               想要的資源 · 目標客戶
-              <textarea
+              <textarea className="input"
                 value={form.wantClients}
                 onChange={(e) => setForm({ ...form, wantClients: e.target.value })}
               />
@@ -206,32 +206,32 @@ export function AdminMembers() {
           </div>
           <label className="field">
             電話
-            <input
+            <input className="input"
               value={form.phone}
               onChange={(e) => setForm({ ...form, phone: e.target.value })}
             />
           </label>
           <label className="field">
             信箱
-            <input
+            <input className="input"
               value={form.email}
               onChange={(e) => setForm({ ...form, email: e.target.value })}
             />
           </label>
           <label className="field" style={{ gridColumn: "1 / -1" }}>
             備註
-            <input
+            <input className="input"
               value={form.notes}
               onChange={(e) => setForm({ ...form, notes: e.target.value })}
             />
           </label>
           <div className="actions" style={{ gridColumn: "1 / -1" }}>
-            <button className="primary" type="submit">
+            <button className="btn btn-primary" type="submit">
               {editId ? "儲存變更" : "新增"}
             </button>
             {editId ? (
               <button
-                className="secondary"
+                className="btn"
                 type="button"
                 onClick={() => {
                   setEditId(null);
@@ -242,7 +242,7 @@ export function AdminMembers() {
               </button>
             ) : null}
             <button
-              className="secondary"
+              className="btn"
               type="button"
               onClick={async () => {
                 const res = await fetch("/api/members/export", { credentials: "same-origin" });
@@ -265,52 +265,56 @@ export function AdminMembers() {
         </form>
       </section>
 
-      <section className="panel">
+      <section className="card">
         <div className="actions" style={{ justifyContent: "space-between", marginBottom: 8 }}>
-          <h2 style={{ margin: 0 }}>會員列表（{members.length}）</h2>
+          <h2 className="heading heading-sm">會員列表（{members.length}）</h2>
           <label className="field" style={{ margin: 0, minWidth: 220 }}>
             搜尋
-            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="姓名／公司／資源" />
+            <input className="input" value={q} onChange={(e) => setQ(e.target.value)} placeholder="姓名／公司／資源" />
           </label>
         </div>
         <div className="table-wrap">
-          <table>
+          <table className="table">
             <thead>
-              <tr>
-                <th>姓名</th>
-                <th>分會／職務</th>
-                <th>公司／行業</th>
-                <th>資源</th>
-                <th></th>
+              <tr className="table-row">
+                <th className="table-heading">姓名</th>
+                <th className="table-heading">分會／職務</th>
+                <th className="table-heading">公司／行業</th>
+                <th className="table-heading">資源</th>
+                <th className="table-heading"></th>
               </tr>
             </thead>
             <tbody>
               {members.map((member) => (
-                <tr key={member.id}>
-                  <td>
+                <tr className="table-row" key={member.id}>
+                  <td className="table-cell table-primary">
                     <strong>{member.name}</strong>
                   </td>
-                  <td>
+                  <td className="table-cell">
                     {member.chapter || "—"}
                     {member.role ? ` · ${member.role}` : ""}
                   </td>
-                  <td>
+                  <td className="table-cell">
                     {member.company || "—"}
                     <div className="meta">{member.industry}</div>
                   </td>
-                  <td>
+                  <td className="table-cell">
                     <div className="meta">有：{member.have || "未填"}</div>
                     <div className="meta">要：{formatWantDisplay(member.want || "")}</div>
                   </td>
-                  <td>
-                    <div className="actions">
-                      <button className="text-btn" type="button" onClick={() => startEdit(member)}>
-                        編輯
-                      </button>
-                      <button className="text-btn" type="button" onClick={() => removeMember(member)}>
-                        停用
-                      </button>
-                    </div>
+                  <td className="table-cell">
+                    {member.id < 0 ? (
+                      <span className="meta">待審，已在名單</span>
+                    ) : (
+                      <div className="actions">
+                        <button className="btn btn-quiet btn-xs" type="button" onClick={() => startEdit(member)}>
+                          編輯
+                        </button>
+                        <button className="btn btn-quiet btn-xs" type="button" onClick={() => removeMember(member)}>
+                          停用
+                        </button>
+                      </div>
+                    )}
                   </td>
                 </tr>
               ))}

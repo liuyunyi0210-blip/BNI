@@ -65,24 +65,24 @@ export function HostGate({ children }: { children: ReactNode }) {
   }
 
   if (error && !status) {
-    return <p className="status error">{error}</p>;
+    return <p className="alert alert-danger">{error}</p>;
   }
 
   if (!status) {
-    return <p className="panel hint">正在確認主辦登入狀態…</p>;
+    return <p className="card hint">正在確認主辦登入狀態…</p>;
   }
 
   if (status.host) {
     return (
       <div className="grid">
-        <p className="callout">
+        <p className="alert alert-info">
           已以主辦身分登入
           {status.via === "pin" ? "（主辦密碼）" : status.name || status.email ? `（${status.name || status.email}）` : ""}
           。
           {status.via === "pin" ? (
             <>
               {" "}
-              <button className="text-btn" type="button" onClick={logout}>
+              <button className="btn btn-quiet btn-sm" type="button" onClick={logout}>
                 登出
               </button>
             </>
@@ -94,16 +94,16 @@ export function HostGate({ children }: { children: ReactNode }) {
   }
 
   return (
-    <section className="panel">
-      <p className="kicker">主辦登入</p>
-      <h2>請先登入主辦</h2>
-      {error ? <p className="status error">{error}</p> : null}
+    <section className="card">
+      <p className="eyebrow">主辦登入</p>
+      <h2 className="heading heading-sm">請先登入主辦</h2>
+      {error ? <p className="alert alert-danger">{error}</p> : null}
 
       {status.canUsePin || status.pinConfigured ? (
-        <form onSubmit={onPinLogin} style={{ marginTop: 12 }}>
+        <form className="form" onSubmit={onPinLogin}>
           <label className="field">
             主辦密碼
-            <input
+            <input className="input"
               type="password"
               autoComplete="current-password"
               value={pin}
@@ -113,7 +113,7 @@ export function HostGate({ children }: { children: ReactNode }) {
             />
           </label>
           <div className="actions">
-            <button className="primary" type="submit" disabled={busy}>
+            <button className="btn btn-primary" type="submit" disabled={busy}>
               {busy ? "登入中…" : "主辦登入"}
             </button>
           </div>
@@ -125,7 +125,7 @@ export function HostGate({ children }: { children: ReactNode }) {
             帳號開啟；或在 Secrets 新增 HOST_PIN（至少 12 字元，並混用字母／數字／符號）後即可在此輸入密碼登入。
           </p>
           <div className="actions" style={{ marginTop: 14 }}>
-            <button className="primary" type="button" onClick={() => window.location.reload()}>
+            <button className="btn btn-primary" type="button" onClick={() => window.location.reload()}>
               重新整理
             </button>
           </div>
@@ -136,7 +136,7 @@ export function HostGate({ children }: { children: ReactNode }) {
         訪客前台不必登入；只有後台與媒合設定需要主辦身分。
       </p>
       <div className="actions">
-        <Link className="secondary" href="/" style={{ textDecoration: "none" }}>
+        <Link className="btn" href="/">
           回訪客前台
         </Link>
       </div>

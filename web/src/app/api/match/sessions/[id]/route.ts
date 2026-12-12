@@ -1,3 +1,4 @@
+import { requireAdmin } from "../../../../../lib/auth";
 import { getMatchSession } from "../../../../../lib/match-sessions";
 import { appendRateCookie, rateIdentity, rateLimitExceededPair } from "../../../../../lib/rate-limit";
 
@@ -11,10 +12,14 @@ function headersFor(identity: ReturnType<typeof rateIdentity>) {
   return headers;
 }
 
+/** 主辦讀取場次摘要（含出席名單）；訪客不可讀。 */
 export async function GET(
   request: Request,
   context: { params: Promise<{ id: string }> },
 ) {
+  const admin = await requireAdmin(request);
+  if (admin instanceof Response) return admin;
+
   const identity = rateIdentity(request);
   if (
     await rateLimitExceededPair(identity.id, "match-session-get", {

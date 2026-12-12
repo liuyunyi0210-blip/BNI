@@ -1,28 +1,27 @@
 <!DOCTYPE html>
-<html lang="zh-Hant">
+<html lang="zh-Hant" data-theme="light">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#f3f1ec">
+  <meta name="theme-color" content="#f7f7f8">
   <title>現場媒合 · 會員媒合系統</title>
+  <link rel="stylesheet" href="/vendor/master-ui.css">
   <style>
+    /* 媒合台：Master UI 負責元件；這裡只留場次／投影／頒獎／組別特有版面 */
     :root {
-      color-scheme: light;
-      --bg: #f3f1ec;
-      --paper: #fff;
-      --ink: #1a1814;
-      --muted: #6f675f;
-      --line: #e7e1d8;
-      --accent: #7a2e2e;
-      --shadow: 0 1px 2px rgba(26, 24, 20, 0.04), 0 10px 28px rgba(26, 24, 20, 0.05);
+      --app-accent: #7a2e2e;
+      --color-brand: #7a2e2e;
+      --font-sans: "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", "Helvetica Neue";
     }
-    * { box-sizing: border-box; }
+    html, body { margin: 0; min-height: 100%; }
     body {
-      margin: 0;
-      font-family: "PingFang TC", "Noto Sans TC", "Helvetica Neue", sans-serif;
-      background: var(--bg);
-      color: var(--ink);
+      font-family: var(--font-family-sans, var(--font-sans), sans-serif);
+      color: var(--color-text-body);
       line-height: 1.55;
+      background:
+        radial-gradient(ellipse 80% 50% at 10% -10%, rgba(122, 46, 46, 0.07), transparent 55%),
+        radial-gradient(ellipse 60% 40% at 100% 0%, rgba(196, 106, 47, 0.06), transparent 50%),
+        var(--color-surface-base, #f7f7f8);
       padding-bottom: env(safe-area-inset-bottom);
     }
     header, main, footer {
@@ -32,127 +31,45 @@
       padding-right: 20px;
     }
     header { padding-top: 28px; }
-    .title-row {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 12px 20px;
-      align-items: center;
-      justify-content: space-between;
-    }
-    .mark {
-      margin: 0;
-      font-size: 11px;
-      font-weight: 700;
-      letter-spacing: 0.22em;
-      color: var(--accent);
-    }
-    h1 { margin: 2px 0 0; font-size: 32px; font-weight: 650; letter-spacing: 0.02em; }
-    nav {
-      display: flex;
-      gap: 2px;
-      padding: 4px;
-      background: var(--paper);
-      border: 1px solid var(--line);
-      border-radius: 999px;
-      box-shadow: var(--shadow);
-    }
-    nav a {
-      border-radius: 999px;
-      padding: 7px 14px;
-      color: var(--muted);
-      text-decoration: none;
-    }
-    nav a[aria-current="page"] { background: var(--ink); color: #fff; }
-    .sub { margin: 10px 0 0; color: var(--muted); font-size: 14px; }
     main { padding-top: 18px; padding-bottom: 28px; }
     footer {
       padding-top: 8px;
       padding-bottom: 28px;
-      color: var(--muted);
+      color: var(--color-text-muted);
       font-size: 12px;
     }
-    button, input, textarea, select { font: inherit; color: inherit; }
-    button { cursor: pointer; }
-    input, textarea, select {
-      width: 100%;
-      border: 1px solid var(--line);
-      border-radius: 10px;
-      background: var(--paper);
-      padding: 10px 12px;
-      font-weight: 400;
+    .title-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px 20px;
+      align-items: flex-end;
+      justify-content: space-between;
     }
-    textarea { min-height: 96px; resize: vertical; }
-    input:focus, textarea:focus, select:focus, button:focus-visible, a:focus-visible {
-      outline: 2px solid var(--accent);
-      outline-offset: 2px;
+    .brand-mark { color: var(--app-accent); letter-spacing: 0.22em; }
+    .sub { color: var(--color-text-muted); margin-top: 10px; }
+    .hint, .meta { color: var(--color-text-muted); font-size: 13px; }
+    .actions, .row-actions, .round-switch {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
     }
+    .stack > * + *, .card + .card { margin-top: 12px; }
+    .card h2.heading, .ticket h2.heading { margin: 0 0 8px; }
+    .card p, .ticket p { margin: 0 0 8px; }
+    .card p:last-child, .ticket p:last-child { margin-bottom: 0; }
+    .field { margin: 0 0 12px; }
     .choices { display: grid; gap: 12px; }
     .choice {
-      display: block;
-      width: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
       text-align: left;
-      text-decoration: none;
-      color: inherit;
-      border: 1px solid var(--line);
-      background: var(--paper);
-      border-radius: 14px;
-      box-shadow: var(--shadow);
-      padding: 18px;
+      width: 100%;
+      cursor: pointer;
     }
-    .choice strong, .panel h2, .ticket h2, .group-card h3 {
-      font-weight: 650;
-      letter-spacing: 0.02em;
-    }
-    .choice strong { display: block; margin: 4px 0; font-size: 22px; }
-    .choice .desc { display: block; color: var(--muted); font-size: 14px; }
-    .kicker {
-      display: block;
-      margin: 0 0 4px;
-      color: var(--accent);
-      font-size: 12px;
-      font-weight: 700;
-      letter-spacing: 0.08em;
-    }
-    .panel, .group-card, .ticket, .person, .callout {
-      border: 1px solid var(--line);
-      background: var(--paper);
-      border-radius: 14px;
-      box-shadow: var(--shadow);
-    }
-    .panel, .ticket { padding: 16px; }
-    .panel + .panel, .stack > * + * { margin-top: 12px; }
-    .panel h2, .ticket h2 { margin: 0 0 8px; font-size: 18px; }
-    .panel p, .ticket p { margin: 0 0 8px; }
-    .panel p:last-child, .ticket p:last-child { margin-bottom: 0; }
-    .field { display: flex; flex-direction: column; gap: 6px; margin: 0 0 12px; font-size: 13px; font-weight: 700; color: var(--muted); }
-    .actions, .row-actions, .round-switch { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-    .primary, .secondary, .round-switch button, .text-btn {
-      border-radius: 999px;
-      padding: 12px 16px;
-      min-height: 44px;
-    }
-    .primary { background: var(--ink); color: #fff; border: 1px solid var(--ink); }
-    button:disabled { opacity: 0.45; cursor: not-allowed; }
-    .secondary, .round-switch button {
-      background: var(--paper);
-      border: 1px solid var(--line);
-      color: var(--ink);
-    }
-    .round-switch button[aria-pressed="true"], .primary[aria-pressed="true"] {
-      background: var(--ink);
-      color: #fff;
-      border-color: var(--ink);
-    }
-    .text-btn, .danger {
-      border: 0;
-      background: transparent;
-      color: var(--accent);
-      padding: 8px 0;
-      min-height: 44px;
-    }
-    .danger[aria-pressed="true"] { font-weight: 700; }
-    .meta, .hint { color: var(--muted); font-size: 13px; }
-    .callout { padding: 12px 14px; background: #f7f1ea; box-shadow: none; }
+    .choice .entry-title { font-size: 22px; font-weight: 650; color: var(--color-text-strong); }
+    .choice .desc { color: var(--color-text-muted); font-size: 14px; }
     .steps { margin: 0; padding-left: 1.2em; }
     .steps li { margin: 4px 0; }
     .host-top { display: grid; gap: 12px; }
@@ -160,41 +77,30 @@
     .person { padding: 12px; }
     .person-top { display: flex; justify-content: space-between; gap: 10px; align-items: flex-start; }
     .person h3 { margin: 0; font-size: 18px; }
-    .tag {
-      display: inline-block;
-      margin-left: 6px;
-      font-size: 12px;
-      font-weight: 600;
-      color: var(--muted);
-      border: 1px solid var(--line);
-      border-radius: 999px;
-      padding: 1px 8px;
-      vertical-align: 1px;
+    .badge.is-leader {
+      color: #fff;
+      background: var(--swatch, var(--app-accent));
+      border-color: transparent;
     }
-    .check {
+    .badge.is-role {
+      color: var(--app-accent);
+      border-color: currentColor;
+    }
+    .leader-pick {
       display: flex;
-      gap: 10px;
-      align-items: flex-start;
-      padding: 8px 0;
-      border-bottom: 1px solid var(--line);
-      font-weight: 500;
-      color: var(--ink);
+      align-items: center;
+      gap: 8px;
+      margin-top: 10px;
+      font-size: 13px;
+      color: var(--color-text-muted);
     }
-    .check:last-child { border-bottom: 0; }
-    .check input { width: auto; margin-top: 4px; }
-    .check .meta { display: block; font-weight: 400; }
-    .group-card li .tag, .mates li .tag { display: inline-block; font-size: 12px; vertical-align: middle; }
-    .tag.is-leader { color: #fff; background: var(--swatch, var(--accent)); border-color: transparent; }
-    .tag.is-role { color: var(--accent); border-color: currentColor; }
-    .leader-pick { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 13px; color: var(--muted); }
     .leader-pick select { flex: 1; min-width: 0; }
     .leader-line { margin: 4px 0 10px; font-weight: 600; }
-    .leader-line.is-me { color: var(--swatch, var(--accent)); }
+    .leader-line.is-me { color: var(--swatch, var(--app-accent)); }
     .feedback-block { margin-top: 14px; }
-    .feedback-block h2 { margin-bottom: 4px; }
     .feedback-mate {
       padding: 10px 0;
-      border-bottom: 1px solid var(--line);
+      border-bottom: 1px solid var(--color-line-divider, #e5e5e5);
     }
     .feedback-mate:last-child { border-bottom: 0; }
     .feedback-mate strong { display: block; margin-bottom: 6px; }
@@ -208,7 +114,6 @@
       gap: 6px;
       align-items: flex-start;
       font-size: 13px;
-      color: var(--ink);
       font-weight: 500;
     }
     .feedback-flags input { width: auto; margin-top: 2px; }
@@ -218,12 +123,108 @@
       justify-content: space-between;
       gap: 12px;
       padding: 8px 0;
-      border-bottom: 1px solid var(--line);
+      border-bottom: 1px solid var(--color-line-divider, #e5e5e5);
       font-weight: 500;
     }
     .rank-list li:last-child { border-bottom: 0; }
-    .rank-list .place { color: var(--muted); min-width: 2.5em; }
-    .rank-list .score { font-weight: 650; color: var(--accent); }
+    .rank-list .place { color: var(--color-text-muted); min-width: 2.5em; }
+    .rank-list .score { font-weight: 650; color: var(--app-accent); }
+    .check {
+      display: flex;
+      gap: 10px;
+      align-items: flex-start;
+      padding: 8px 0;
+      border-bottom: 1px solid var(--color-line-divider, #e5e5e5);
+      font-weight: 500;
+    }
+    .check:last-child { border-bottom: 0; }
+    .check input { width: auto; margin-top: 4px; }
+    .check .meta { display: block; font-weight: 400; }
+    .check.is-in { color: var(--color-text-muted); }
+    .fieldset.chains { min-width: 0; }
+    .chains-summary { margin: 0 0 12px; color: var(--color-text-muted); font-size: 13px; }
+    .chain-groups { display: grid; gap: 12px; }
+    @media (min-width: 900px) { .chain-groups { grid-template-columns: 1fr 1fr; } }
+    .chain-group { padding: 12px; }
+    .chain-group-title {
+      margin: 0 0 10px;
+      font-size: 13px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+    }
+    .chain-options { display: flex; flex-wrap: wrap; gap: 6px; }
+    .board {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 12px;
+    }
+    .group-card {
+      padding: 14px;
+      border-top: 3px solid var(--swatch, var(--app-accent));
+    }
+    .group-card h3 {
+      margin: 0 0 8px;
+      font-size: 28px;
+      color: var(--swatch, var(--app-accent));
+    }
+    .group-card ul, .mates { list-style: none; margin: 0; padding: 0; }
+    .group-card li, .mates li {
+      padding: 6px 0;
+      border-bottom: 1px solid var(--color-line-divider, #e5e5e5);
+    }
+    .group-card li:last-child, .mates li:last-child { border-bottom: 0; }
+    .group-card li span, .mates li span {
+      display: block;
+      color: var(--color-text-muted);
+      font-size: 13px;
+    }
+    .ticket { max-width: 520px; }
+    .me-name { margin: 0; font-size: 16px; color: var(--color-text-muted); }
+    .group-no {
+      margin: 4px 0;
+      font-size: 64px;
+      line-height: 1.05;
+      font-weight: 650;
+      color: var(--swatch, var(--app-accent));
+    }
+    .walk { font-size: 18px; font-weight: 650; }
+    .why {
+      margin: 12px 0;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: var(--color-surface-tray, #f3f3f4);
+      text-align: left;
+    }
+    .qr {
+      width: min(320px, 100%);
+      margin: 12px auto;
+      padding: 12px;
+      background: #fff;
+      border: 1px solid var(--color-line-contour, #e5e5e5);
+      border-radius: 12px;
+    }
+    .qr svg { display: block; width: 100%; height: auto; }
+    .url {
+      word-break: break-all;
+      font-size: 12px;
+      color: var(--color-text-muted);
+      max-height: 4.8em;
+      overflow: auto;
+    }
+    .phone-card { text-align: center; }
+    .phone-card .why, .phone-card .mates, .phone-card h2 { text-align: left; }
+    .split { display: grid; gap: 12px; }
+    .btn.danger, .danger.btn {
+      color: var(--app-accent);
+    }
+    .danger[aria-pressed="true"] { font-weight: 700; }
+    .round-switch .btn[aria-pressed="true"] {
+      background: var(--color-text-strong, #1a1a1a);
+      color: #fff;
+      border-color: transparent;
+    }
+
+    /* 頒獎舞台（保留動畫） */
     .award-stage {
       position: relative;
       min-height: calc(100vh - 48px);
@@ -241,39 +242,22 @@
       background:
         radial-gradient(ellipse 70% 55% at 50% 18%, rgba(122, 46, 46, 0.16), transparent 62%),
         radial-gradient(ellipse 50% 40% at 15% 85%, rgba(196, 106, 47, 0.12), transparent 70%),
-        linear-gradient(180deg, #ebe4d8 0%, var(--bg) 48%, #e7dfd2 100%);
+        linear-gradient(180deg, #ebe4d8 0%, var(--color-surface-base, #f7f7f8) 48%, #e7dfd2 100%);
       animation: award-bg 7s ease-in-out infinite alternate;
     }
-    .award-confetti {
-      pointer-events: none;
-      position: absolute;
-      inset: 0;
-      z-index: -1;
-      overflow: hidden;
-    }
+    .award-confetti { pointer-events: none; position: absolute; inset: 0; z-index: -1; overflow: hidden; }
     .award-confetti i {
-      position: absolute;
-      top: -12px;
-      width: 8px;
-      height: 14px;
-      border-radius: 2px;
-      opacity: 0;
-      animation: award-fall 2.8s ease-in forwards;
-      animation-delay: var(--delay, 0s);
-      background: var(--bit, var(--accent));
+      position: absolute; top: -12px; width: 8px; height: 14px; border-radius: 2px; opacity: 0;
+      animation: award-fall 2.8s ease-in forwards; animation-delay: var(--delay, 0s);
+      background: var(--bit, var(--app-accent));
     }
     .award-card {
       width: min(720px, 100%);
       text-align: center;
       padding: 28px 22px 24px;
-      border: 1px solid var(--line);
-      background: color-mix(in srgb, var(--paper) 92%, #fff);
-      border-radius: 18px;
-      box-shadow: var(--shadow);
     }
-    .award-card .kicker {
-      opacity: 0;
-      transform: translateY(10px);
+    .award-card .eyebrow {
+      opacity: 0; transform: translateY(10px);
       animation: award-rise 0.7s ease forwards;
     }
     .award-title {
@@ -281,13 +265,12 @@
       font-size: clamp(28px, 5vw, 44px);
       font-weight: 700;
       letter-spacing: 0.04em;
-      opacity: 0;
-      transform: translateY(14px);
+      opacity: 0; transform: translateY(14px);
       animation: award-rise 0.75s ease 0.25s forwards;
     }
     .award-sub {
       margin: 0 0 22px;
-      color: var(--muted);
+      color: var(--color-text-muted);
       font-size: 15px;
       opacity: 0;
       animation: award-rise 0.7s ease 0.45s forwards;
@@ -301,19 +284,13 @@
       max-width: 560px;
     }
     @media (min-width: 700px) {
-      .award-podium {
-        grid-template-columns: 1fr 1.2fr 1fr;
-        gap: 14px;
-      }
+      .award-podium { grid-template-columns: 1fr 1.2fr 1fr; gap: 14px; }
       .award-podium .place-1 { order: 2; }
       .award-podium .place-2 { order: 1; }
       .award-podium .place-3 { order: 3; }
     }
     .award-place {
       padding: 16px 12px;
-      border: 1px solid var(--line);
-      border-radius: 14px;
-      background: #fff;
       opacity: 0;
       transform: translateY(28px) scale(0.96);
     }
@@ -321,229 +298,63 @@
     .award-place.place-2 { animation: award-pop 0.7s cubic-bezier(.2,.8,.2,1) 1.7s forwards; }
     .award-place.place-1 {
       padding: 22px 14px 18px;
-      border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
+      border-color: color-mix(in srgb, var(--app-accent) 45%, var(--color-line-contour, #ddd));
       background: linear-gradient(180deg, #fff8f2 0%, #fff 70%);
       animation: award-pop 0.85s cubic-bezier(.2,.8,.2,1) 2.5s forwards;
     }
     .award-place .medal {
-      display: inline-block;
-      margin-bottom: 6px;
-      font-size: 12px;
-      font-weight: 700;
-      letter-spacing: 0.14em;
-      color: var(--accent);
+      display: inline-block; margin-bottom: 6px; font-size: 12px; font-weight: 700;
+      letter-spacing: 0.14em; color: var(--app-accent);
     }
     .award-place.place-1 .medal { font-size: 13px; letter-spacing: 0.18em; }
     .award-place .name {
-      margin: 0;
-      font-size: clamp(22px, 3.5vw, 34px);
-      font-weight: 700;
-      letter-spacing: 0.02em;
+      margin: 0; font-size: clamp(22px, 3.5vw, 34px); font-weight: 700;
     }
     .award-place.place-1 .name {
-      font-size: clamp(30px, 5vw, 48px);
-      color: var(--accent);
+      font-size: clamp(30px, 5vw, 48px); color: var(--app-accent);
     }
-    .award-place .meta-line {
-      margin: 6px 0 0;
-      color: var(--muted);
-      font-size: 13px;
-    }
-    .award-place .count {
-      margin: 10px 0 0;
-      font-size: 18px;
-      font-weight: 700;
-    }
+    .award-place .meta-line { margin: 6px 0 0; color: var(--color-text-muted); font-size: 13px; }
+    .award-place .count { margin: 10px 0 0; font-size: 18px; font-weight: 700; }
     .award-place.place-1 .count { font-size: 22px; }
     .award-side {
-      display: grid;
-      gap: 10px;
-      margin: 8px auto 0;
-      max-width: 560px;
-      opacity: 0;
-      animation: award-rise 0.7s ease 3.3s forwards;
+      display: grid; gap: 10px; margin: 8px auto 0; max-width: 560px;
+      opacity: 0; animation: award-rise 0.7s ease 3.3s forwards;
     }
-    @media (min-width: 700px) {
-      .award-side { grid-template-columns: 1fr 1fr; }
-    }
-    .award-side .chip-card {
-      padding: 12px 14px;
-      border: 1px solid var(--line);
-      border-radius: 12px;
-      background: #fff;
-      text-align: left;
-    }
+    @media (min-width: 700px) { .award-side { grid-template-columns: 1fr 1fr; } }
+    .award-side .chip-card { padding: 12px 14px; text-align: left; }
     .award-side .chip-card strong { display: block; font-size: 16px; }
-    .award-side .chip-card span { color: var(--muted); font-size: 13px; }
+    .award-side .chip-card span { color: var(--color-text-muted); font-size: 13px; }
     .award-empty {
-      margin: 24px 0;
-      color: var(--muted);
-      opacity: 0;
-      animation: award-rise 0.6s ease 0.3s forwards;
+      margin: 24px 0; color: var(--color-text-muted);
+      opacity: 0; animation: award-rise 0.6s ease 0.3s forwards;
     }
     .award-controls {
-      position: sticky;
-      bottom: 0;
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      justify-content: center;
-      padding: 14px 0 8px;
-      background: color-mix(in srgb, var(--bg) 90%, transparent);
+      position: sticky; bottom: 0; display: flex; flex-wrap: wrap; gap: 8px;
+      justify-content: center; padding: 14px 0 8px;
+      background: color-mix(in srgb, var(--color-surface-base, #f7f7f8) 90%, transparent);
     }
-    @keyframes award-rise {
-      to { opacity: 1; transform: none; }
-    }
-    @keyframes award-pop {
-      to { opacity: 1; transform: none; }
-    }
-    @keyframes award-bg {
-      from { transform: scale(1); }
-      to { transform: scale(1.04); }
-    }
+    @keyframes award-rise { to { opacity: 1; transform: none; } }
+    @keyframes award-pop { to { opacity: 1; transform: none; } }
+    @keyframes award-bg { from { transform: scale(1); } to { transform: scale(1.04); } }
     @keyframes award-fall {
       0% { opacity: 0; transform: translate3d(0, -20px, 0) rotate(0deg); }
       12% { opacity: 0.9; }
       100% { opacity: 0; transform: translate3d(var(--drift, 20px), 105vh, 0) rotate(220deg); }
     }
     @media (prefers-reduced-motion: reduce) {
-      .award-stage::before,
-      .award-confetti i,
-      .award-card .kicker,
-      .award-title,
-      .award-sub,
-      .award-place,
-      .award-side,
-      .award-empty {
-        animation: none !important;
-        opacity: 1 !important;
-        transform: none !important;
+      .award-stage::before, .award-confetti i, .award-card .eyebrow, .award-title,
+      .award-sub, .award-place, .award-side, .award-empty {
+        animation: none !important; opacity: 1 !important; transform: none !important;
       }
     }
     body.awarding header { display: none; }
     body.awarding main, body.awarding footer { max-width: 1100px; }
-    .chains { border: 0; padding: 0; min-width: 0; }
-    .chains legend { padding: 0; margin-bottom: 4px; }
-    .chains-summary { margin: 0 0 12px; color: var(--muted); font-size: 13px; font-weight: 500; }
-    .chain-groups { display: grid; gap: 12px; }
-    @media (min-width: 900px) { .chain-groups { grid-template-columns: 1fr 1fr; } }
-    .chain-group {
-      border: 1px solid var(--line);
-      border-radius: 12px;
-      background: #faf8f5;
-      padding: 12px;
-    }
-    .chain-group-title {
-      margin: 0 0 10px;
-      font-size: 13px;
-      font-weight: 700;
-      letter-spacing: 0.04em;
-      color: var(--ink);
-    }
-    .chain-options {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 8px;
-    }
-    @media (min-width: 600px) {
-      .chain-options { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-    }
-    .chain-option {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      margin: 0;
-      min-height: 40px;
-      padding: 8px 10px;
-      border: 1px solid var(--line);
-      border-radius: 10px;
-      background: #fff;
-      font-size: 13px;
-      font-weight: 600;
-      color: var(--ink);
-      cursor: pointer;
-      line-height: 1.25;
-    }
-    .chain-option input { width: 16px; height: 16px; margin: 0; flex: 0 0 auto; }
-    .chain-option.is-on, .chain-option:has(input:checked) {
-      border-color: var(--ink);
-      background: #efe8df;
-    }
-    .chip-grid { display: flex; flex-wrap: wrap; gap: 6px; }
-    .chip { position: relative; cursor: pointer; }
-    .chip input { position: absolute; opacity: 0; width: 1px; height: 1px; }
-    .chip span {
-      display: inline-block;
-      min-height: 36px;
-      padding: 7px 12px;
-      border: 1px solid var(--line);
-      border-radius: 999px;
-      background: var(--paper);
-      color: var(--ink);
-      font-size: 14px;
-      font-weight: 500;
-    }
-    .chip input:checked + span { background: var(--ink); border-color: var(--ink); color: #fff; }
-    .chip input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
-    .check.is-in { color: var(--muted); }
-    .board {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-      gap: 12px;
-    }
-    .group-card {
-      padding: 14px;
-      border-top: 3px solid var(--swatch, var(--accent));
-    }
-    .group-card h3 { margin: 0 0 8px; font-size: 28px; color: var(--swatch, var(--accent)); }
-    .group-card ul, .mates { list-style: none; margin: 0; padding: 0; }
-    .group-card li, .mates li { padding: 6px 0; border-bottom: 1px solid var(--line); }
-    .group-card li:last-child, .mates li:last-child { border-bottom: 0; }
-    .group-card li span, .mates li span { display: block; color: var(--muted); font-size: 13px; }
-    .ticket { max-width: 520px; }
-    .me-name { margin: 0; font-size: 16px; color: var(--muted); }
-    .group-no {
-      margin: 4px 0;
-      font-size: 64px;
-      line-height: 1.05;
-      font-weight: 650;
-      letter-spacing: 0.02em;
-      color: var(--swatch, var(--accent));
-    }
-    .walk { font-size: 18px; font-weight: 650; }
-    .why {
-      margin: 12px 0;
-      padding: 10px 12px;
-      border-radius: 10px;
-      background: #f7f1ea;
-      text-align: left;
-    }
-    .qr {
-      width: min(320px, 100%);
-      margin: 12px auto;
-      padding: 12px;
-      background: #fff;
-      border: 1px solid var(--line);
-      border-radius: 12px;
-    }
-    .qr svg { display: block; width: 100%; height: auto; }
-    .url {
-      word-break: break-all;
-      font-size: 12px;
-      color: var(--muted);
-      max-height: 4.8em;
-      overflow: auto;
-    }
-    .phone-card { text-align: center; }
-    .phone-card .why, .phone-card .mates, .phone-card h2 { text-align: left; }
-    .split { display: grid; gap: 12px; }
     @media (min-width: 800px) {
       .choices, .split { grid-template-columns: 1fr 1fr; }
       .host-top { grid-template-columns: 1.15fr 0.85fr; align-items: start; }
     }
     @media (max-width: 700px) {
       header, main, footer { padding-left: 16px; padding-right: 16px; }
-      h1 { font-size: 28px; }
       .group-no { font-size: 56px; }
     }
     body.projecting header, body.focus-result header { display: none; }
@@ -551,10 +362,8 @@
     body.projecting .group-card h3 { font-size: clamp(32px, 4vw, 52px); }
     body.projecting .group-card li strong { font-size: clamp(20px, 2.5vw, 34px); }
     body.projecting .round-switch {
-      position: sticky;
-      bottom: 0;
-      padding: 12px 0 8px;
-      background: color-mix(in srgb, var(--bg) 92%, transparent);
+      position: sticky; bottom: 0; padding: 12px 0 8px;
+      background: color-mix(in srgb, var(--color-surface-base, #f7f7f8) 92%, transparent);
     }
   </style>
 </head>
@@ -562,15 +371,15 @@
   <header>
     <div class="title-row">
       <div>
-        <p class="mark">BNI</p>
-        <h1>現場媒合</h1>
+        <p class="eyebrow brand-mark">BNI</p>
+        <h1 class="heading heading-xl">現場媒合</h1>
       </div>
-      <nav>
-        <a href="/">會員名單</a>
-        <a href="/match/match.html" aria-current="page">現場媒合</a>
+      <nav class="segmented" aria-label="媒合選單">
+        <a class="segmented-item" href="/">會員名單</a>
+        <a class="segmented-item" href="/match/match.html" aria-current="page">現場媒合</a>
       </nav>
     </div>
-    <p class="sub" id="sub">會員先登錄資源，主持再分組，組別開在自己的手機上。</p>
+    <p class="lead lead-sm sub" id="sub">會員先登錄資源，主持再分組，組別開在自己的手機上。</p>
   </header>
   <main id="app"></main>
   <footer id="foot"></footer>
@@ -1636,22 +1445,23 @@
       return qr.createSvgTag({ cellSize: 4, margin: 8, scalable: true });
     }
 
-    function memberTokenFor(name, plan) {
+    function memberClaimFor(name, plan) {
       const who = clean(name);
-      const bag = (plan && plan.memberTokens) || {};
+      const bag = (plan && plan.memberClaims) || {};
       return clean(bag[who] || "");
     }
 
     function resultUrl(card, sessionId) {
       const plan = loadPlan();
       const sid = clean(sessionId || (plan && plan.sessionId) || activeSessionId || "");
-      const token = clean((card && card.memberToken) || memberTokenFor(card && card.name, plan) || "");
+      // 結果碼只放一次性 claim，不放長期 sync token。
+      const claim = clean(memberClaimFor(card && card.name, plan) || "");
       let payload = Match.encodePersonal(card, true);
-      let hash = "#p=" + payload + (sid ? "&s=" + encodeURIComponent(sid) : "") + (token ? "&t=" + encodeURIComponent(token) : "");
+      let hash = "#p=" + payload + (sid ? "&s=" + encodeURIComponent(sid) : "") + (claim ? "&c=" + encodeURIComponent(claim) : "");
       let url = absHash(hash);
       if (url.length > 1100) {
         payload = Match.encodePersonal(card, false);
-        hash = "#p=" + payload + (sid ? "&s=" + encodeURIComponent(sid) : "") + (token ? "&t=" + encodeURIComponent(token) : "");
+        hash = "#p=" + payload + (sid ? "&s=" + encodeURIComponent(sid) : "") + (claim ? "&c=" + encodeURIComponent(claim) : "");
         url = absHash(hash);
       }
       return url;
@@ -1672,11 +1482,48 @@
             type: "personal",
             payload: q.get("p") || "",
             sessionId: q.get("s") || "",
-            memberToken: q.get("t") || ""
+            memberClaim: q.get("c") || ""
           };
         }
       }
       return { type: "home" };
+    }
+
+    function personalHash(card, sessionId) {
+      const sid = clean(sessionId || (card && card.sessionId) || activeSessionId || "");
+      const withCompany = Boolean(card && card.rounds && card.rounds.some(function (round) {
+        return round.mates.some(function (mate) { return mate.company; });
+      }));
+      return "#p=" + Match.encodePersonal(card, withCompany) + (sid ? "&s=" + encodeURIComponent(sid) : "");
+    }
+
+    async function redeemMemberClaim(card, sessionId, claim) {
+      const sid = clean(sessionId || (card && card.sessionId) || activeSessionId || "");
+      const who = clean(card && card.name);
+      const code = clean(claim);
+      if (!sid || !who || !code) return "";
+      if (clean(card.memberToken || "")) return clean(card.memberToken);
+      try {
+        const res = await fetch("/api/match/sessions/" + encodeURIComponent(sid) + "/claim", {
+          method: "POST",
+          credentials: "same-origin",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ name: who, claim: code })
+        });
+        const data = await res.json().catch(function () { return {}; });
+        if (!res.ok) throw new Error(data.error || "無法啟用同步");
+        const token = clean(data.token || "");
+        if (!token) throw new Error("無法啟用同步");
+        card.memberToken = token;
+        try { localStorage.setItem(STORE.card, JSON.stringify(card)); } catch (error) {}
+        try {
+          history.replaceState(null, "", location.pathname + location.search + personalHash(card, sid));
+        } catch (error) {}
+        return token;
+      } catch (error) {
+        syncStatus = error.message || "無法啟用同步";
+        return "";
+      }
     }
 
     function stopFeedbackPoll() {
@@ -1723,7 +1570,7 @@
       }
       return {
         id: data.id,
-        tokens: data.tokens && typeof data.tokens === "object" ? data.tokens : {}
+        claims: data.claims && typeof data.claims === "object" ? data.claims : {}
       };
     }
 
@@ -1814,8 +1661,8 @@
     function field(name, label, value, opts) {
       const options = opts || {};
       const tag = options.area
-        ? `<textarea name="${name}" maxlength="${options.max || 120}" placeholder="${esc(options.placeholder || "")}">${esc(value || "")}</textarea>`
-        : `<input name="${name}" maxlength="${options.max || 40}" value="${esc(value || "")}" placeholder="${esc(options.placeholder || "")}" ${options.required ? "required" : ""}>`;
+        ? `<textarea class="input" name="${name}" maxlength="${options.max || 120}" placeholder="${esc(options.placeholder || "")}">${esc(value || "")}</textarea>`
+        : `<input class="input" name="${name}" maxlength="${options.max || 40}" value="${esc(value || "")}" placeholder="${esc(options.placeholder || "")}" ${options.required ? "required" : ""}>`;
       return `<label class="field">${esc(label)}${tag}</label>`;
     }
 
@@ -1824,12 +1671,11 @@
       const count = current.size;
       const groups = CHAIN_GROUPS.map(function (group) {
         const options = group.items.map(function (name) {
-          const on = current.has(name) ? " is-on" : "";
-          return `<label class="chain-option${on}"><input type="checkbox" name="chain" value="${esc(name)}"${current.has(name) ? " checked" : ""}><span>${esc(name.replace(/產業鏈$/, ""))}</span></label>`;
+          return `<label class="chip"><input type="checkbox" class="chip-input" name="chain" value="${esc(name)}"${current.has(name) ? " checked" : ""}>${esc(name.replace(/產業鏈$/, ""))}</label>`;
         }).join("");
-        return `<div class="chain-group"><h3 class="chain-group-title">${esc(group.label)}</h3><div class="chain-options">${options}</div></div>`;
+        return `<div class="well chain-group"><h3 class="chain-group-title">${esc(group.label)}</h3><div class="chain-options" role="group" aria-label="${esc(group.label)}">${options}</div></div>`;
       }).join("");
-      return `<fieldset class="field chains"><legend>產業鏈（可多選）</legend><p class="chains-summary">${count ? "已選 " + count + " 項" : "尚未選擇，可跨分類勾選"}</p><div class="chain-groups">${groups}</div></fieldset>`;
+      return `<fieldset class="fieldset chains"><legend class="fieldset-legend">產業鏈（可多選）</legend><p class="chains-summary">${count ? "已選 " + count + " 項" : "尚未選擇，可跨分類勾選"}</p><div class="chain-groups">${groups}</div></fieldset>`;
     }
 
     function unpackWant(want) {
@@ -1879,7 +1725,7 @@
         .concat(roles.map(function (name) {
           return `<option value="${esc(name)}"${current === name ? " selected" : ""}>${esc(name)}</option>`;
         })).join("");
-      return `<label class="field">幹部職務（選填）<select name="role">${options}</select></label>`;
+      return `<label class="field">幹部職務（選填）<select class="select" name="role">${options}</select></label>`;
     }
 
     function leadersOf(plan, roster) {
@@ -1912,7 +1758,7 @@
           return `<option value="${esc(name)}"${name === current ? " selected" : ""}>${esc(name)}分會</option>`;
         }))
         .concat([`<option value="${esc(GUEST_CHAPTER)}"${current === GUEST_CHAPTER ? " selected" : ""}>${esc(GUEST_CHAPTER)}</option>`]);
-      return `<label class="field">分會<select name="chapter" required>${options.join("")}</select></label>`;
+      return `<label class="field">分會<select class="select" name="chapter" required>${options.join("")}</select></label>`;
     }
 
     function loadChapterRoster() {
@@ -1955,7 +1801,7 @@
 
     function statusHtml() {
       if (!statusMessage) return "";
-      const html = `<p class="callout" role="status">${esc(statusMessage)}</p>`;
+      const html = `<p class="alert alert-info" role="status">${esc(statusMessage)}</p>`;
       statusMessage = "";
       return html;
     }
@@ -1967,9 +1813,9 @@
       const hasCard = Boolean(card && card.name && Array.isArray(card.rounds) && card.rounds.length);
       const group = hasCard ? personalHtml(card, false, "inline") : "";
       const mine = me
-        ? `<section class="panel"><p class="kicker">這支手機</p><h2>${esc(me.name)}</h2><p class="meta">${esc(roleLine(me) || "尚未填完資料")}</p><div class="actions"><button class="primary" type="button" data-action="go" data-hash="#member">出示資料碼</button></div></section>`
+        ? `<section class="card"><p class="eyebrow">這支手機</p><h2 class="heading heading-sm">${esc(me.name)}</h2><p class="meta">${esc(roleLine(me) || "尚未填完資料")}</p><div class="actions"><button class="btn btn-primary" type="button" data-action="go" data-hash="#member">出示資料碼</button></div></section>`
         : "";
-      paint(`${statusHtml()}${group}<div class="choices"><button class="choice" type="button" data-action="go" data-hash="#member"><span class="kicker">會員</span><strong>登錄我的資料</strong><span class="desc">填姓名、公司、行業、產業鏈，以及你有的資源、想要的資源。完成後把資料碼給主持掃。</span></button><button class="choice" type="button" data-action="go" data-hash="#host"><span class="kicker">主持</span><strong>官方媒合</strong><span class="desc">設定每組人數和輪數。分完組，把組別投回每個人的手機。</span></button></div>${mine ? `<div class="stack">${mine}</div>` : ""}`, hasCard ? "組別直接開在這支手機上。要改姓名、公司或資源，用修改個人資料。" : "資料留在這支手機裡。掃碼的時候，才會傳到對方那支手機。這個網頁沒有另外的伺服器。", hasCard ? card.name + " 的組別" : "會員先登錄資源，主持再分組，組別開在自己的手機上。");
+      paint(`${statusHtml()}${group}<div class="choices"><button class="card card-interactive choice" type="button" data-action="go" data-hash="#member"><span class="eyebrow">會員</span><strong class="entry-title">登錄我的資料</strong><span class="desc">填姓名、公司、行業、產業鏈，以及你有的資源、想要的資源。完成後把資料碼給主持掃。</span></button><button class="card card-interactive choice" type="button" data-action="go" data-hash="#host"><span class="eyebrow">主持</span><strong class="entry-title">官方媒合</strong><span class="desc">設定每組人數和輪數。分完組，把組別投回每個人的手機。</span></button></div>${mine ? `<div class="stack">${mine}</div>` : ""}`, hasCard ? "組別直接開在這支手機上。要改姓名、公司或資源，用修改個人資料。" : "資料留在這支手機裡。掃碼的時候，才會傳到對方那支手機。這個網頁沒有另外的伺服器。", hasCard ? card.name + " 的組別" : "會員先登錄資源，主持再分組，組別開在自己的手機上。");
     }
 
     function renderMember() {
@@ -1982,10 +1828,10 @@
         urlById.me = url;
         let svg = "";
         try { svg = qrSvg(url); } catch (error) { svg = ""; }
-        qr = `<section class="panel phone-card"><p class="kicker">給主持掃</p><h2>${esc(me.name)}</h2><p class="meta">${esc(roleLine(me))}</p>${svg ? `<div class="qr">${svg}</div>` : ""}<p>請主持用相機掃描。掃完你就在這場名單裡。</p><p class="url">${esc(url)}</p><button class="secondary" type="button" data-action="copy" data-id="me">複製連結</button></section>`;
+        qr = `<section class="card phone-card"><p class="eyebrow">給主持掃</p><h2 class="heading heading-sm">${esc(me.name)}</h2><p class="meta">${esc(roleLine(me))}</p>${svg ? `<div class="qr">${svg}</div>` : ""}<p>請主持用相機掃描。掃完你就在這場名單裡。</p><p class="url">${esc(url)}</p><button class="btn" type="button" data-action="copy" data-id="me">複製連結</button></section>`;
       }
-      const form = `<section class="panel"><h2>${saved ? "修改資料" : "登錄資料"}</h2><form data-action="save-member">${field("name", "姓名", me.name, { required: true, max: 20, placeholder: "示範姓名" })}${chapterField(me.chapter)}${roleField(me.role)}${field("company", "公司", me.company, { max: 40, placeholder: "公司名稱" })}${field("industry", "行業別", me.industry, { max: 20, placeholder: "例如：居家室內設計" })}${chainField(me.chain)}${field("have", "我有的資源", me.have, { area: true, placeholder: "例如：居家空間設計、能介紹要裝修的屋主" })}${wantFields(me.want)}<p class="hint">「我有的資源」必填；「業務人脈」與「目標客戶」至少填一項。分組會把想要的對上別人有的。</p><button class="primary" type="submit">${saved ? "更新資料碼" : "完成，產生資料碼"}</button></form></section>`;
-      paint(`${statusHtml()}<p><button class="text-btn" type="button" data-action="go" data-hash="">回到上一頁</button></p>${saved ? qr + form : form}`, "請把資料碼給主持，不要用自己的相機掃自己的碼。", "填完後把這張碼給主持掃。");
+      const form = `<section class="card"><h2 class="heading heading-sm">${saved ? "修改資料" : "登錄資料"}</h2><form data-action="save-member">${field("name", "姓名", me.name, { required: true, max: 20, placeholder: "示範姓名" })}${chapterField(me.chapter)}${roleField(me.role)}${field("company", "公司", me.company, { max: 40, placeholder: "公司名稱" })}${field("industry", "行業別", me.industry, { max: 20, placeholder: "例如：居家室內設計" })}${chainField(me.chain)}${field("have", "我有的資源", me.have, { area: true, placeholder: "例如：居家空間設計、能介紹要裝修的屋主" })}${wantFields(me.want)}<p class="hint">「我有的資源」必填；「業務人脈」與「目標客戶」至少填一項。分組會把想要的對上別人有的。</p><button class="btn btn-primary" type="submit">${saved ? "更新資料碼" : "完成，產生資料碼"}</button></form></section>`;
+      paint(`${statusHtml()}<p><button class="btn btn-quiet btn-sm" type="button" data-action="go" data-hash="">回到上一頁</button></p>${saved ? qr + form : form}`, "請把資料碼給主持，不要用自己的相機掃自己的碼。", "填完後把這張碼給主持掃。");
     }
 
     function renderIngest(payload) {
@@ -1997,11 +1843,11 @@
         catch (again) { profile = null; }
       }
       if (!profile) {
-        paint(`<section class="panel"><h2>這張資料碼讀不起來</h2><p>請會員重新出示資料碼。</p><button class="primary" type="button" data-action="go" data-hash="#host">回到主持</button></section>`, "", "資料碼無法讀取。");
+        paint(`<section class="card"><h2 class="heading heading-sm">這張資料碼讀不起來</h2><p>請會員重新出示資料碼。</p><button class="btn btn-primary" type="button" data-action="go" data-hash="#host">回到主持</button></section>`, "", "資料碼無法讀取。");
         return;
       }
       const result = upsert(profile);
-      paint(`<section class="panel"><p class="kicker">${result.updated ? "已更新" : "已收下"}</p><h2>${esc(result.row.name)}</h2><p>${esc(roleLine(result.row))}</p><p>${result.updated ? "這個人的資料已改成剛掃到的內容。" : "已放進這支手機的主持名單。"}</p><button class="primary" type="button" data-action="go" data-hash="#host">回到主持</button></section>`, "請回到主持頁確認名單。", "這筆資料已經在主持名單裡。");
+      paint(`<section class="card"><p class="eyebrow">${result.updated ? "已更新" : "已收下"}</p><h2 class="heading heading-sm">${esc(result.row.name)}</h2><p>${esc(roleLine(result.row))}</p><p>${result.updated ? "這個人的資料已改成剛掃到的內容。" : "已放進這支手機的主持名單。"}</p><button class="btn btn-primary" type="button" data-action="go" data-hash="#host">回到主持</button></section>`, "請回到主持頁確認名單。", "這筆資料已經在主持名單裡。");
     }
 
     function visiblePeople(plan, roster) {
@@ -2074,18 +1920,18 @@
       const people = roster.map(function (person) {
         const editing = editId === person.id;
         const body = editing
-          ? `<form data-action="save-edit">${field("name", "姓名", person.name, { required: true, max: 20 })}${chapterField(person.chapter)}${roleField(person.role)}${field("company", "公司", person.company, { max: 40 })}${field("industry", "行業別", person.industry, { max: 20 })}${chainField(person.chain)}${field("have", "我有的資源", person.have, { area: true })}${wantFields(person.want)}<div class="actions"><button class="primary" type="submit">儲存</button><button class="secondary" type="button" data-action="cancel-edit">取消</button></div></form>`
-          : `<p class="meta">${esc(roleLine(person) || "未填公司與行業")}</p><p class="hint">有的：${esc(person.have || "未填")}</p><p class="hint">想要：${esc(person.want || "未填")}</p><div class="row-actions"><button class="text-btn" type="button" data-action="edit" data-id="${esc(person.id)}">編輯</button><button class="danger" type="button" data-action="remove" data-id="${esc(person.id)}" ${pendingRemove === person.id ? 'aria-pressed="true"' : ""}>${pendingRemove === person.id ? "確定移除" : "移除"}</button></div>`;
-        return `<article class="person"><div class="person-top"><h3>${esc(person.name)}${person.role ? `<span class="tag is-role">${esc(person.role)}</span>` : ""}${person.chapter ? "" : '<span class="tag">未選分會</span>'}${person.chain ? "" : '<span class="tag">未選產業鏈</span>'}${person.want ? "" : '<span class="tag">未填想要</span>'}</h3></div>${body}</article>`;
+          ? `<form data-action="save-edit">${field("name", "姓名", person.name, { required: true, max: 20 })}${chapterField(person.chapter)}${roleField(person.role)}${field("company", "公司", person.company, { max: 40 })}${field("industry", "行業別", person.industry, { max: 20 })}${chainField(person.chain)}${field("have", "我有的資源", person.have, { area: true })}${wantFields(person.want)}<div class="actions"><button class="btn btn-primary" type="submit">儲存</button><button class="btn" type="button" data-action="cancel-edit">取消</button></div></form>`
+          : `<p class="meta">${esc(roleLine(person) || "未填公司與行業")}</p><p class="hint">有的：${esc(person.have || "未填")}</p><p class="hint">想要：${esc(person.want || "未填")}</p><div class="row-actions"><button class="btn btn-quiet btn-sm" type="button" data-action="edit" data-id="${esc(person.id)}">編輯</button><button class="btn btn-quiet btn-sm danger" type="button" data-action="remove" data-id="${esc(person.id)}" ${pendingRemove === person.id ? 'aria-pressed="true"' : ""}>${pendingRemove === person.id ? "確定移除" : "移除"}</button></div>`;
+        return `<article class="card person"><div class="person-top"><h3>${esc(person.name)}${person.role ? `<span class="badge badge-outline is-role">${esc(person.role)}</span>` : ""}${person.chapter ? "" : '<span class="badge badge-outline">未選分會</span>'}${person.chain ? "" : '<span class="badge badge-outline">未選產業鏈</span>'}${person.want ? "" : '<span class="badge badge-outline">未填想要</span>'}</h3></div>${body}</article>`;
       }).join("");
-      const chapter = showChapter ? `<div class="stack"><label class="field">搜尋分會名單<input id="chapter-filter" placeholder="姓名、公司或行業"></label>${CHAPTER.length ? `<form data-action="add-chapter">${CHAPTER.map(function (row, index) {
+      const chapter = showChapter ? `<div class="stack"><label class="field">搜尋分會名單<input class="input" id="chapter-filter" placeholder="姓名、公司或行業"></label>${CHAPTER.length ? `<form data-action="add-chapter">${CHAPTER.map(function (row, index) {
         const here = roster.some(function (person) { return person.name === row[0]; });
         const chapterMeta = row[4] ? chapterLabel(row[4]) : "";
-        return `<label class="check${here ? " is-in" : ""}" data-chapter="${esc(row.join(" "))}"><input type="checkbox" name="m" value="${index}" ${here ? "disabled" : ""}><span><strong>${esc(row[0])}</strong>${here ? " 已在名單" : ""}<span class="meta">${esc([chapterMeta, row[2], row[1]].filter(Boolean).join(" · "))}</span></span></label>`;
-      }).join("")}<div class="actions"><button class="secondary" type="button" data-action="check-chapter">全選尚未加入的人</button><button class="primary" type="submit">加入勾選的人</button></div></form>` : `<p class="hint">${chapterRosterLoading ? "正在載入既有會員名單…" : "目前還沒有可勾選的既有名單。可先回主辦後台載入，或用手動加入／資料碼。"}</p>`}</div>` : "";
-      const manual = showManual ? `<form data-action="add-manual">${field("name", "姓名", "", { required: true, max: 20 })}${chapterField("")}${roleField("")}${field("company", "公司", "", { max: 40 })}${field("industry", "行業別", "", { max: 20 })}${chainField("")}${field("have", "我有的資源", "", { area: true })}${wantFields("")}<button class="primary" type="submit">加入名單</button></form>` : "";
-      const paste = showPaste ? `<form data-action="paste-code"><label class="field">資料碼<input name="code" placeholder="貼上會員資料碼"></label><button class="primary" type="submit">收下</button></form>` : "";
-      return `<section class="panel"><p class="kicker">出席名單</p><h2>${roster.length} 人</h2><div class="actions"><button class="secondary" type="button" data-action="toggle" data-flag="showPaste" aria-pressed="${showPaste}">貼上資料碼</button><button class="secondary" type="button" data-action="toggle" data-flag="showManual" aria-pressed="${showManual}">手動加一位</button><button class="secondary" type="button" data-action="toggle" data-flag="showChapter" aria-pressed="${showChapter}">從分會名單勾選</button></div>${paste}${manual}${chapter}<div class="roster">${people || `<p class="hint">還沒有人。請從主辦後台載入，或請會員打開「登錄我的資料」再把資料碼給你掃。</p>`}</div>${roster.length ? `<button class="danger" type="button" data-action="clear" ${pendingClear ? 'aria-pressed="true"' : ""}>${pendingClear ? "確定清空名單" : "清空名單"}</button>` : ""}</section>`;
+        return `<label class="check${here ? " is-in" : ""}" data-chapter="${esc(row.join(" "))}"><input type="checkbox" class="checkbox" name="m" value="${index}" ${here ? "disabled" : ""}><span><strong>${esc(row[0])}</strong>${here ? " 已在名單" : ""}<span class="meta">${esc([chapterMeta, row[2], row[1]].filter(Boolean).join(" · "))}</span></span></label>`;
+      }).join("")}<div class="actions"><button class="btn" type="button" data-action="check-chapter">全選尚未加入的人</button><button class="btn btn-primary" type="submit">加入勾選的人</button></div></form>` : `<p class="hint">${chapterRosterLoading ? "正在載入既有會員名單…" : "目前還沒有可勾選的既有名單。可先回主辦後台載入，或用手動加入／資料碼。"}</p>`}</div>` : "";
+      const manual = showManual ? `<form data-action="add-manual">${field("name", "姓名", "", { required: true, max: 20 })}${chapterField("")}${roleField("")}${field("company", "公司", "", { max: 40 })}${field("industry", "行業別", "", { max: 20 })}${chainField("")}${field("have", "我有的資源", "", { area: true })}${wantFields("")}<button class="btn btn-primary" type="submit">加入名單</button></form>` : "";
+      const paste = showPaste ? `<form data-action="paste-code"><label class="field">資料碼<input class="input" name="code" placeholder="貼上會員資料碼"></label><button class="btn btn-primary" type="submit">收下</button></form>` : "";
+      return `<section class="card"><p class="eyebrow">出席名單</p><h2 class="heading heading-sm">${roster.length} 人</h2><div class="actions"><button class="btn" type="button" data-action="toggle" data-flag="showPaste" aria-pressed="${showPaste}">貼上資料碼</button><button class="btn" type="button" data-action="toggle" data-flag="showManual" aria-pressed="${showManual}">手動加一位</button><button class="btn" type="button" data-action="toggle" data-flag="showChapter" aria-pressed="${showChapter}">從分會名單勾選</button></div>${paste}${manual}${chapter}<div class="roster">${people || `<p class="hint">還沒有人。請從主辦後台載入，或請會員打開「登錄我的資料」再把資料碼給你掃。</p>`}</div>${roster.length ? `<button class="btn btn-quiet btn-sm danger" type="button" data-action="clear" ${pendingClear ? 'aria-pressed="true"' : ""}>${pendingClear ? "確定清空名單" : "清空名單"}</button>` : ""}</section>`;
     }
 
     function modeOptionsHtml(selected) {
@@ -2099,9 +1945,9 @@
       const matchLabel = pendingMatch ? "確定重排，已掃過的碼要重掃" : (plan ? "重新媒合" : "開始媒合");
       const modes = Match.normalizeModes(settings.modes, settings.rounds);
       const modeFields = Array.from({ length: settings.rounds }, function (_, index) {
-        return `<label class="field">第 ${index + 1} 輪評分<select name="mode${index + 1}" data-mode-round="${index}">${modeOptionsHtml(modes[index])}</select></label>`;
+        return `<label class="field">第 ${index + 1} 輪評分<select class="select" name="mode${index + 1}" data-mode-round="${index}">${modeOptionsHtml(modes[index])}</select></label>`;
       }).join("");
-      return `<section class="panel"><p class="kicker">官方媒合</p><h2>人數、輪數與評分</h2><ol class="steps"><li>請先主辦登入，再從後台載入名單或掃會員資料碼。</li><li>設定每組人數、輪數，並為每一輪選評分機制。</li><li>開始媒合後會建立同步場次；每位會員的結果碼含個人憑證，勾選引薦才會同步。</li><li>先投影給全場，再把結果碼投到會員手機。</li></ol><form data-action="match"><label class="field">每組人數<input id="group-size" name="groupSize" type="number" min="2" max="8" value="${settings.groupSize}"></label><label class="field">輪數<input id="round-count" name="rounds" type="number" min="1" max="4" value="${settings.rounds}"></label><div class="stack">${modeFields}</div><p class="hint">三種機制可混搭：最近資源媒合（有／想要互補）、產業鏈機會（同產業鏈優先）、同客群（目標客戶接近）。領導幹部仍會分散當組長，下一輪盡量換人。</p>${need ? `<p class="hint">還有 ${need} 人沒填想要的資源，這些人會依行業錯開來排。</p>` : ""}<button class="primary" type="submit" ${roster.length < 2 ? "disabled" : ""}>${matchLabel}</button></form>${plan && plan.sessionId ? `<p class="hint">本場已開啟同步（場次已建立）。</p>` : ""}${stale ? `<p class="callout">名單或資源已改過。請重新媒合，再讓會員重掃結果碼。</p>` : ""}</section>`;
+      return `<section class="card"><p class="eyebrow">官方媒合</p><h2 class="heading heading-sm">人數、輪數與評分</h2><ol class="steps"><li>請先主辦登入，再從後台載入名單或掃會員資料碼。</li><li>設定每組人數、輪數，並為每一輪選評分機制。</li><li>開始媒合後會建立同步場次；會員掃自己的結果碼後會啟用本機同步，勾選引薦才會同步。</li><li>先投影給全場，再把結果碼投到會員手機（每位限掃一次）。</li></ol><form data-action="match"><label class="field">每組人數<input class="input" id="group-size" name="groupSize" type="number" min="2" max="8" value="${settings.groupSize}"></label><label class="field">輪數<input class="input" id="round-count" name="rounds" type="number" min="1" max="4" value="${settings.rounds}"></label><div class="stack">${modeFields}</div><p class="hint">三種機制可混搭：最近資源媒合（有／想要互補）、產業鏈機會（同產業鏈優先）、同客群（目標客戶接近）。領導幹部仍會分散當組長，下一輪盡量換人。</p>${need ? `<p class="hint">還有 ${need} 人沒填想要的資源，這些人會依行業錯開來排。</p>` : ""}<button class="btn btn-primary" type="submit" ${roster.length < 2 ? "disabled" : ""}>${matchLabel}</button></form>${plan && plan.sessionId ? `<p class="hint">本場已開啟同步（場次已建立）。</p>` : ""}${stale ? `<p class="alert alert-info">名單或資源已改過。請重新媒合，再讓會員重掃結果碼。</p>` : ""}</section>`;
     }
 
     function resultHtml(plan, roster, stale) {
@@ -2110,17 +1956,17 @@
       const summary = summaryText(plan);
       if (hostPanel === "phone") {
         const people = visiblePeople(plan, roster);
-        if (!people.length) return `<section class="panel" id="result-anchor"><h2>沒有可以投放的人</h2></section>`;
+        if (!people.length) return `<section class="card" id="result-anchor"><h2 class="heading heading-sm">沒有可以投放的人</h2></section>`;
         if (phoneIndex >= people.length) phoneIndex = 0;
         const person = people[phoneIndex];
         const card = plan.cards[person.id];
-        if (!card) return `<section class="panel" id="result-anchor"><h2>這個人的組別遺失</h2><p>請重新媒合。</p></section>`;
+        if (!card) return `<section class="card" id="result-anchor"><h2 class="heading heading-sm">這個人的組別遺失</h2><p>請重新媒合。</p></section>`;
         const url = resultUrl(card);
         urlById[person.id] = url;
         let svg = "";
         let qrError = "";
         try { svg = qrSvg(url); } catch (error) { qrError = "這張碼太長，請改小每組人數或輪數後重新媒合。"; }
-        return `<section class="panel phone-card" id="result-anchor"><p class="kicker">投到會員手機</p><h2>${esc(person.name)}</h2><label class="field">換一位<select id="phone-person">${people.map(function (item, index) { return `<option value="${index}" ${index === phoneIndex ? "selected" : ""}>${esc(item.name)}</option>`; }).join("")}</select></label>${svg ? `<div class="qr">${svg}</div>` : `<p class="callout">${esc(qrError)}</p>`}<p>請 ${esc(person.name)} 用相機掃描自己的名字。打開後看得到每一輪的組別。</p>${url.length > 1500 ? `<p class="hint">這張碼比較密，請把螢幕調亮再掃。</p>` : ""}<p class="url">${esc(url)}</p><div class="actions"><button class="secondary" type="button" data-action="person-step" data-step="-1">上一位</button><button class="secondary" type="button" data-action="person-step" data-step="1">下一位</button><button class="secondary" type="button" data-action="copy" data-id="${esc(person.id)}">複製連結</button><button class="text-btn" type="button" data-action="preview" data-id="${esc(person.id)}">預覽他的畫面</button></div><div class="actions"><button class="text-btn" type="button" data-action="panel" data-panel="board">回到分組表</button></div></section>`;
+        return `<section class="card phone-card" id="result-anchor"><p class="eyebrow">投到會員手機</p><h2 class="heading heading-sm">${esc(person.name)}</h2><label class="field">換一位<select class="select" id="phone-person">${people.map(function (item, index) { return `<option value="${index}" ${index === phoneIndex ? "selected" : ""}>${esc(item.name)}</option>`; }).join("")}</select></label>${svg ? `<div class="qr">${svg}</div>` : `<p class="alert alert-info">${esc(qrError)}</p>`}<p>請 ${esc(person.name)} 用相機掃描自己的名字。打開後看得到每一輪的組別。</p>${url.length > 1500 ? `<p class="hint">這張碼比較密，請把螢幕調亮再掃。</p>` : ""}<p class="url">${esc(url)}</p><div class="actions"><button class="btn" type="button" data-action="person-step" data-step="-1">上一位</button><button class="btn" type="button" data-action="person-step" data-step="1">下一位</button><button class="btn" type="button" data-action="copy" data-id="${esc(person.id)}">複製連結</button><button class="btn btn-quiet btn-sm" type="button" data-action="preview" data-id="${esc(person.id)}">預覽他的畫面</button></div><div class="actions"><button class="btn btn-quiet btn-sm" type="button" data-action="panel" data-panel="board">回到分組表</button></div></section>`;
       }
       const round = plan.roundGroups[Math.min(showRound, plan.roundGroups.length - 1)] || [];
       const leaders = leadersOf(plan, roster)[showRound] || [];
@@ -2128,11 +1974,11 @@
         const members = ids.map(function (id) { return byId.get(id); }).filter(Boolean);
         const color = COLORS[index % COLORS.length];
         const hint = (plan.highlights[showRound] || [])[index] || "";
-        const picker = `<label class="leader-pick">組長<select data-leader-round="${showRound}" data-leader-group="${index}">${members.map(function (person) { return `<option value="${esc(person.id)}" ${person.id === leaders[index] ? "selected" : ""}>${esc(person.name)}${person.role ? "（" + esc(person.role) + "）" : ""}</option>`; }).join("")}</select></label>`;
-        return `<article class="group-card" style="--swatch:${color}"><h3>第 ${index + 1} 組</h3><ul>${members.map(function (person) { return `<li><strong>${esc(person.name)}${person.id === leaders[index] ? '<span class="tag is-leader">組長</span>' : ""}${person.role ? `<span class="tag is-role">${esc(person.role)}</span>` : ""}</strong><span>${esc(roleLine(person))}</span></li>`; }).join("")}</ul>${picker}<p class="hint">${esc(hint)}</p></article>`;
+        const picker = `<label class="leader-pick">組長<select class="select" data-leader-round="${showRound}" data-leader-group="${index}">${members.map(function (person) { return `<option value="${esc(person.id)}" ${person.id === leaders[index] ? "selected" : ""}>${esc(person.name)}${person.role ? "（" + esc(person.role) + "）" : ""}</option>`; }).join("")}</select></label>`;
+        return `<article class="card group-card" style="--swatch:${color}"><h3>第 ${index + 1} 組</h3><ul>${members.map(function (person) { return `<li><strong>${esc(person.name)}${person.id === leaders[index] ? '<span class="badge badge-outline is-leader">組長</span>' : ""}${person.role ? `<span class="badge badge-outline is-role">${esc(person.role)}</span>` : ""}</strong><span>${esc(roleLine(person))}</span></li>`; }).join("")}</ul>${picker}<p class="hint">${esc(hint)}</p></article>`;
       }).join("");
       const manualLeaders = Boolean(plan.leaderManual);
-      return `<section class="panel" id="result-anchor"><p class="kicker">分組結果${plan.at ? " · " + esc(clock(plan.at)) : ""}</p><h2>第 ${showRound + 1} 輪</h2><p>${esc(summary)}</p><div class="actions"><button class="secondary" type="button" data-action="panel" data-panel="project">投影這一輪</button><button class="primary" type="button" data-action="panel" data-panel="phone" ${stale ? "disabled" : ""}>給會員掃結果碼</button></div>${stale ? `<p class="hint">名單已改過，結果碼先關掉。重新媒合後再投放。</p>` : ""}<p class="hint">組長先自動指派：優先由領導幹部擔任，同一人盡量不連續當。可以在每組下方改人。${manualLeaders ? `已手動改過組長，已掃過結果碼的人要重掃才會看到新的組長。 <button class="text-btn" type="button" data-action="reset-leaders">組長改回自動</button>` : ""}</p><div class="actions"><button class="secondary" type="button" data-action="panel" data-panel="stats">人脈統計</button></div><div class="round-switch">${plan.roundGroups.map(function (_, index) { return `<button type="button" data-action="set-round" data-round="${index}" aria-pressed="${index === showRound}">第 ${index + 1} 輪</button>`; }).join("")}</div></section><div class="board">${cards}</div>`;
+      return `<section class="card" id="result-anchor"><p class="eyebrow">分組結果${plan.at ? " · " + esc(clock(plan.at)) : ""}</p><h2 class="heading heading-sm">第 ${showRound + 1} 輪</h2><p>${esc(summary)}</p><div class="actions"><button class="btn" type="button" data-action="panel" data-panel="project">投影這一輪</button><button class="btn btn-primary" type="button" data-action="panel" data-panel="phone" ${stale ? "disabled" : ""}>給會員掃結果碼</button></div>${stale ? `<p class="hint">名單已改過，結果碼先關掉。重新媒合後再投放。</p>` : ""}<p class="hint">組長先自動指派：優先由領導幹部擔任，同一人盡量不連續當。可以在每組下方改人。${manualLeaders ? `已手動改過組長，已掃過結果碼的人要重掃才會看到新的組長。 <button class="btn btn-quiet btn-sm" type="button" data-action="reset-leaders">組長改回自動</button>` : ""}</p><div class="actions"><button class="btn" type="button" data-action="panel" data-panel="stats">人脈統計</button></div><div class="round-switch">${plan.roundGroups.map(function (_, index) { return `<button class="btn" type="button" data-action="set-round" data-round="${index}" aria-pressed="${index === showRound}">第 ${index + 1} 輪</button>`; }).join("")}</div></section><div class="board">${cards}</div>`;
     }
 
     function rankListHtml(rows, emptyText) {
@@ -2166,14 +2012,14 @@
       const nameOptions = names.map(function (name) {
         return `<option value="${esc(name)}">${esc(name)}</option>`;
       }).join("");
-      const manual = names.length >= 2 ? `<form data-action="add-feedback"><h3>手動補一筆</h3><label class="field">輪次<select name="round">${Array.from({ length: Math.max(1, roundCount) }, function (_, index) { return `<option value="${index + 1}">第 ${index + 1} 輪</option>`; }).join("")}</select></label><label class="field">提供者<select name="giver" required><option value="">請選擇</option>${nameOptions}</select></label><label class="field">對象<select name="receiver" required><option value="">請選擇</option>${nameOptions}</select></label><div class="feedback-flags"><label><input type="checkbox" name="network" value="1" checked>人脈引薦</label><label><input type="checkbox" name="business" value="1">商機引薦</label></div><button class="primary" type="submit">加入紀錄</button></form>` : `<p class="hint">名單至少兩人，才能手動補引薦。</p>`;
+      const manual = names.length >= 2 ? `<form data-action="add-feedback"><h3>手動補一筆</h3><label class="field">輪次<select class="select" name="round">${Array.from({ length: Math.max(1, roundCount) }, function (_, index) { return `<option value="${index + 1}">第 ${index + 1} 輪</option>`; }).join("")}</select></label><label class="field">提供者<select class="select" name="giver" required><option value="">請選擇</option>${nameOptions}</select></label><label class="field">對象<select class="select" name="receiver" required><option value="">請選擇</option>${nameOptions}</select></label><div class="feedback-flags"><label class="check"><input type="checkbox" class="checkbox" name="network" value="1" checked>人脈引薦</label><label class="check"><input type="checkbox" class="checkbox" name="business" value="1">商機引薦</label></div><button class="btn btn-primary" type="submit">加入紀錄</button></form>` : `<p class="hint">名單至少兩人，才能手動補引薦。</p>`;
       const awardBtn = king
-        ? `<button class="primary" type="button" data-action="panel" data-panel="award">人脈王頒獎</button>`
-        : `<button class="primary" type="button" disabled>人脈王頒獎</button>`;
+        ? `<button class="btn btn-primary" type="button" data-action="panel" data-panel="award">人脈王頒獎</button>`
+        : `<button class="btn btn-primary" type="button" disabled>人脈王頒獎</button>`;
       const sessionHint = plan && plan.sessionId
         ? `自動同步中（每 3 秒更新）· 場次 ${plan.sessionId}`
         : "本場尚未建立同步場次，請重新媒合後才會自動收引薦。";
-      return `<section class="panel"><p class="kicker">現場統計</p><h2>人脈王</h2><p>${king ? `${esc(king.name)} 目前 ${king.count} 筆引薦（人脈＋商機）。` : "還沒有引薦紀錄。請會員在組別頁勾選，系統會自動同步。"}</p><p class="hint">已同步 ${store.reporters.length}${roster.length ? " / " + roster.length : ""} 人 · 引薦紀錄 ${edges.length} 筆</p><p class="hint">${esc(sessionHint)}</p><label class="field">統計範圍<select id="stats-round">${roundOptions.join("")}</select></label><div class="actions">${awardBtn}<button class="secondary" type="button" data-action="refresh-feedback">立即同步</button><button class="secondary" type="button" data-action="panel" data-panel="board">回到分組表</button><button class="text-btn" type="button" data-action="clear-feedback">清空引薦統計</button></div></section><div class="split"><section class="panel"><h2>人脈王榜</h2><p class="hint">人脈引薦提供次數</p>${rankListHtml(network, "尚無人脈引薦")}</section><section class="panel"><h2>商機王榜</h2><p class="hint">商機引薦提供次數</p>${rankListHtml(business, "尚無商機引薦")}</section><section class="panel"><h2>總引薦榜</h2><p class="hint">人脈＋商機合計</p>${rankListHtml(total, "尚無紀錄")}</section><section class="panel">${manual}<p class="hint">同一輪、同一對人、同一類型只會算一次，雙方都勾也不會重複。</p></section></div>`;
+      return `<section class="card"><p class="eyebrow">現場統計</p><h2 class="heading heading-sm">人脈王</h2><p>${king ? `${esc(king.name)} 目前 ${king.count} 筆引薦（人脈＋商機）。` : "還沒有引薦紀錄。請會員在組別頁勾選，系統會自動同步。"}</p><p class="hint">已同步 ${store.reporters.length}${roster.length ? " / " + roster.length : ""} 人 · 引薦紀錄 ${edges.length} 筆</p><p class="hint">${esc(sessionHint)}</p><label class="field">統計範圍<select class="select" id="stats-round">${roundOptions.join("")}</select></label><div class="actions">${awardBtn}<button class="btn" type="button" data-action="refresh-feedback">立即同步</button><button class="btn" type="button" data-action="panel" data-panel="board">回到分組表</button><button class="btn btn-quiet btn-sm" type="button" data-action="clear-feedback">清空引薦統計</button></div></section><div class="split"><section class="card"><h2 class="heading heading-sm">人脈王榜</h2><p class="hint">人脈引薦提供次數</p>${rankListHtml(network, "尚無人脈引薦")}</section><section class="card"><h2 class="heading heading-sm">商機王榜</h2><p class="hint">商機引薦提供次數</p>${rankListHtml(business, "尚無商機引薦")}</section><section class="card"><h2 class="heading heading-sm">總引薦榜</h2><p class="hint">人脈＋商機合計</p>${rankListHtml(total, "尚無紀錄")}</section><section class="card">${manual}<p class="hint">同一輪、同一對人、同一類型只會算一次，雙方都勾也不會重複。</p></section></div>`;
     }
 
     function personLookup(roster) {
@@ -2188,10 +2034,10 @@
     }
 
     function awardPlaceHtml(row, place, byName) {
-      if (!row) return `<article class="award-place place-${place}"><span class="medal">第 ${place} 名</span><p class="name">從缺</p><p class="meta-line">本場尚無紀錄</p></article>`;
+      if (!row) return `<article class="card award-place place-${place}"><span class="medal">第 ${place} 名</span><p class="name">從缺</p><p class="meta-line">本場尚無紀錄</p></article>`;
       const person = byName.get(row.name);
       const meta = awardMeta(person);
-      return `<article class="award-place place-${place}"><span class="medal">第 ${place} 名</span><p class="name">${esc(row.name)}</p>${meta ? `<p class="meta-line">${esc(meta)}</p>` : ""}<p class="count">${row.count} 筆引薦</p></article>`;
+      return `<article class="card award-place place-${place}"><span class="medal">第 ${place} 名</span><p class="name">${esc(row.name)}</p>${meta ? `<p class="meta-line">${esc(meta)}</p>` : ""}<p class="count">${row.count} 筆引薦</p></article>`;
     }
 
     function awardConfettiHtml() {
@@ -2222,12 +2068,12 @@
       const business = Match.rankReferrals(edges, "business");
       const byName = personLookup(roster);
       const scope = statsRound === "all" ? "全部輪次" : `第 ${statsRound} 輪`;
-      const controls = `<div class="award-controls"><button class="primary" type="button" data-action="replay-award">再播一次</button><button class="secondary" type="button" data-action="panel" data-panel="stats">回到人脈統計</button><button class="text-btn" type="button" data-action="panel" data-panel="board">回到分組表</button></div>`;
+      const controls = `<div class="award-controls"><button class="btn btn-primary" type="button" data-action="replay-award">再播一次</button><button class="btn" type="button" data-action="panel" data-panel="stats">回到人脈統計</button><button class="btn btn-quiet btn-sm" type="button" data-action="panel" data-panel="board">回到分組表</button></div>`;
       if (!total.length) {
-        return `<section class="award-stage"><div class="award-card"><p class="kicker">現場頒獎</p><h2 class="award-title">人脈王</h2><p class="award-empty">還沒有引薦紀錄，等會員勾選自動同步後再頒獎。</p></div>${controls}</section>`;
+        return `<section class="award-stage"><div class="card award-card"><p class="eyebrow">現場頒獎</p><h2 class="award-title">人脈王</h2><p class="award-empty">還沒有引薦紀錄，等會員勾選自動同步後再頒獎。</p></div>${controls}</section>`;
       }
-      const side = `<div class="award-side"><div class="chip-card"><span>人脈引薦王</span><strong>${network[0] ? esc(network[0].name) : "從缺"}</strong><span>${network[0] ? network[0].count + " 筆人脈引薦" : "尚無紀錄"}</span></div><div class="chip-card"><span>商機引薦王</span><strong>${business[0] ? esc(business[0].name) : "從缺"}</strong><span>${business[0] ? business[0].count + " 筆商機引薦" : "尚無紀錄"}</span></div></div>`;
-      return `<section class="award-stage">${awardConfettiHtml()}<div class="award-card"><p class="kicker">現場頒獎 · ${esc(scope)}</p><h2 class="award-title">本場人脈王</h2><p class="award-sub">依人脈＋商機引薦合計，先揭曉第三名、第二名，最後是人脈王。</p><div class="award-podium">${awardPlaceHtml(total[2], 3, byName)}${awardPlaceHtml(total[1], 2, byName)}${awardPlaceHtml(total[0], 1, byName)}</div>${side}</div>${controls}</section>`;
+      const side = `<div class="award-side"><div class="card chip-card"><span>人脈引薦王</span><strong>${network[0] ? esc(network[0].name) : "從缺"}</strong><span>${network[0] ? network[0].count + " 筆人脈引薦" : "尚無紀錄"}</span></div><div class="card chip-card"><span>商機引薦王</span><strong>${business[0] ? esc(business[0].name) : "從缺"}</strong><span>${business[0] ? business[0].count + " 筆商機引薦" : "尚無紀錄"}</span></div></div>`;
+      return `<section class="award-stage">${awardConfettiHtml()}<div class="card award-card"><p class="eyebrow">現場頒獎 · ${esc(scope)}</p><h2 class="award-title">本場人脈王</h2><p class="award-sub">依人脈＋商機引薦合計，先揭曉第三名、第二名，最後是人脈王。</p><div class="award-podium">${awardPlaceHtml(total[2], 3, byName)}${awardPlaceHtml(total[1], 2, byName)}${awardPlaceHtml(total[0], 1, byName)}</div>${side}</div>${controls}</section>`;
     }
 
     function summaryText(plan) {
@@ -2262,12 +2108,12 @@
       const leaders = leadersOf(plan, roster)[showRound] || [];
       const cards = round.map(function (ids, index) {
         const members = ids.map(function (id) { return byId.get(id); }).filter(Boolean);
-        return `<article class="group-card" style="--swatch:${COLORS[index % COLORS.length]}"><h3>第 ${index + 1} 組</h3><ul>${members.map(function (person) { return `<li><strong>${esc(person.name)}${person.id === leaders[index] ? '<span class="tag is-leader">組長</span>' : ""}</strong><span>${esc([knownChapter(person.chapter), person.industry].filter(Boolean).join(" · "))}</span></li>`; }).join("")}</ul></article>`;
+        return `<article class="card group-card" style="--swatch:${COLORS[index % COLORS.length]}"><h3>第 ${index + 1} 組</h3><ul>${members.map(function (person) { return `<li><strong>${esc(person.name)}${person.id === leaders[index] ? '<span class="badge badge-outline is-leader">組長</span>' : ""}</strong><span>${esc([knownChapter(person.chapter), person.industry].filter(Boolean).join(" · "))}</span></li>`; }).join("")}</ul></article>`;
       }).join("");
-      return `<p class="kicker">第 ${showRound + 1} 輪，共 ${plan.roundGroups.length} 輪。組號就是桌號。</p><div class="board">${cards}</div><div class="round-switch"><button type="button" data-action="round-step" data-step="-1">上一輪</button>${plan.roundGroups.map(function (_, index) { return `<button type="button" data-action="set-round" data-round="${index}" aria-pressed="${index === showRound}">第 ${index + 1} 輪</button>`; }).join("")}<button type="button" data-action="round-step" data-step="1">下一輪</button><button type="button" data-action="panel" data-panel="board">離開投影</button></div>`;
+      return `<p class="eyebrow">第 ${showRound + 1} 輪，共 ${plan.roundGroups.length} 輪。組號就是桌號。</p><div class="board">${cards}</div><div class="round-switch"><button type="button" data-action="round-step" data-step="-1">上一輪</button>${plan.roundGroups.map(function (_, index) { return `<button class="btn" type="button" data-action="set-round" data-round="${index}" aria-pressed="${index === showRound}">第 ${index + 1} 輪</button>`; }).join("")}<button type="button" data-action="round-step" data-step="1">下一輪</button><button type="button" data-action="panel" data-panel="board">離開投影</button></div>`;
     }
 
-    function renderPersonal(payload, preview, sessionId, memberToken) {
+    function renderPersonal(payload, preview, sessionId, memberClaim) {
       let card;
       try { card = Match.decodePersonal(decodeURIComponent(payload)); }
       catch (error) {
@@ -2276,7 +2122,7 @@
       }
       if (!card) {
         document.body.classList.add("focus-result");
-        paint(`<section class="panel"><h2>這張組別讀不起來</h2><p>請主持再出示一次你的結果碼。</p><button class="primary" type="button" data-action="go" data-hash="">回到首頁</button></section>`, "", "組別無法讀取。");
+        paint(`<section class="card"><h2 class="heading heading-sm">這張組別讀不起來</h2><p>請主持再出示一次你的結果碼。</p><button class="btn btn-primary" type="button" data-action="go" data-hash="">回到首頁</button></section>`, "", "組別無法讀取。");
         return;
       }
       if (sessionId) {
@@ -2285,11 +2131,28 @@
       } else if (card.sessionId) {
         activeSessionId = clean(card.sessionId);
       }
-      if (memberToken) card.memberToken = clean(memberToken);
+      const existing = loadJson(STORE.card, null);
+      if (existing && existing.name === card.name && clean(existing.memberToken || "") && clean(existing.sessionId || "") === clean(card.sessionId || "")) {
+        card.memberToken = clean(existing.memberToken);
+      }
       if (!preview) localStorage.setItem(STORE.card, JSON.stringify(card));
       document.body.classList.add("focus-result");
       document.body.classList.remove("projecting", "awarding");
       paint(personalHtml(card, false), "組別存在這支手機。勾選引薦後會自動同步給主持。", `${card.name} 的組別`);
+      if (!preview && clean(memberClaim || "") && !clean(card.memberToken || "")) {
+        syncStatus = "正在啟用同步…";
+        const tip = document.querySelector("[data-sync-status]");
+        if (tip) tip.textContent = syncStatus;
+        redeemMemberClaim(card, card.sessionId, memberClaim).then(function (token) {
+          if (token) {
+            syncStatus = "已啟用同步，勾選後會自動同步給主持";
+          }
+          const statusTip = document.querySelector("[data-sync-status]");
+          if (statusTip) statusTip.textContent = syncStatus || (token ? "已啟用同步" : "缺少個人同步憑證，請主持重新媒合後再掃結果碼");
+          // 重新繪製以反映 hasToken 狀態
+          paint(personalHtml(card, false), "組別存在這支手機。勾選引薦後會自動同步給主持。", `${card.name} 的組別`);
+        });
+      }
     }
 
     function personalHtml(card, preview, placement) {
@@ -2298,26 +2161,26 @@
       const round = card.rounds[index];
       const color = COLORS[(round.group - 1) % COLORS.length];
       const mates = round.mates.map(function (mate) {
-        return `<li><strong>${esc(mate.name)}${round.leader && mate.name === round.leader ? '<span class="tag is-leader">組長</span>' : ""}</strong><span>${esc([chapterLabel(mate.chapter), mate.industry, mate.chain, mate.company].filter(Boolean).join(" · "))}</span></li>`;
+        return `<li><strong>${esc(mate.name)}${round.leader && mate.name === round.leader ? '<span class="badge badge-outline is-leader">組長</span>' : ""}</strong><span>${esc([chapterLabel(mate.chapter), mate.industry, mate.chain, mate.company].filter(Boolean).join(" · "))}</span></li>`;
       }).join("");
       const me = loadMe();
-      const warn = !preview && me && me.name !== card.name ? `<p class="callout">這張卡是 ${esc(card.name)}。若不是你，請掃自己的名字。</p>` : "";
+      const warn = !preview && me && me.name !== card.name ? `<p class="alert alert-info">這張卡是 ${esc(card.name)}。若不是你，請掃自己的名字。</p>` : "";
       const saved = preview ? {} : loadRoundFeedback(card.name, index);
       const sid = clean(card.sessionId || activeSessionId || "");
       const hasToken = Boolean(clean(card.memberToken || ""));
       const syncHint = !sid
         ? "這張組別沒有同步場次，請主持重新媒合後再掃"
         : (hasToken ? "勾選後會自動同步" : "缺少個人同步憑證，請主持重新媒合後再掃結果碼");
-      const feedback = !preview && round.mates.length ? `<div class="feedback-block"><h2>這一輪的引薦回饋</h2><p class="hint">對同組的人勾選即可，可複選。勾選後會自動同步給主持，不用再產生回饋碼。</p>${round.mates.map(function (mate) {
+      const feedback = !preview && round.mates.length ? `<div class="feedback-block"><h2 class="heading heading-sm">這一輪的引薦回饋</h2><p class="hint">對同組的人勾選即可，可複選。勾選後會自動同步給主持，不用再產生回饋碼。</p>${round.mates.map(function (mate) {
         const row = saved[mate.name] || {};
-        return `<div class="feedback-mate" data-mate="${esc(mate.name)}"><strong>${esc(mate.name)}</strong><div class="feedback-flags"><label><input type="checkbox" data-fb="giveNetwork" data-card="${esc(card.name)}" data-round="${index}" data-mate="${esc(mate.name)}"${row.giveNetwork ? " checked" : ""}>我有提供人脈引薦</label><label><input type="checkbox" data-fb="recvNetwork" data-card="${esc(card.name)}" data-round="${index}" data-mate="${esc(mate.name)}"${row.recvNetwork ? " checked" : ""}>我有收到人脈引薦</label><label><input type="checkbox" data-fb="giveBusiness" data-card="${esc(card.name)}" data-round="${index}" data-mate="${esc(mate.name)}"${row.giveBusiness ? " checked" : ""}>我有提供商機引薦</label><label><input type="checkbox" data-fb="recvBusiness" data-card="${esc(card.name)}" data-round="${index}" data-mate="${esc(mate.name)}"${row.recvBusiness ? " checked" : ""}>我有收到商機引薦</label></div></div>`;
+        return `<div class="feedback-mate" data-mate="${esc(mate.name)}"><strong>${esc(mate.name)}</strong><div class="feedback-flags"><label class="check"><input type="checkbox" class="checkbox" data-fb="giveNetwork" data-card="${esc(card.name)}" data-round="${index}" data-mate="${esc(mate.name)}"${row.giveNetwork ? " checked" : ""}>我有提供人脈引薦</label><label class="check"><input type="checkbox" class="checkbox" data-fb="recvNetwork" data-card="${esc(card.name)}" data-round="${index}" data-mate="${esc(mate.name)}"${row.recvNetwork ? " checked" : ""}>我有收到人脈引薦</label><label class="check"><input type="checkbox" class="checkbox" data-fb="giveBusiness" data-card="${esc(card.name)}" data-round="${index}" data-mate="${esc(mate.name)}"${row.giveBusiness ? " checked" : ""}>我有提供商機引薦</label><label class="check"><input type="checkbox" class="checkbox" data-fb="recvBusiness" data-card="${esc(card.name)}" data-round="${index}" data-mate="${esc(mate.name)}"${row.recvBusiness ? " checked" : ""}>我有收到商機引薦</label></div></div>`;
       }).join("")}<p class="hint" data-sync-status>${esc(syncStatus || syncHint)}</p></div>` : "";
       const memberActions = preview
-        ? `<button class="text-btn" type="button" data-action="panel" data-panel="phone">返回主持</button>`
+        ? `<button class="btn btn-quiet btn-sm" type="button" data-action="panel" data-panel="phone">返回主持</button>`
         : placement === "inline"
-          ? `<div class="actions"><button class="secondary" type="button" data-action="go" data-hash="#member">修改個人資料</button><button class="text-btn" type="button" data-action="clear-card">這不是我的組別</button></div>`
-          : `<div class="actions"><button class="secondary" type="button" data-action="go" data-hash="#member">修改個人資料</button><button class="text-btn" type="button" data-action="go" data-hash="">回到首頁</button><button class="text-btn" type="button" data-action="clear-card">這不是我的組別</button></div>`;
-      return `<section class="ticket" style="--swatch:${color}">${warn}<p class="me-name">${esc(card.name)}</p><p class="kicker">第 ${index + 1} 輪，共 ${card.rounds.length} 輪</p><p class="group-no">第 ${round.group} 組</p><p class="walk">走到第 ${round.group} 桌</p>${round.leader ? `<p class="leader-line${round.leader === card.name ? " is-me" : ""}">${round.leader === card.name ? "這一輪你是組長，請帶大家自我介紹、交換需求。" : "組長：" + esc(round.leader)}</p>` : ""}<div class="why">${esc(round.why || "這一輪先認識同組的人")}</div><h2>同組</h2><ul class="mates">${mates || "<li>這一輪沒有其他組員</li>"}</ul>${feedback}<div class="round-switch">${card.rounds.map(function (item, roundIndex) { return `<button type="button" data-action="set-round" data-round="${roundIndex}" aria-pressed="${roundIndex === index}">第 ${roundIndex + 1} 輪</button>`; }).join("")}</div>${memberActions}</section>`;
+          ? `<div class="actions"><button class="btn btn-quiet btn-sm" type="button" data-action="go" data-hash="#member">修改個人資料</button><button class="btn btn-quiet btn-sm" type="button" data-action="clear-card">這不是我的組別</button></div>`
+          : `<div class="actions"><button class="btn btn-quiet btn-sm" type="button" data-action="go" data-hash="#member">修改個人資料</button><button class="btn btn-quiet btn-sm" type="button" data-action="go" data-hash="">回到首頁</button><button class="btn btn-quiet btn-sm" type="button" data-action="clear-card">這不是我的組別</button></div>`;
+      return `<section class="card ticket" style="--swatch:${color}">${warn}<p class="me-name">${esc(card.name)}</p><p class="eyebrow">第 ${index + 1} 輪，共 ${card.rounds.length} 輪</p><p class="group-no">第 ${round.group} 組</p><p class="walk">走到第 ${round.group} 桌</p>${round.leader ? `<p class="leader-line${round.leader === card.name ? " is-me" : ""}">${round.leader === card.name ? "這一輪你是組長，請帶大家自我介紹、交換需求。" : "組長：" + esc(round.leader)}</p>` : ""}<div class="why">${esc(round.why || "這一輪先認識同組的人")}</div><h2 class="heading heading-sm">同組</h2><ul class="mates">${mates || "<li>這一輪沒有其他組員</li>"}</ul>${feedback}<div class="round-switch">${card.rounds.map(function (item, roundIndex) { return `<button class="btn btn-sm${roundIndex === index ? " btn-primary" : ""}" type="button" data-action="set-round" data-round="${roundIndex}" aria-pressed="${roundIndex === index}">第 ${roundIndex + 1} 輪</button>`; }).join("")}</div>${memberActions}</section>`;
     }
 
     function clamp(value, min, max, fallback) {
@@ -2359,7 +2222,7 @@
         try {
           const created = await createSessionForPlan(result, roster, settings);
           result.sessionId = created.id;
-          result.memberTokens = created.tokens || {};
+          result.memberClaims = created.claims || {};
           activeSessionId = result.sessionId;
           saveHostFeedback({ edges: [], reporters: [] });
           statusMessage = result.singleGroup
@@ -2367,7 +2230,7 @@
             : "分組完成，已開啟引薦自動同步。可以投影，或把結果碼給會員掃。";
         } catch (syncError) {
           result.sessionId = "";
-          result.memberTokens = {};
+          result.memberClaims = {};
           statusMessage = (result.singleGroup ? "人數只夠一組，已排成 1 輪。" : "分組完成。") + "但同步場次建立失敗：" + (syncError.message || "請稍後重試");
         }
         savePlan(result);
@@ -2399,19 +2262,19 @@
         catch (again) { report = null; }
       }
       if (!report) {
-        paint(`<section class="panel"><h2>這張回饋碼讀不起來</h2><p>請會員重新出示回饋碼。</p><button class="primary" type="button" data-action="go" data-hash="#host">回到主持</button></section>`, "", "回饋碼無法讀取。");
+        paint(`<section class="card"><h2 class="heading heading-sm">這張回饋碼讀不起來</h2><p>請會員重新出示回饋碼。</p><button class="btn btn-primary" type="button" data-action="go" data-hash="#host">回到主持</button></section>`, "", "回饋碼無法讀取。");
         return;
       }
       const result = ingestHostFeedback(report);
       hostPanel = "stats";
-      paint(`<section class="panel"><p class="kicker">已收下回饋</p><h2>${esc(result.reporter)}</h2><p>這次讀到 ${result.edges} 筆勾選，名單裡新增 ${result.added} 筆引薦紀錄。</p><p>目前共 ${result.reporters} 人交過回饋碼，引薦紀錄 ${result.total} 筆。</p><div class="actions"><button class="primary" type="button" data-action="go-stats">看人脈統計</button><button class="secondary" type="button" data-action="go" data-hash="#host">回到主持</button></div></section>`, "請繼續掃下一位，或打開人脈統計。", "回饋已進人脈統計。");
+      paint(`<section class="card"><p class="eyebrow">已收下回饋</p><h2 class="heading heading-sm">${esc(result.reporter)}</h2><p>這次讀到 ${result.edges} 筆勾選，名單裡新增 ${result.added} 筆引薦紀錄。</p><p>目前共 ${result.reporters} 人交過回饋碼，引薦紀錄 ${result.total} 筆。</p><div class="actions"><button class="btn btn-primary" type="button" data-action="go-stats">看人脈統計</button><button class="btn" type="button" data-action="go" data-hash="#host">回到主持</button></div></section>`, "請繼續掃下一位，或打開人脈統計。", "回饋已進人脈統計。");
     }
 
     function render() {
       const parsed = parseAppHash();
       if (parsed.type === "ingest") return renderIngest(parsed.payload);
       if (parsed.type === "feedback") return renderFeedbackIngest(parsed.payload);
-      if (parsed.type === "personal") return renderPersonal(parsed.payload, false, parsed.sessionId, parsed.memberToken);
+      if (parsed.type === "personal") return renderPersonal(parsed.payload, false, parsed.sessionId, parsed.memberClaim);
       if (parsed.type === "member") return renderMember();
       if (parsed.type === "host") return renderHost();
       stopFeedbackPoll();
@@ -2451,11 +2314,8 @@
         const card = loadJson(STORE.card, null);
         if (!card || !card.rounds || !card.rounds.length) return;
         showRound = 0;
-        const sid = clean(card.sessionId || activeSessionId || "");
-        const token = clean(card.memberToken || "");
-        go("#p=" + Match.encodePersonal(card, Boolean(card.rounds.some(function (round) {
-          return round.mates.some(function (mate) { return mate.company; });
-        }))) + (sid ? "&s=" + encodeURIComponent(sid) : "") + (token ? "&t=" + encodeURIComponent(token) : ""));
+        // 本機已有 sync token 時不放回網址，避免再外洩。
+        go(personalHash(card));
         return;
       }
       if (action === "clear-card") {
