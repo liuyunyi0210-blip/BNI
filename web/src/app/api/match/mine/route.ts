@@ -48,7 +48,13 @@ export async function POST(request: Request) {
   }
   if (result.waiting) {
     return Response.json(
-      { ok: true, waiting: true, name: result.name },
+      {
+        ok: true,
+        waiting: true,
+        name: result.name,
+        eventTitle: result.eventTitle,
+        eventDate: result.eventDate,
+      },
       { status: 200, headers: headersFor(identity) },
     );
   }
@@ -59,6 +65,8 @@ export async function POST(request: Request) {
       name: result.name,
       sessionId: result.sessionId,
       rounds: result.rounds,
+      eventTitle: result.eventTitle,
+      eventDate: result.eventDate,
     },
     { status: 200, headers: headersFor(identity) },
   );

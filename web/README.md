@@ -10,7 +10,7 @@
 - 範本：`/samples/members-template.csv`（假資料）
 - 大芯名單：repo 根目錄 `data/daxin-roster.csv`（不隨 App 發布）；主辦登入後到「匯入」上傳即可寫入資料庫
 - 大展名單：repo 根目錄 `data/dazhan-roster.csv`（自 2026-10-01 大展白金分會會員簡介抽出，不隨 App 發布）；同樣由主辦匯入
-- 現場組別／回饋：綁在登錄資料的那支手機，不必掃結果碼；訪客不必登入
+- 現場組別／回饋：綁在登錄資料的那支手機，自動帶入目前開啟場次（先是 12 月 13 日），不必掃結果碼；之後新場次由主辦再開
 
 本地開發使用 PGlite。發布到 Cursor Apps 時會建立 Postgres，並在 build 跑 migrations。
 

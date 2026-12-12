@@ -1,0 +1,133 @@
+"use client";
+
+import { FormEvent, useCallback, useEffect, useState } from "react";
+
+type MatchEvent = {
+  id: number;
+  title: string;
+  eventDate: string;
+  status: "open" | "closed";
+  createdAt: string;
+  closedAt: string | null;
+};
+
+function todayIso() {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, "0");
+  const d = String(now.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+export function HostEventsPanel() {
+  const [open, setOpen] = useState<MatchEvent | null>(null);
+  const [events, setEvents] = useState<MatchEvent[]>([]);
+  const [eventDate, setEventDate] = useState(todayIso);
+  const [title, setTitle] = useState("");
+  const [status, setStatus] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  const load = useCallback(async () => {
+    const res = await fetch("/api/match/events", { credentials: "same-origin" });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      throw new Error(data.error || (res.status === 401 || res.status === 403 ? "請先主辦登入" : "讀取場次失敗"));
+    }
+    setOpen((data.open as MatchEvent | null) || null);
+    setEvents(Array.isArray(data.events) ? (data.events as MatchEvent[]) : []);
+  }, []);
+
+  useEffect(() => {
+    load().catch((err: Error) => setError(err.message));
+  }, [load]);
+
+  async function onOpen(event: FormEvent) {
+    event.preventDefault();
+    setBusy(true);
+    setError("");
+    setStatus("");
+    try {
+      const res = await fetch("/api/match/events", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          eventDate,
+          title: title.trim() || undefined,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "無法開啟場次");
+      setStatus(`已開啟「${data.event?.title || "新場次"}」。會員前台會自動帶入這一場，不必再選。`);
+      setTitle("");
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "無法開啟場次");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section className="card">
+      <p className="eyebrow">場次管理</p>
+      <h2 className="heading heading-sm">目前開啟的場次</h2>
+      <p className="hint">
+        這次是 12 月 13 日場次。會員不用選場次，前台會自動帶入目前開啟的這一場。之後要辦下一場，再從這裡開啟新場次。
+      </p>
+      {status ? <p className="alert alert-success">{status}</p> : null}
+      {error ? <p className="alert alert-danger">{error}</p> : null}
+      {open ? (
+        <p>
+          <strong>{open.title}</strong>
+          <span className="meta"> · {open.eventDate} · 開啟中</span>
+        </p>
+      ) : (
+        <p className="hint">目前沒有開啟中的場次。</p>
+      )}
+      <form className="form grid two" onSubmit={onOpen}>
+        <label className="field">
+          新場次日期
+          <input
+            className="input"
+            type="date"
+            required
+            value={eventDate}
+            onChange={(e) => setEventDate(e.target.value)}
+          />
+        </label>
+        <label className="field">
+          名稱（可留空）
+          <input
+            className="input"
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            placeholder="例如：1月10日場次"
+          />
+        </label>
+        <div className="actions" style={{ gridColumn: "1 / -1" }}>
+          <button className="btn" type="submit" disabled={busy}>
+            {busy ? "開啟中…" : "開啟新場次"}
+          </button>
+        </div>
+      </form>
+      {events.length > 1 ? (
+        <div style={{ marginTop: 12 }}>
+          <p className="hint">近期場次</p>
+          <ul className="mate-list">
+            {events.slice(0, 6).map((item) => (
+              <li key={item.id}>
+                <strong>
+                  {item.title}
+                  {item.status === "open" ? " · 開啟中" : ""}
+                </strong>
+                <span>{item.eventDate}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+    </section>
+  );
+}

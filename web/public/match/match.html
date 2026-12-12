@@ -1600,7 +1600,8 @@
       }
       return {
         id: data.id,
-        claims: data.claims && typeof data.claims === "object" ? data.claims : {}
+        claims: data.claims && typeof data.claims === "object" ? data.claims : {},
+        eventTitle: clean(data.eventTitle || "")
       };
     }
 
@@ -2260,9 +2261,10 @@
           result.memberClaims = created.claims || {};
           activeSessionId = result.sessionId;
           saveHostFeedback({ edges: [], reporters: [] });
+          const eventHint = created.eventTitle ? "已寫入「" + created.eventTitle + "」。" : "已寫入目前開啟場次。";
           statusMessage = result.singleGroup
-            ? "人數只夠一組，已排成 1 輪，並開啟自動同步。"
-            : "分組完成，已開啟引薦自動同步。會員用登錄的那支手機打開前台就會看到組別。";
+            ? "人數只夠一組，已排成 1 輪，並開啟自動同步。" + eventHint
+            : "分組完成，已開啟引薦自動同步。" + eventHint + "會員用登錄的那支手機打開前台就會看到組別。";
         } catch (syncError) {
           result.sessionId = "";
           result.memberClaims = {};
@@ -2786,6 +2788,8 @@
           if (existing && existing.source === "device") {
             localStorage.removeItem(STORE.card);
             if (!location.hash || location.hash === "#") render();
+          } else if ((!location.hash || location.hash === "#") && clean(data.eventTitle || "")) {
+            statusMessage = "已自動帶入「" + clean(data.eventTitle) + "」。主持完成媒合後，組別會顯示在這裡。";
           }
           return;
         }

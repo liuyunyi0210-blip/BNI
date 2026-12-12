@@ -1,5 +1,6 @@
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import { sql } from "./db";
+import { ensureDefaultOpenEvent, getOpenMatchEvent } from "./match-events";
 
 export const MATCH_MODES = ["resource", "chain", "clients"] as const;
 export type MatchMode = (typeof MATCH_MODES)[number];
@@ -205,7 +206,7 @@ export async function createMatchSession(input: {
   modes: unknown;
   plan: unknown;
   roster: unknown;
-}): Promise<{ id: string; claims: Record<string, string> }> {
+}): Promise<{ id: string; claims: Record<string, string>; eventId: number; eventTitle: string }> {
   const id = randomBytes(18).toString("base64url");
   const groupSize = Math.max(2, Math.min(8, Number(input.groupSize) || 4));
   const rounds = Math.max(1, Math.min(8, Number(input.rounds) || 3));
@@ -221,14 +222,17 @@ export async function createMatchSession(input: {
     tokens[name] = randomBytes(18).toString("base64url");
     claims[name] = randomBytes(18).toString("base64url");
   }
+  const event = await ensureDefaultOpenEvent();
+  const title = clean(input.title, 80) || event.title;
   const planRecord = input.plan && typeof input.plan === "object" ? (input.plan as Record<string, unknown>) : {};
   const cards = sanitizeGroupCards(planRecord.cards, roster);
   await sql(
-    `insert into match_sessions (id, title, group_size, rounds, modes_json, plan_json, roster_json, tokens_json, claims_json)
-     values ($1, $2, $3, $4, $5::jsonb, $6::jsonb, $7::jsonb, $8::jsonb, $9::jsonb)`,
+    `insert into match_sessions
+      (id, title, group_size, rounds, modes_json, plan_json, roster_json, tokens_json, claims_json, event_id)
+     values ($1, $2, $3, $4, $5::jsonb, $6::jsonb, $7::jsonb, $8::jsonb, $9::jsonb, $10)`,
     [
       id,
-      clean(input.title, 80),
+      title,
       groupSize,
       rounds,
       JSON.stringify(modes),
@@ -236,10 +240,11 @@ export async function createMatchSession(input: {
       JSON.stringify(roster),
       JSON.stringify(tokens),
       JSON.stringify(claims),
+      event.id,
     ],
   );
   // 只回傳一次性 claim；長期 sync token 不下發到主辦端，避免再寫進可分享連結。
-  return { id, claims };
+  return { id, claims, eventId: event.id, eventTitle: event.title };
 }
 
 /** 場次摘要（主辦用）：不含 tokens／claims。 */
@@ -426,35 +431,53 @@ async function nameForDeviceToken(
 }
 
 /**
- * 最新一場媒合裡，這支手機對應的組別。
- * 人不在最新一場時回 waiting，不把舊場組別再送出來。
+ * 目前開啟場次裡，最新一場媒合對應這支手機的組別。
+ * 人不在這一場時回 waiting，不把舊場或已關閉場次的組別再送出來。
  */
 export async function getGroupForDevice(deviceToken: string): Promise<
-  | { waiting: true; name: string }
-  | { waiting: false; name: string; sessionId: string; rounds: GroupRound[] }
+  | { waiting: true; name: string; eventTitle: string; eventDate: string }
+  | {
+      waiting: false;
+      name: string;
+      sessionId: string;
+      rounds: GroupRound[];
+      eventTitle: string;
+      eventDate: string;
+    }
   | { error: string }
 > {
   const who = await nameForDeviceToken(deviceToken);
   if ("error" in who) return who;
+  const event = (await getOpenMatchEvent()) || (await ensureDefaultOpenEvent());
   const rows = await sql<{ id: string; roster_json: unknown; plan_json: unknown }>(
     `select id, roster_json, plan_json
      from match_sessions
+     where event_id = $1
      order by created_at desc
      limit 1`,
+    [event.id],
   );
   const session = rows[0];
-  if (!session) return { waiting: true, name: who.full };
+  if (!session) {
+    return { waiting: true, name: who.full, eventTitle: event.title, eventDate: event.eventDate };
+  }
   const roster = parseRoster(session.roster_json);
-  if (!roster.includes(who.name)) return { waiting: true, name: who.full };
+  if (!roster.includes(who.name)) {
+    return { waiting: true, name: who.full, eventTitle: event.title, eventDate: event.eventDate };
+  }
   const card = sanitizeGroupCards(parsePlan(session.plan_json).cards, roster).find(
     (item) => clean(item.name, 20) === who.name,
   );
-  if (!card) return { waiting: true, name: who.full };
+  if (!card) {
+    return { waiting: true, name: who.full, eventTitle: event.title, eventDate: event.eventDate };
+  }
   return {
     waiting: false,
     name: card.name,
     sessionId: clean(session.id, 64),
     rounds: card.rounds,
+    eventTitle: event.title,
+    eventDate: event.eventDate,
   };
 }
 

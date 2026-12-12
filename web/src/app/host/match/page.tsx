@@ -1,3 +1,4 @@
+import { HostEventsPanel } from "../../../components/HostEventsPanel";
 import { HostGate } from "../../../components/HostGate";
 import { HostMatchPanel } from "../../../components/HostMatchPanel";
 import { HostNav } from "../../../components/HostNav";
@@ -9,12 +10,15 @@ export default function HostMatchPage() {
         <div>
           <p className="eyebrow brand-mark">BNI · 主辦</p>
           <h1 className="heading heading-xl">媒合設定</h1>
-          <p className="lead lead-sm sub">只帶已報名的人進現場分組。</p>
+          <p className="lead lead-sm sub">目前自動帶入開啟中的場次；只帶已報名的人進現場分組。</p>
         </div>
         <HostNav current="match" />
       </header>
       <HostGate>
-        <HostMatchPanel />
+        <div className="grid" style={{ gap: 12 }}>
+          <HostEventsPanel />
+          <HostMatchPanel />
+        </div>
       </HostGate>
     </main>
   );

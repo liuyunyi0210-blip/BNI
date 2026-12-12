@@ -171,6 +171,7 @@ export function MyGroup() {
   const [ready, setReady] = useState(false);
   const [deviceState, setDeviceState] = useState<DeviceState>("unknown");
   const [waitingName, setWaitingName] = useState("");
+  const [eventTitle, setEventTitle] = useState("");
   const syncTimer = useRef<number | null>(null);
 
   useEffect(() => {
@@ -199,14 +200,17 @@ export function MyGroup() {
           name?: string;
           sessionId?: string;
           rounds?: Round[];
+          eventTitle?: string;
         };
         if (stopped) return;
         if (res.status === 401) {
           setDeviceState("invalid");
           setWaitingName("");
+          setEventTitle("");
           return;
         }
         if (!res.ok) return;
+        setEventTitle(clean(data.eventTitle));
         if (data.waiting || !data.sessionId || !Array.isArray(data.rounds) || !data.rounds.length) {
           setDeviceState("waiting");
           setWaitingName(clean(data.name));
@@ -324,7 +328,10 @@ export function MyGroup() {
         <p className="heading heading-sm" style={{ margin: "4px 0 0" }}>
           {waitingName || "已登錄"}
         </p>
-        <p className="hint">這支手機就是憑證。主持完成媒合後，組別會顯示在這裡，不必掃條碼。</p>
+        <p className="hint">
+          {eventTitle ? `已自動帶入「${eventTitle}」。` : "已自動帶入目前場次。"}
+          這支手機就是憑證。主持完成媒合後，組別會顯示在這裡，不必掃條碼、也不必選場次。
+        </p>
       </section>
     );
   }
@@ -351,7 +358,7 @@ export function MyGroup() {
 
   return (
     <section className="card my-group" aria-label="這支手機的組別">
-      <p className="eyebrow">這支手機的組別</p>
+      <p className="eyebrow">這支手機的組別{eventTitle ? ` · ${eventTitle}` : ""}</p>
       <p className="heading heading-sm" style={{ margin: "4px 0 0" }}>
         {card.name}
       </p>

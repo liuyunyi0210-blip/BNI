@@ -109,7 +109,7 @@ export function HostMatchPanel() {
       <p className="eyebrow">媒合設定</p>
       <h2 className="heading heading-sm">現場分組</h2>
       <p className="hint">
-        只會把已報名的人帶進媒合。預載名單裡沒填表的人不會進去。每輪可選資源媒合／產業鏈／同客群。開始媒合後，會員用登錄資料的那支手機打開前台，就會看到自己的組別。
+        會寫進目前開啟的場次。只會把已報名的人帶進媒合；預載名單裡沒填表的人不會進去。每輪可選資源媒合／產業鏈／同客群。開始媒合後，會員用登錄資料的那支手機打開前台，就會看到自己的組別。
       </p>
       {status ? <p className="alert alert-success">{status}</p> : null}
       {error ? <p className="alert alert-danger">{error}</p> : null}
