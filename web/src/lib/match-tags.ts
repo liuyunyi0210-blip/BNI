@@ -15,6 +15,8 @@ export type TagPersonInput = {
   chain?: string;
   have?: string;
   want?: string;
+  /** 已有 AI 標籤時可帶回，伺服器會沿用、不再重貼。 */
+  tags?: Partial<MatchTags> | null;
 };
 
 const GENERIC = new Set(
@@ -348,6 +350,18 @@ async function tagRosterWithAi(
   }
 }
 
+function hasReusableAiTags(raw: unknown): MatchTags | null {
+  if (!raw || typeof raw !== "object") return null;
+  const value = raw as Partial<MatchTags>;
+  if (value.source !== "ai") return null;
+  const offer = uniq(Array.isArray(value.offer) ? value.offer.map(String) : []);
+  const want = uniq(Array.isArray(value.want) ? value.want.map(String) : []);
+  const clients = uniq(Array.isArray(value.clients) ? value.clients.map(String) : []);
+  const chains = uniq(Array.isArray(value.chains) ? value.chains.map(String) : []);
+  if (!(offer.length || want.length || clients.length || chains.length)) return null;
+  return { offer, want, clients, chains, source: "ai" };
+}
+
 export async function tagRoster(
   people: TagPersonInput[],
   options?: { preferAi?: boolean },
@@ -356,18 +370,44 @@ export async function tagRoster(
   source: "rules" | "ai";
   aiError?: string;
   aiProvider?: string;
+  reusedAi: number;
+  freshTagged: number;
 }> {
   const preferAi = options?.preferAi !== false;
-  const ai = preferAi ? await tagRosterWithAi(people) : null;
-  const tags = ai?.tags?.length ? ai.tags : null;
-  const source = tags ? ("ai" as const) : ("rules" as const);
+  const kept = people.map((person) => hasReusableAiTags(person.tags));
+  const needIndexes = people.map((_, index) => index).filter((index) => !kept[index]);
+  const needPeople = needIndexes.map((index) => {
+    const { tags: _ignored, ...rest } = people[index];
+    return rest;
+  });
+
+  let fresh: MatchTags[] | null = null;
+  let aiError: string | undefined;
+  let aiProvider: "gemini" | "openai" | undefined = resolveAiProvider()?.kind;
+  if (preferAi && needPeople.length) {
+    const ai = await tagRosterWithAi(needPeople);
+    if (ai?.provider === "gemini" || ai?.provider === "openai") aiProvider = ai.provider;
+    if (ai?.tags?.length) fresh = ai.tags;
+    else aiError = ai?.error;
+  }
+
+  let freshCursor = 0;
+  const taggedPeople = people.map((person, index) => {
+    if (kept[index]) {
+      const { tags: _ignored, ...rest } = person;
+      return { ...rest, tags: kept[index] as MatchTags };
+    }
+    const fromAi = fresh?.[freshCursor++];
+    const { tags: _ignored, ...rest } = person;
+    return { ...rest, tags: fromAi || tagPersonRules(person) };
+  });
+  const allAi = taggedPeople.every((person) => person.tags.source === "ai");
   return {
-    source,
-    aiError: tags ? undefined : ai?.error,
-    aiProvider: ai?.provider || resolveAiProvider()?.kind,
-    people: people.map((person, index) => ({
-      ...person,
-      tags: tags?.[index] || tagPersonRules(person),
-    })),
+    source: allAi ? ("ai" as const) : ("rules" as const),
+    aiError: allAi ? undefined : aiError,
+    aiProvider,
+    reusedAi: kept.filter(Boolean).length,
+    freshTagged: fresh?.length || 0,
+    people: taggedPeople,
   };
 }
