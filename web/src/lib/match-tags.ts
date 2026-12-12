@@ -251,10 +251,17 @@ function parseAiPeopleJson(content: string): AiTagged[] {
 }
 
 async function callGemini(key: string, prompt: string): Promise<{ content?: string; error?: string }> {
-  // gemini-2.0-flash 已於 2026-06-01 下線；預設改用現行 flash。
-  const preferred = process.env.GEMINI_MATCH_MODEL?.trim() || "gemini-3.6-flash";
+  // gemini-2.0-flash 已於 2026-06-01 下線；預設用現行 Flash（見 Google models 文件）。
+  const preferred = process.env.GEMINI_MATCH_MODEL?.trim() || "gemini-3.8-flash";
   const models = Array.from(
-    new Set([preferred, "gemini-3.6-flash", "gemini-3.1-flash-lite", "gemini-1.5-flash"]),
+    new Set([
+      preferred,
+      "gemini-3.8-flash",
+      "gemini-3.6-flash",
+      "gemini-3.5-flash-lite",
+      "gemini-3.1-flash-lite",
+      "gemini-4-hydrogen",
+    ]),
   );
   let lastError = "gemini_http_404";
   for (const model of models) {
@@ -274,7 +281,7 @@ async function callGemini(key: string, prompt: string): Promise<{ content?: stri
       }),
     });
     if (!res.ok) {
-      lastError = `gemini_http_${res.status}`;
+      lastError = `gemini_http_${res.status}:${model}`;
       if (res.status === 404) continue;
       return { error: lastError };
     }
@@ -283,7 +290,7 @@ async function callGemini(key: string, prompt: string): Promise<{ content?: stri
     };
     const content = data.candidates?.[0]?.content?.parts?.map((part) => part.text || "").join("") || "";
     if (!content) {
-      lastError = "gemini_empty";
+      lastError = `gemini_empty:${model}`;
       continue;
     }
     return { content };
