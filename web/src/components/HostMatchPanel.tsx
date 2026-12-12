@@ -59,7 +59,7 @@ export function HostMatchPanel() {
     setError("");
     setStatus("");
     try {
-      const res = await fetch("/api/members?admin=1", { credentials: "same-origin" });
+      const res = await fetch("/api/members?admin=1&registered=1", { credentials: "same-origin" });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         setError(data.error || (res.status === 401 ? "請先主辦登入" : "讀取名單失敗"));
@@ -67,7 +67,7 @@ export function HostMatchPanel() {
       }
       const members = (data.members || []) as Member[];
       if (members.length < 2) {
-        setError("名單至少兩人才能媒合，請先匯入或請會員登錄資料。");
+        setError("已報名的人還不到兩位，無法媒合。請先請會員填表，或在會員管理勾選已報名。");
         return;
       }
       const roster = members.map((m) => ({
@@ -81,7 +81,13 @@ export function HostMatchPanel() {
         have: m.have || "",
         want: m.want || "",
       }));
-      const chapterRoster = members.map((m) => [m.name, m.company || "", m.industry || "", m.have || ""]);
+      const chapterRoster = members.map((m) => [
+        m.name,
+        m.company || "",
+        m.industry || "",
+        m.have || "",
+        m.chapter || "",
+      ]);
       localStorage.setItem("bni-match-roster-v1", JSON.stringify(roster));
       localStorage.setItem("bni-match-chapter-v1", JSON.stringify(chapterRoster));
       localStorage.removeItem("bni-match-plan-v1");
@@ -89,7 +95,7 @@ export function HostMatchPanel() {
         "bni-match-host-settings-v1",
         JSON.stringify({ groupSize, rounds, modes: modeRows, at: Date.now() }),
       );
-      setStatus(`已帶入 ${roster.length} 人，正在打開媒合台…`);
+      setStatus(`已帶入 ${roster.length} 位已報名的人，正在打開媒合台…`);
       window.location.href = `/match/match.html#host`;
     } catch {
       setError("無法載入名單");
@@ -103,7 +109,7 @@ export function HostMatchPanel() {
       <p className="eyebrow">媒合設定</p>
       <h2 className="heading heading-sm">現場分組</h2>
       <p className="hint">
-        只有主辦登入後才能使用。會把資料庫名單帶進同站的媒合台；每輪可選資源媒合／產業鏈／同客群，引薦改自動同步。
+        只會把已報名的人帶進媒合。預載名單裡沒填表的人不會進去。每輪可選資源媒合／產業鏈／同客群。
       </p>
       {status ? <p className="alert alert-success">{status}</p> : null}
       {error ? <p className="alert alert-danger">{error}</p> : null}
@@ -145,7 +151,7 @@ export function HostMatchPanel() {
       </div>
       <div className="actions">
         <button className="btn btn-primary" type="button" disabled={busy} onClick={loadRosterAndOpen}>
-          {busy ? "準備中…" : "載入名單並打開媒合台"}
+          {busy ? "準備中…" : "載入已報名並打開媒合台"}
         </button>
         <a className="btn" href="/match/match.html#host">
           只打開媒合台（用本機既有名單）

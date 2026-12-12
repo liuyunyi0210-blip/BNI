@@ -25,7 +25,8 @@ export async function GET(request: Request) {
     if (identity instanceof Response) return identity;
     const q = url.searchParams.get("q") || undefined;
     const chapter = url.searchParams.get("chapter") || undefined;
-    const rows = await listMembers({ q, chapter, includeInactive: false });
+    const registeredOnly = url.searchParams.get("registered") === "1";
+    const rows = await listMembers({ q, chapter, includeInactive: false, registeredOnly });
     return Response.json(
       { members: rows, sample: !process.env.DATABASE_URL },
       { headers: { "cache-control": "private, no-store" } },

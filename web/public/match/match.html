@@ -1775,23 +1775,19 @@
 
     async function ensureChapterRoster() {
       if (chapterRosterLoaded || chapterRosterLoading) return;
-      const saved = loadChapterRoster();
-      if (saved.length) {
-        CHAPTER = saved;
-        chapterRosterLoaded = true;
-        return;
-      }
       chapterRosterLoading = true;
       try {
-        const res = await fetch("/api/members?limit=100", { credentials: "same-origin" });
+        const res = await fetch("/api/members?admin=1&registered=1", { credentials: "same-origin" });
         const data = await res.json().catch(function () { return {}; });
-        if (!res.ok) throw new Error(data && data.error ? data.error : "讀取分會名單失敗");
+        if (!res.ok) throw new Error(data && data.error ? data.error : "讀取已報名名單失敗");
         CHAPTER = Array.isArray(data.members) ? data.members.map(function (row) {
           return [clean(row.name, 20), clean(row.company, 40), clean(row.industry, 20), clean(row.have, 120), knownChapter(row.chapter) || "大芯"];
         }).filter(function (row) { return row[0]; }) : [];
         saveChapterRoster(CHAPTER);
       } catch (error) {
-        if (!statusMessage) statusMessage = "讀不到既有名單，仍可手動加入或掃資料碼。";
+        const saved = loadChapterRoster();
+        if (saved.length) CHAPTER = saved;
+        else if (!statusMessage) statusMessage = "讀不到已報名名單，仍可手動加入或掃資料碼。";
       } finally {
         chapterRosterLoaded = true;
         chapterRosterLoading = false;

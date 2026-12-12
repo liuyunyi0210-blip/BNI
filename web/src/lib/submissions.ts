@@ -1,6 +1,6 @@
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import { sql } from "./db";
-import { createMember, normalizeMember, updateMember, type MemberInput } from "./members";
+import { createMember, markMemberRegistered, normalizeMember, updateMember, type MemberInput } from "./members";
 
 export type { MemberInput };
 
@@ -152,6 +152,7 @@ export async function submitGuestProfile(
       if ("error" in updated) return updated;
       const passed = await passIfNoExistingMember(updated, Boolean(existingMember));
       if ("error" in passed) return passed;
+      await markMemberRegistered(passed.submission.name, passed.submission.chapter || "");
       return {
         ok: true,
         submission: passed.submission,
@@ -180,6 +181,7 @@ export async function submitGuestProfile(
     if ("error" in updated) return updated;
     const passed = await passIfNoExistingMember(updated, Boolean(existingMember));
     if ("error" in passed) return passed;
+    await markMemberRegistered(passed.submission.name, passed.submission.chapter || "");
     return {
       ok: true,
       submission: passed.submission,
@@ -217,6 +219,7 @@ export async function submitGuestProfile(
   );
   const passed = await passIfNoExistingMember(rows[0], Boolean(existingMember));
   if ("error" in passed) return passed;
+  await markMemberRegistered(passed.submission.name, passed.submission.chapter || "");
   return {
     ok: true,
     submission: passed.submission,

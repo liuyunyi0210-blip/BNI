@@ -14,6 +14,7 @@ export type Member = {
   phone: string;
   email: string;
   notes: string;
+  registered: boolean;
   active: boolean;
   created_at: string;
   updated_at: string;
@@ -36,6 +37,7 @@ export type MemberInput = {
   phone?: string;
   email?: string;
   notes?: string;
+  registered?: boolean;
   active?: boolean;
 };
 
@@ -74,10 +76,12 @@ function memberWhere(opts: {
   q?: string;
   chapter?: string;
   includeInactive?: boolean;
+  registeredOnly?: boolean;
 }): { where: string[]; params: unknown[] } {
   const params: unknown[] = [];
   const where: string[] = [];
   if (!opts.includeInactive) where.push("active = true");
+  if (opts.registeredOnly) where.push("registered = true");
   if (opts.chapter) {
     params.push(opts.chapter);
     where.push(`chapter = $${params.length}`);
@@ -101,16 +105,17 @@ function rosterQuery(opts: {
   q?: string;
   chapter?: string;
   includeInactive?: boolean;
+  registeredOnly?: boolean;
 }, columns: string): { sqlText: string; params: unknown[] } {
   const { where, params } = memberWhere(opts);
   const sqlText = `with official as (
       select m.id, m.name, m.chapter, m.role, m.company, m.industry, m.chain, m.have, m.want,
-             m.phone, m.email, m.notes, m.active, m.created_at, m.updated_at
+             m.phone, m.email, m.notes, m.registered, m.active, m.created_at, m.updated_at
       from members m
     ),
     pending_only as (
       select -s.id as id, s.name, s.chapter, s.role, s.company, s.industry, s.chain, s.have, s.want,
-             ''::text as phone, ''::text as email, '待審'::text as notes, true as active,
+             ''::text as phone, ''::text as email, '待審'::text as notes, true as registered, true as active,
              s.created_at, s.created_at as updated_at
       from member_submissions s
       where s.status = 'pending'
@@ -134,6 +139,7 @@ export async function listMembers(opts: {
   q?: string;
   chapter?: string;
   includeInactive?: boolean;
+  registeredOnly?: boolean;
 } = {}): Promise<Member[]> {
   const { sqlText, params } = rosterQuery(opts, "*");
   return sql<Member>(sqlText, params);
@@ -178,8 +184,8 @@ export async function createMember(input: MemberInput): Promise<Member | { error
   try {
     const rows = await sql<Member>(
       `insert into members
-        (name, chapter, role, company, industry, chain, have, want, phone, email, notes, active)
-       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
+        (name, chapter, role, company, industry, chain, have, want, phone, email, notes, registered, active)
+       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)
        returning *`,
       [
         normalized.name,
@@ -193,6 +199,7 @@ export async function createMember(input: MemberInput): Promise<Member | { error
         normalized.phone,
         normalized.email,
         normalized.notes,
+        input.registered === true,
         normalized.active !== false,
       ],
     );
@@ -215,6 +222,7 @@ export async function updateMember(
       `update members set
         name = $2, chapter = $3, role = $4, company = $5, industry = $6, chain = $7,
         have = $8, want = $9, phone = $10, email = $11, notes = $12, active = $13,
+        registered = coalesce($14::boolean, registered),
         updated_at = now()
        where id = $1
        returning *`,
@@ -232,6 +240,7 @@ export async function updateMember(
         normalized.email,
         normalized.notes,
         normalized.active !== false,
+        typeof input.registered === "boolean" ? input.registered : null,
       ],
     );
     return rows[0] ?? { error: "找不到這位會員" };
@@ -240,6 +249,18 @@ export async function updateMember(
     if (/unique|duplicate/i.test(message)) return { error: "同一分會已有同名會員" };
     throw error;
   }
+}
+
+/** 訪客送出表單即視為已報名，之後才會被帶進媒合。 */
+export async function markMemberRegistered(name: string, chapter: string): Promise<void> {
+  const who = name.trim();
+  if (!who) return;
+  await sql(
+    `update members
+     set registered = true, updated_at = now()
+     where active = true and lower(name) = lower($1) and lower(chapter) = lower($2)`,
+    [who, chapter.trim()],
+  );
 }
 
 export async function deactivateMember(id: number): Promise<boolean> {
