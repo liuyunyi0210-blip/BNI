@@ -10,9 +10,9 @@ import {
 export const dynamic = "force-dynamic";
 
 const SELF_WINDOW_MS = 60 * 60 * 1000;
-const SELF_MAX_PER_HOUR = 2;
+const SELF_MAX_PER_HOUR = 8;
 const SELF_DAY_MS = 24 * 60 * 60 * 1000;
-const SELF_MAX_PER_DAY = 5;
+const SELF_MAX_PER_DAY = 20;
 const SELF_GLOBAL_PER_HOUR = 200;
 const SELF_GLOBAL_PER_DAY = 600;
 
@@ -22,27 +22,9 @@ function headersFor(identity: ReturnType<typeof rateIdentity>) {
   return headers;
 }
 
-/** 訪客送出媒合資料：一律進待審；主辦須手動核准後才寫入正式名單。 */
+/** 訪客送出媒合資料：名單裡沒有這個人就直接寫入；已有資料才留待審。 */
 export async function POST(request: Request) {
   const identity = rateIdentity(request);
-
-  if (
-    await rateLimitExceededPair(identity.id, "self-submit", {
-      windowMs: SELF_WINDOW_MS,
-      max: SELF_MAX_PER_HOUR,
-      globalMax: SELF_GLOBAL_PER_HOUR,
-    }) ||
-    await rateLimitExceededPair(identity.id, "self-submit-day", {
-      windowMs: SELF_DAY_MS,
-      max: SELF_MAX_PER_DAY,
-      globalMax: SELF_GLOBAL_PER_DAY,
-    })
-  ) {
-    return Response.json(
-      { error: "送出過於頻繁，請稍後再試" },
-      { status: 429, headers: headersFor(identity) },
-    );
-  }
 
   let body: MemberInput & {
     editToken?: string;
@@ -71,6 +53,24 @@ export async function POST(request: Request) {
     );
   }
 
+  if (
+    await rateLimitExceededPair(identity.id, "self-submit", {
+      windowMs: SELF_WINDOW_MS,
+      max: SELF_MAX_PER_HOUR,
+      globalMax: SELF_GLOBAL_PER_HOUR,
+    }) ||
+    await rateLimitExceededPair(identity.id, "self-submit-day", {
+      windowMs: SELF_DAY_MS,
+      max: SELF_MAX_PER_DAY,
+      globalMax: SELF_GLOBAL_PER_DAY,
+    })
+  ) {
+    return Response.json(
+      { error: "送出過於頻繁，請稍後再試" },
+      { status: 429, headers: headersFor(identity) },
+    );
+  }
+
   const result = await submitGuestProfile(body);
   if ("error" in result) {
     return Response.json({ error: result.error }, { status: 400, headers: headersFor(identity) });
@@ -79,14 +79,14 @@ export async function POST(request: Request) {
   const updatesExisting = Boolean(result.updatesExisting);
   const appliedDirect = Boolean(result.appliedDirect);
   let message: string;
-  if (result.replacedPending) {
-    message = updatesExisting
-      ? "已更新待審內容；主辦核准後會更新正式名單。"
-      : "已更新待審內容；主辦核准後才會進正式名單。";
+  if (appliedDirect) {
+    message = "已寫入名單，現在就能在這個分會看到。";
   } else if (updatesExisting) {
-    message = "已送出待審；主辦核准後會更新正式名單。";
+    message = "已送出更新。這個人原本就在名單裡，請主辦核准後才會改正式資料。";
+  } else if (result.replacedPending) {
+    message = "已更新。名片會出現在公開型錄。";
   } else {
-    message = "已送出待審；主辦核准後才會寫入正式名單。";
+    message = "已送出。名片會出現在公開型錄。";
   }
 
   return Response.json(

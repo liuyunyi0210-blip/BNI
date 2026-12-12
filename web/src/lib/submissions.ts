@@ -150,13 +150,15 @@ export async function submitGuestProfile(
       const editToken = newEditToken();
       const updated = await updatePendingSubmission(owned[0].id, normalized, editToken);
       if ("error" in updated) return updated;
+      const passed = await passIfNoExistingMember(updated, Boolean(existingMember));
+      if ("error" in passed) return passed;
       return {
         ok: true,
-        submission: updated,
+        submission: passed.submission,
         replacedPending: true,
         editToken,
         updatesExisting: Boolean(existingMember),
-        appliedDirect: false,
+        appliedDirect: passed.appliedDirect,
       };
     }
   }
@@ -176,13 +178,15 @@ export async function submitGuestProfile(
     const editToken = newEditToken();
     const updated = await updatePendingSubmission(existingPending[0].id, normalized, editToken);
     if ("error" in updated) return updated;
+    const passed = await passIfNoExistingMember(updated, Boolean(existingMember));
+    if ("error" in passed) return passed;
     return {
       ok: true,
-      submission: updated,
+      submission: passed.submission,
       replacedPending: true,
       editToken,
       updatesExisting: Boolean(existingMember),
-      appliedDirect: false,
+      appliedDirect: passed.appliedDirect,
     };
   }
 
@@ -211,14 +215,34 @@ export async function submitGuestProfile(
       editToken,
     ],
   );
+  const passed = await passIfNoExistingMember(rows[0], Boolean(existingMember));
+  if ("error" in passed) return passed;
   return {
     ok: true,
-    submission: rows[0],
+    submission: passed.submission,
     replacedPending: false,
     editToken,
     updatesExisting: Boolean(existingMember),
-    appliedDirect: false,
+    appliedDirect: passed.appliedDirect,
   };
+}
+
+/** 正式名單沒有這個人時，待審直接通過並寫入名單。已有資料則留待主辦核准。 */
+async function passIfNoExistingMember(
+  submission: Submission,
+  existingMember: boolean,
+): Promise<{ submission: Submission; appliedDirect: boolean } | { error: string }> {
+  if (existingMember) return { submission, appliedDirect: false };
+  const applied = await approveAsMember(submission);
+  if ("error" in applied) return applied;
+  const rows = await sql<Submission>(
+    `update member_submissions
+     set status = 'approved', reviewed_at = now()
+     where id = $1 and status = 'pending'
+     returning *`,
+    [submission.id],
+  );
+  return { submission: rows[0] ?? submission, appliedDirect: true };
 }
 
 /** 核准：正式名單沒有同名則新增；已有則更新名片欄（保留電話／信箱）。 */
