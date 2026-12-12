@@ -17,7 +17,7 @@ function headersFor(identity: ReturnType<typeof rateIdentity>) {
   return headers;
 }
 
-/** 主辦建立現場媒合場次，並取得每位出席者的同步 token。 */
+/** 主辦建立現場媒合場次，並取得每位出席者的一次性結果碼 claim。 */
 export async function POST(request: Request) {
   const admin = await requireAdmin(request);
   if (admin instanceof Response) return admin;
@@ -73,7 +73,7 @@ export async function POST(request: Request) {
       ok: true,
       id: created.id,
       modes: normalizeModes(body.modes, rounds),
-      tokens: created.tokens,
+      claims: created.claims,
     },
     { status: 201, headers: headersFor(identity) },
   );

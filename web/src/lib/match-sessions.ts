@@ -87,7 +87,7 @@ export async function createMatchSession(input: {
   modes: unknown;
   plan: unknown;
   roster: unknown;
-}): Promise<{ id: string; tokens: Record<string, string> }> {
+}): Promise<{ id: string; claims: Record<string, string> }> {
   const id = randomBytes(18).toString("base64url");
   const groupSize = Math.max(2, Math.min(8, Number(input.groupSize) || 4));
   const rounds = Math.max(1, Math.min(8, Number(input.rounds) || 3));
@@ -98,12 +98,14 @@ export async function createMatchSession(input: {
       )
     : [];
   const tokens: Record<string, string> = {};
+  const claims: Record<string, string> = {};
   for (const name of roster) {
     tokens[name] = randomBytes(18).toString("base64url");
+    claims[name] = randomBytes(18).toString("base64url");
   }
   await sql(
-    `insert into match_sessions (id, title, group_size, rounds, modes_json, plan_json, roster_json, tokens_json)
-     values ($1, $2, $3, $4, $5::jsonb, $6::jsonb, $7::jsonb, $8::jsonb)`,
+    `insert into match_sessions (id, title, group_size, rounds, modes_json, plan_json, roster_json, tokens_json, claims_json)
+     values ($1, $2, $3, $4, $5::jsonb, $6::jsonb, $7::jsonb, $8::jsonb, $9::jsonb)`,
     [
       id,
       clean(input.title, 80),
@@ -113,12 +115,14 @@ export async function createMatchSession(input: {
       JSON.stringify(input.plan ?? {}),
       JSON.stringify(roster),
       JSON.stringify(tokens),
+      JSON.stringify(claims),
     ],
   );
-  return { id, tokens };
+  // 只回傳一次性 claim；長期 sync token 不下發到主辦端，避免再寫進可分享連結。
+  return { id, claims };
 }
 
-/** 公開場次摘要：不含 tokens。 */
+/** 場次摘要（主辦用）：不含 tokens／claims。 */
 export async function getMatchSession(id: string) {
   const sid = clean(id, 64);
   if (!sid) return null;
@@ -161,6 +165,39 @@ async function loadSessionTokens(sessionId: string): Promise<Record<string, stri
   );
   if (!rows[0]) return null;
   return parseJsonRecord(rows[0].tokens_json);
+}
+
+/**
+ * 用結果碼上的一次性 claim 兌換長期 sync token。
+ * 成功後立刻作廢 claim，之後同一連結無法再換到憑證。
+ */
+export async function redeemMemberClaim(
+  sessionId: string,
+  reporter: string,
+  claim: string,
+): Promise<{ ok: true; name: string; token: string } | { error: string }> {
+  const session = await getMatchSession(sessionId);
+  if (!session) return { error: "找不到這場媒合" };
+  const who = clean(reporter, 20);
+  const provided = clean(claim, 64);
+  if (!who) return { error: "請填姓名" };
+  if (!provided) return { error: "缺少結果碼憑證" };
+  if (!session.roster.includes(who)) return { error: "這個人不在本場名單" };
+
+  const rows = await sql<{ token: string | null }>(
+    `update match_sessions
+     set claims_json = claims_json - $2::text
+     where id = $1
+       and coalesce(claims_json->>$2, '') = $3
+     returning tokens_json->>$2 as token`,
+    [session.id, who, provided],
+  );
+  const token = clean(rows[0]?.token, 64);
+  if (!token) {
+    // 可能已兌換、claim 錯，或舊場次沒有 claims。
+    return { error: "結果碼憑證無效或已使用，請主持重新媒合後再掃" };
+  }
+  return { ok: true, name: who, token };
 }
 
 export async function verifyMemberToken(
