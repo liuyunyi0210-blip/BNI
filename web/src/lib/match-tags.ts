@@ -251,29 +251,44 @@ function parseAiPeopleJson(content: string): AiTagged[] {
 }
 
 async function callGemini(key: string, prompt: string): Promise<{ content?: string; error?: string }> {
-  const model = process.env.GEMINI_MATCH_MODEL?.trim() || "gemini-2.0-flash";
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
-  const res = await fetch(url, {
-    method: "POST",
-    headers: {
-      "content-type": "application/json",
-      "x-goog-api-key": key,
-    },
-    body: JSON.stringify({
-      contents: [{ role: "user", parts: [{ text: prompt }] }],
-      generationConfig: {
-        temperature: 0,
-        responseMimeType: "application/json",
+  // gemini-2.0-flash 已於 2026-06-01 下線；預設改用現行 flash。
+  const preferred = process.env.GEMINI_MATCH_MODEL?.trim() || "gemini-3.6-flash";
+  const models = Array.from(
+    new Set([preferred, "gemini-3.6-flash", "gemini-3.1-flash-lite", "gemini-1.5-flash"]),
+  );
+  let lastError = "gemini_http_404";
+  for (const model of models) {
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+    const res = await fetch(url, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "x-goog-api-key": key,
       },
-    }),
-  });
-  if (!res.ok) return { error: `gemini_http_${res.status}` };
-  const data = (await res.json()) as {
-    candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
-  };
-  const content = data.candidates?.[0]?.content?.parts?.map((part) => part.text || "").join("") || "";
-  if (!content) return { error: "gemini_empty" };
-  return { content };
+      body: JSON.stringify({
+        contents: [{ parts: [{ text: prompt }] }],
+        generationConfig: {
+          temperature: 0,
+          responseMimeType: "application/json",
+        },
+      }),
+    });
+    if (!res.ok) {
+      lastError = `gemini_http_${res.status}`;
+      if (res.status === 404) continue;
+      return { error: lastError };
+    }
+    const data = (await res.json()) as {
+      candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+    };
+    const content = data.candidates?.[0]?.content?.parts?.map((part) => part.text || "").join("") || "";
+    if (!content) {
+      lastError = "gemini_empty";
+      continue;
+    }
+    return { content };
+  }
+  return { error: lastError };
 }
 
 async function callOpenAi(key: string, prompt: string): Promise<{ content?: string; error?: string }> {
