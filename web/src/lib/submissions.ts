@@ -150,16 +150,15 @@ export async function submitGuestProfile(
       const editToken = newEditToken();
       const updated = await updatePendingSubmission(owned[0].id, normalized, editToken);
       if ("error" in updated) return updated;
-      const passed = await passIfNoExistingMember(updated, Boolean(existingMember));
-      if ("error" in passed) return passed;
-      await markMemberRegistered(passed.submission.name, passed.submission.chapter || "");
+      // 訪客送出一律留待審：型錄／媒合仍會立刻帶入 pending；正式會員需主辦核准。
+      await markMemberRegistered(updated.name, updated.chapter || "");
       return {
         ok: true,
-        submission: passed.submission,
+        submission: updated,
         replacedPending: true,
         editToken,
         updatesExisting: Boolean(existingMember),
-        appliedDirect: passed.appliedDirect,
+        appliedDirect: false,
       };
     }
   }
@@ -179,16 +178,14 @@ export async function submitGuestProfile(
     const editToken = newEditToken();
     const updated = await updatePendingSubmission(existingPending[0].id, normalized, editToken);
     if ("error" in updated) return updated;
-    const passed = await passIfNoExistingMember(updated, Boolean(existingMember));
-    if ("error" in passed) return passed;
-    await markMemberRegistered(passed.submission.name, passed.submission.chapter || "");
+    await markMemberRegistered(updated.name, updated.chapter || "");
     return {
       ok: true,
-      submission: passed.submission,
+      submission: updated,
       replacedPending: true,
       editToken,
       updatesExisting: Boolean(existingMember),
-      appliedDirect: passed.appliedDirect,
+      appliedDirect: false,
     };
   }
 
@@ -217,35 +214,15 @@ export async function submitGuestProfile(
       editToken,
     ],
   );
-  const passed = await passIfNoExistingMember(rows[0], Boolean(existingMember));
-  if ("error" in passed) return passed;
-  await markMemberRegistered(passed.submission.name, passed.submission.chapter || "");
+  await markMemberRegistered(rows[0].name, rows[0].chapter || "");
   return {
     ok: true,
-    submission: passed.submission,
+    submission: rows[0],
     replacedPending: false,
     editToken,
     updatesExisting: Boolean(existingMember),
-    appliedDirect: passed.appliedDirect,
+    appliedDirect: false,
   };
-}
-
-/** 正式名單沒有這個人時，待審直接通過並寫入名單。已有資料則留待主辦核准。 */
-async function passIfNoExistingMember(
-  submission: Submission,
-  existingMember: boolean,
-): Promise<{ submission: Submission; appliedDirect: boolean } | { error: string }> {
-  if (existingMember) return { submission, appliedDirect: false };
-  const applied = await approveAsMember(submission);
-  if ("error" in applied) return applied;
-  const rows = await sql<Submission>(
-    `update member_submissions
-     set status = 'approved', reviewed_at = now()
-     where id = $1 and status = 'pending'
-     returning *`,
-    [submission.id],
-  );
-  return { submission: rows[0] ?? submission, appliedDirect: true };
 }
 
 /** 核准：正式名單沒有同名則新增；已有則更新名片欄（保留電話／信箱）。 */
