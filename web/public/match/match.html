@@ -1399,7 +1399,8 @@
       normalizeMode: normalizeMode,
       normalizeModes: normalizeModes,
       defaultModes: defaultModes,
-      modeLabel: modeLabel
+      modeLabel: modeLabel,
+      sanitizeTags: sanitizeTags
     };
   </script>
   <script>
@@ -2408,15 +2409,38 @@
       };
     }
 
+    function hasAiTags(person) {
+      const tags = Match.sanitizeTags(person && person.tags);
+      return Boolean(tags && tags.source === "ai");
+    }
+
     async function tagRosterForMatch(roster) {
       try {
+        // 已有 AI 標籤的人沿用，只把尚未貼過的人送到伺服器，避免整批重貼逾時。
+        const kept = [];
+        const need = [];
+        for (const person of roster) {
+          if (hasAiTags(person)) kept.push(person);
+          else need.push(person);
+        }
+        if (!need.length) {
+          return {
+            source: "ai",
+            aiEnabled: true,
+            reusedAi: kept.length,
+            freshTagged: 0,
+            roster: roster.map(function (person) {
+              return Object.assign({}, person, { tags: Match.sanitizeTags(person.tags) });
+            })
+          };
+        }
         const res = await fetch("/api/match/tag", {
           method: "POST",
           credentials: "same-origin",
           headers: { "content-type": "application/json" },
           body: JSON.stringify({
             preferAi: true,
-            people: roster.map(function (person) {
+            people: need.map(function (person) {
               return {
                 id: person.id,
                 name: person.name,
@@ -2439,14 +2463,21 @@
         (data.people || []).forEach(function (person) {
           if (person && person.id) byId.set(person.id, person.tags || null);
         });
+        const nextRoster = roster.map(function (person) {
+          if (hasAiTags(person)) {
+            return Object.assign({}, person, { tags: Match.sanitizeTags(person.tags) });
+          }
+          const tags = byId.get(person.id);
+          if (!tags) return person;
+          return Object.assign({}, person, { tags: tags });
+        });
+        const allAi = nextRoster.every(hasAiTags);
         return {
-          source: data.source === "ai" ? "ai" : "rules",
+          source: allAi ? "ai" : (data.source === "ai" ? "ai" : "rules"),
           aiEnabled: Boolean(data.aiEnabled),
-          roster: roster.map(function (person) {
-            const tags = byId.get(person.id);
-            if (!tags) return person;
-            return Object.assign({}, person, { tags: tags });
-          })
+          reusedAi: kept.length,
+          freshTagged: Number(data.freshTagged) || need.length,
+          roster: nextRoster
         };
       } catch (error) {
         // 貼標失敗仍可用本機舊邏輯媒合，不擋現場。
@@ -2467,8 +2498,15 @@
         render();
         const tagged = await tagRosterForMatch(roster);
         if (tagged.error) statusMessage = tagged.error + "；改用本機字詞媒合。";
-        else if (tagged.source === "ai") statusMessage = "已用 AI 標籤媒合（名單內容已送至 Gemini／OpenAI 產生標籤）。";
-        else statusMessage = tagged.aiEnabled === false
+        else if (tagged.source === "ai") {
+          const reused = Number(tagged.reusedAi) || 0;
+          const fresh = Number(tagged.freshTagged) || 0;
+          statusMessage = reused && !fresh
+            ? "已沿用先前 AI 標籤媒合（未重貼）。"
+            : reused
+              ? "已沿用 " + reused + " 人 AI 標籤，並新貼 " + fresh + " 人後媒合。"
+              : "已用 AI 標籤媒合（名單內容已送至 Gemini／OpenAI 產生標籤）。";
+        } else statusMessage = tagged.aiEnabled === false
           ? "尚未設定 Gemini／OpenAI 金鑰，已用規則標籤媒合。"
           : "已用規則標籤媒合。";
         saveRoster(tagged.roster);

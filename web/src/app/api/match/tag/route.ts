@@ -46,8 +46,8 @@ export async function POST(request: Request) {
   }
 
   const people = Array.isArray(body.people) ? body.people.slice(0, 120) : [];
-  if (people.length < 2) {
-    return Response.json({ error: "至少要兩個人才能貼標" }, { status: 400, headers: headersFor(identity) });
+  if (people.length < 1) {
+    return Response.json({ error: "請提供要貼標的人" }, { status: 400, headers: headersFor(identity) });
   }
 
   const tagged = await tagRoster(people, { preferAi: body.preferAi !== false });
@@ -58,6 +58,8 @@ export async function POST(request: Request) {
       aiEnabled: aiKeyConfigured(),
       aiProvider: tagged.aiProvider || null,
       aiError: tagged.aiError || null,
+      reusedAi: tagged.reusedAi,
+      freshTagged: tagged.freshTagged,
       people: tagged.people,
     },
     { status: 200, headers: headersFor(identity) },
