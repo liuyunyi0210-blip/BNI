@@ -4,6 +4,7 @@ import {
   clearMatchFeedback,
   listMatchFeedback,
   replaceReporterFeedback,
+  replaceReporterFeedbackForDevice,
   type MatchFeedbackEdge,
   type MatchFeedbackEntry,
 } from "../../../../../../lib/match-sessions";
@@ -73,6 +74,7 @@ export async function POST(
   let body: {
     name?: string;
     token?: string;
+    deviceToken?: string;
     entries?: MatchFeedbackEntry[];
     edges?: MatchFeedbackEdge[];
     source?: string;
@@ -97,13 +99,22 @@ export async function POST(
 
   const name = String(body.name || "").trim();
   const token = String(body.token || "").trim();
+  const deviceToken = String(body.deviceToken || "").trim();
   const entries = Array.isArray(body.entries) ? body.entries : [];
-  const result = await replaceReporterFeedback(id, name, token, entries);
+  if (deviceToken) {
+    const blocked = assertSameSiteMutation(request);
+    if (blocked) return blocked;
+  }
+  const result = deviceToken
+    ? await replaceReporterFeedbackForDevice(id, deviceToken, name, entries)
+    : await replaceReporterFeedback(id, name, token, entries);
   if ("error" in result) {
     const status =
       result.error === "找不到這場媒合"
         ? 404
-        : result.error === "同步憑證無效" || result.error === "缺少個人同步憑證"
+        : result.error === "同步憑證無效" ||
+            result.error === "缺少個人同步憑證" ||
+            result.error === "這支手機還沒有登錄憑證"
           ? 401
           : 400;
     return Response.json({ error: result.error }, { status, headers: headersFor(identity) });
