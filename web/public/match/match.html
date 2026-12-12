@@ -407,6 +407,15 @@
       return String(text == null ? "" : text).replace(/\s+/g, " ").trim();
     }
 
+    function newDeviceKey() {
+      const bytes = new Uint8Array(18);
+      if (window.crypto && crypto.getRandomValues) crypto.getRandomValues(bytes);
+      else for (let i = 0; i < bytes.length; i += 1) bytes[i] = Math.floor(Math.random() * 256);
+      let bin = "";
+      bytes.forEach(function (b) { bin += String.fromCharCode(b); });
+      return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+    }
+
     function cleanCell(text) {
       return clean(text).replace(/\|/g, " ");
     }
@@ -544,8 +553,8 @@
     }
 
     function encodeProfile(person) {
-      return encodeText([
-        "1",
+      const lines = [
+        "2",
         clean(person.name),
         clean(person.company),
         clean(person.industry),
@@ -554,12 +563,15 @@
         encodeChains(person.chain),
         encodeChapter(person.chapter),
         clip(person.role, 12)
-      ].join("\n"));
+      ];
+      const key = clean(person.deviceKey || "");
+      if (key) lines.push(key);
+      return encodeText(lines.join("\n"));
     }
 
     function decodeProfile(payload) {
       const lines = decodeText(payload).split("\n");
-      if (lines[0] !== "1" || !clean(lines[1])) throw new Error("無法讀取資料碼");
+      if ((lines[0] !== "1" && lines[0] !== "2") || !clean(lines[1])) throw new Error("無法讀取資料碼");
       return {
         name: lines[1] || "",
         company: lines[2] || "",
@@ -568,7 +580,8 @@
         want: lines[5] || "",
         chain: decodeChains(lines[6]),
         chapter: lines[7] === "g" ? GUEST_CHAPTER : knownChapter(lines[7]),
-        role: clip(lines[8], 12)
+        role: clip(lines[8], 12),
+        deviceKey: lines[0] === "2" ? clean(lines[9] || "") : ""
       };
     }
 
@@ -1425,7 +1438,8 @@
         chapter: knownChapter(profile.chapter),
         role: clean(profile.role),
         have: profile.have || "",
-        want: profile.want || ""
+        want: profile.want || "",
+        deviceKey: clean(profile.deviceKey || "") || (index >= 0 ? clean(roster[index].deviceKey || "") : "")
       };
       if (index >= 0) roster[index] = row;
       else roster.unshift(row);
@@ -1445,23 +1459,15 @@
       return qr.createSvgTag({ cellSize: 4, margin: 8, scalable: true });
     }
 
-    function memberClaimFor(name, plan) {
-      const who = clean(name);
-      const bag = (plan && plan.memberClaims) || {};
-      return clean(bag[who] || "");
-    }
-
     function resultUrl(card, sessionId) {
       const plan = loadPlan();
       const sid = clean(sessionId || (plan && plan.sessionId) || activeSessionId || "");
-      // 結果碼只放一次性 claim，不放長期 sync token。
-      const claim = clean(memberClaimFor(card && card.name, plan) || "");
       let payload = Match.encodePersonal(card, true);
-      let hash = "#p=" + payload + (sid ? "&s=" + encodeURIComponent(sid) : "") + (claim ? "&c=" + encodeURIComponent(claim) : "");
+      let hash = "#p=" + payload + (sid ? "&s=" + encodeURIComponent(sid) : "");
       let url = absHash(hash);
       if (url.length > 1100) {
         payload = Match.encodePersonal(card, false);
-        hash = "#p=" + payload + (sid ? "&s=" + encodeURIComponent(sid) : "") + (claim ? "&c=" + encodeURIComponent(claim) : "");
+        hash = "#p=" + payload + (sid ? "&s=" + encodeURIComponent(sid) : "");
         url = absHash(hash);
       }
       return url;
@@ -1497,18 +1503,24 @@
       return "#p=" + Match.encodePersonal(card, withCompany) + (sid ? "&s=" + encodeURIComponent(sid) : "");
     }
 
-    async function redeemMemberClaim(card, sessionId, claim) {
+    function localDeviceKey(name) {
+      const me = loadJson(STORE.me, null);
+      if (!me || clean(me.name) !== clean(name)) return "";
+      return clean(me.deviceKey || "");
+    }
+
+    async function redeemMemberDevice(card, sessionId) {
       const sid = clean(sessionId || (card && card.sessionId) || activeSessionId || "");
       const who = clean(card && card.name);
-      const code = clean(claim);
-      if (!sid || !who || !code) return "";
+      const deviceKey = localDeviceKey(who);
+      if (!sid || !who || !deviceKey) return "";
       if (clean(card.memberToken || "")) return clean(card.memberToken);
       try {
         const res = await fetch("/api/match/sessions/" + encodeURIComponent(sid) + "/claim", {
           method: "POST",
           credentials: "same-origin",
           headers: { "content-type": "application/json" },
-          body: JSON.stringify({ name: who, claim: code })
+          body: JSON.stringify({ name: who, deviceKey: deviceKey })
         });
         const data = await res.json().catch(function () { return {}; });
         if (!res.ok) throw new Error(data.error || "無法啟用同步");
@@ -1553,6 +1565,11 @@
           rounds: settings.rounds,
           modes: settings.modes || plan.modes || Match.defaultModes(settings.rounds),
           roster: roster.map(function (person) { return person.name; }),
+          devices: roster.reduce(function (bag, person) {
+            const key = clean(person.deviceKey || "");
+            if (key) bag[person.name] = key;
+            return bag;
+          }, {}),
           plan: {
             roundCount: plan.roundCount,
             sizes: plan.sizes,
@@ -1568,10 +1585,7 @@
         }
         throw new Error(data.error || "無法建立同步場次");
       }
-      return {
-        id: data.id,
-        claims: data.claims && typeof data.claims === "object" ? data.claims : {}
-      };
+      return { id: data.id };
     }
 
     async function pullSessionFeedback(sessionId, redraw) {
@@ -2135,11 +2149,13 @@
       document.body.classList.add("focus-result");
       document.body.classList.remove("projecting", "awarding");
       paint(personalHtml(card, false), "組別存在這支手機。勾選引薦後會自動同步給主持。", `${card.name} 的組別`);
-      if (!preview && clean(memberClaim || "") && !clean(card.memberToken || "")) {
-        syncStatus = "正在啟用同步…";
+      if (!preview && !clean(card.memberToken || "")) {
+        const ownKey = localDeviceKey(card.name);
+        syncStatus = ownKey ? "正在啟用同步…" : "請用登錄過資料的那支手機打開，才會同步引薦。";
         const tip = document.querySelector("[data-sync-status]");
         if (tip) tip.textContent = syncStatus;
-        redeemMemberClaim(card, card.sessionId, memberClaim).then(function (token) {
+        if (!ownKey) return;
+        redeemMemberDevice(card, card.sessionId).then(function (token) {
           if (token) {
             syncStatus = "已啟用同步，勾選後會自動同步給主持";
           }
@@ -2218,7 +2234,6 @@
         try {
           const created = await createSessionForPlan(result, roster, settings);
           result.sessionId = created.id;
-          result.memberClaims = created.claims || {};
           activeSessionId = result.sessionId;
           saveHostFeedback({ edges: [], reporters: [] });
           statusMessage = result.singleGroup
@@ -2226,7 +2241,6 @@
             : "分組完成，已開啟引薦自動同步。可以投影，或把結果碼給會員掃。";
         } catch (syncError) {
           result.sessionId = "";
-          result.memberClaims = {};
           statusMessage = (result.singleGroup ? "人數只夠一組，已排成 1 輪。" : "分組完成。") + "但同步場次建立失敗：" + (syncError.message || "請稍後重試");
         }
         savePlan(result);
@@ -2543,6 +2557,7 @@
         if (!name) { statusMessage = "請填姓名"; render(); return; }
         if (!chapter) { statusMessage = "請選擇分會"; render(); return; }
         if (!chain) { statusMessage = "請至少選一個產業鏈"; render(); return; }
+        const prev = loadJson(STORE.me, null);
         const me = {
           name: name,
           company: take(data, "company", 40),
@@ -2551,7 +2566,8 @@
           chapter: chapter,
           role: take(data, "role", 12),
           have: take(data, "have", 120),
-          want: takeWant(data)
+          want: takeWant(data),
+          deviceKey: prev && clean(prev.name) === name && clean(prev.deviceKey || "") ? clean(prev.deviceKey) : newDeviceKey()
         };
         if (!me.have) { statusMessage = "請填我有的資源"; render(); return; }
         if (!me.want) { statusMessage = "請至少填業務人脈或目標客戶"; render(); return; }
@@ -2584,7 +2600,8 @@
             chapter: chapter,
             role: take(data, "role", 12),
             have: take(data, "have", 120),
-            want: takeWant(data)
+            want: takeWant(data),
+            deviceKey: clean(person.deviceKey || "")
           };
         });
         saveRoster(next);

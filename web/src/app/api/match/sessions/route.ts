@@ -17,7 +17,7 @@ function headersFor(identity: ReturnType<typeof rateIdentity>) {
   return headers;
 }
 
-/** 主辦建立現場媒合場次，並取得每位出席者的一次性結果碼 claim。 */
+/** 主辦建立現場媒合場次。同步憑證留在伺服器，不放進結果連結。 */
 export async function POST(request: Request) {
   const admin = await requireAdmin(request);
   if (admin instanceof Response) return admin;
@@ -45,6 +45,7 @@ export async function POST(request: Request) {
     modes?: unknown;
     plan?: unknown;
     roster?: unknown;
+    devices?: unknown;
   };
   try {
     body = (await request.json()) as typeof body;
@@ -66,6 +67,7 @@ export async function POST(request: Request) {
     modes: normalizeModes(body.modes, rounds),
     plan: body.plan ?? {},
     roster,
+    devices: body.devices,
   });
 
   return Response.json(
@@ -73,7 +75,6 @@ export async function POST(request: Request) {
       ok: true,
       id: created.id,
       modes: normalizeModes(body.modes, rounds),
-      claims: created.claims,
     },
     { status: 201, headers: headersFor(identity) },
   );
