@@ -425,7 +425,7 @@
     function sanitizePlain(text, max) {
       const limit = Math.max(1, max | 0 || 120);
       return Array.from(
-        String(text == null ? "")
+        String(text == null ? "" : text)
           .replace(/[\u0000-\u001F\u007F<>&"'`\\]/g, " ")
           .replace(/\s+/g, " ")
           .trim(),
