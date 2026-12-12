@@ -1810,10 +1810,12 @@
       document.body.classList.remove("projecting", "awarding", "focus-result");
       const me = loadMe();
       const card = loadJson(STORE.card, null);
+      const hasCard = Boolean(card && card.name && Array.isArray(card.rounds) && card.rounds.length);
+      const group = hasCard ? personalHtml(card, false, "inline") : "";
       const mine = me
-        ? `<section class="card"><p class="eyebrow">這支手機</p><h2 class="heading heading-sm">${esc(me.name)}</h2><p class="meta">${esc(roleLine(me) || "尚未填完資料")}</p><div class="actions"><button class="btn btn-primary" type="button" data-action="go" data-hash="#member">出示資料碼</button>${card && card.name ? `<button class="btn" type="button" data-action="open-card">查看組別</button>` : ""}</div></section>`
+        ? `<section class="card"><p class="eyebrow">這支手機</p><h2 class="heading heading-sm">${esc(me.name)}</h2><p class="meta">${esc(roleLine(me) || "尚未填完資料")}</p><div class="actions"><button class="btn btn-primary" type="button" data-action="go" data-hash="#member">出示資料碼</button></div></section>`
         : "";
-      paint(`${statusHtml()}<div class="choices"><button class="card card-interactive choice" type="button" data-action="go" data-hash="#member"><span class="eyebrow">會員</span><strong class="entry-title">登錄我的資料</strong><span class="desc">填姓名、公司、行業、產業鏈，以及你有的資源、想要的資源。完成後把資料碼給主持掃。</span></button><button class="card card-interactive choice" type="button" data-action="go" data-hash="#host"><span class="eyebrow">主持</span><strong class="entry-title">官方媒合</strong><span class="desc">設定每組人數和輪數。分完組，把組別投回每個人的手機。</span></button></div>${mine ? `<div class="stack">${mine}</div>` : ""}`, "資料留在這支手機裡。掃碼的時候，才會傳到對方那支手機。這個網頁沒有另外的伺服器。", "會員先登錄資源，主持再分組，組別開在自己的手機上。");
+      paint(`${statusHtml()}${group}<div class="choices"><button class="card card-interactive choice" type="button" data-action="go" data-hash="#member"><span class="eyebrow">會員</span><strong class="entry-title">登錄我的資料</strong><span class="desc">填姓名、公司、行業、產業鏈，以及你有的資源、想要的資源。完成後把資料碼給主持掃。</span></button><button class="card card-interactive choice" type="button" data-action="go" data-hash="#host"><span class="eyebrow">主持</span><strong class="entry-title">官方媒合</strong><span class="desc">設定每組人數和輪數。分完組，把組別投回每個人的手機。</span></button></div>${mine ? `<div class="stack">${mine}</div>` : ""}`, hasCard ? "組別直接開在這支手機上。要改姓名、公司或資源，用修改個人資料。" : "資料留在這支手機裡。掃碼的時候，才會傳到對方那支手機。這個網頁沒有另外的伺服器。", hasCard ? card.name + " 的組別" : "會員先登錄資源，主持再分組，組別開在自己的手機上。");
     }
 
     function renderMember() {
@@ -2153,7 +2155,7 @@
       }
     }
 
-    function personalHtml(card, preview) {
+    function personalHtml(card, preview, placement) {
       if (showRound < 0 || showRound >= card.rounds.length) showRound = 0;
       const index = Math.min(showRound, card.rounds.length - 1);
       const round = card.rounds[index];
@@ -2175,8 +2177,10 @@
       }).join("")}<p class="hint" data-sync-status>${esc(syncStatus || syncHint)}</p></div>` : "";
       const memberActions = preview
         ? `<button class="btn btn-quiet btn-sm" type="button" data-action="panel" data-panel="phone">返回主持</button>`
-        : `<div class="actions"><button class="btn btn-quiet btn-sm" type="button" data-action="go" data-hash="">回到首頁</button><button class="btn btn-quiet btn-sm" type="button" data-action="clear-card">這不是我的組別</button></div>`;
-      return `<section class="card ticket" style="--swatch:${color}">${warn}<p class="me-name">${esc(card.name)}</p><p class="eyebrow">第 ${index + 1} 輪，共 ${card.rounds.length} 輪</p><p class="group-no">第 ${round.group} 組</p><p class="walk">走到第 ${round.group} 桌</p>${round.leader ? `<p class="leader-line${round.leader === card.name ? " is-me" : ""}">${round.leader === card.name ? "這一輪你是組長，請帶大家自我介紹、交換需求。" : "組長：" + esc(round.leader)}</p>` : ""}<div class="why">${esc(round.why || "這一輪先認識同組的人")}</div><h2 class="heading heading-sm">同組</h2><ul class="mates">${mates || "<li>這一輪沒有其他組員</li>"}</ul>${feedback}<div class="round-switch">${card.rounds.map(function (item, roundIndex) { return `<button type="button" data-action="set-round" data-round="${roundIndex}" aria-pressed="${roundIndex === index}">第 ${roundIndex + 1} 輪</button>`; }).join("")}</div>${memberActions}</section>`;
+        : placement === "inline"
+          ? `<div class="actions"><button class="btn btn-quiet btn-sm" type="button" data-action="go" data-hash="#member">修改個人資料</button><button class="btn btn-quiet btn-sm" type="button" data-action="clear-card">這不是我的組別</button></div>`
+          : `<div class="actions"><button class="btn btn-quiet btn-sm" type="button" data-action="go" data-hash="#member">修改個人資料</button><button class="btn btn-quiet btn-sm" type="button" data-action="go" data-hash="">回到首頁</button><button class="btn btn-quiet btn-sm" type="button" data-action="clear-card">這不是我的組別</button></div>`;
+      return `<section class="card ticket" style="--swatch:${color}">${warn}<p class="me-name">${esc(card.name)}</p><p class="eyebrow">第 ${index + 1} 輪，共 ${card.rounds.length} 輪</p><p class="group-no">第 ${round.group} 組</p><p class="walk">走到第 ${round.group} 桌</p>${round.leader ? `<p class="leader-line${round.leader === card.name ? " is-me" : ""}">${round.leader === card.name ? "這一輪你是組長，請帶大家自我介紹、交換需求。" : "組長：" + esc(round.leader)}</p>` : ""}<div class="why">${esc(round.why || "這一輪先認識同組的人")}</div><h2 class="heading heading-sm">同組</h2><ul class="mates">${mates || "<li>這一輪沒有其他組員</li>"}</ul>${feedback}<div class="round-switch">${card.rounds.map(function (item, roundIndex) { return `<button class="btn btn-sm${roundIndex === index ? " btn-primary" : ""}" type="button" data-action="set-round" data-round="${roundIndex}" aria-pressed="${roundIndex === index}">第 ${roundIndex + 1} 輪</button>`; }).join("")}</div>${memberActions}</section>`;
     }
 
     function clamp(value, min, max, fallback) {

@@ -104,7 +104,7 @@ p { margin: 0; }
 }
 
 @media (min-width: 800px) {
-  .entry-grid { grid-template-columns: repeat(3, 1fr); }
+  .entry-grid { grid-template-columns: repeat(2, 1fr); }
 }
 
 .entry-card {
@@ -152,6 +152,44 @@ p { margin: 0; }
 .entry-card:hover .entry-arrow {
   transform: translateX(3px);
   color: var(--app-accent);
+}
+
+.my-group { margin: 0 0 28px; }
+
+.group-no {
+  margin: 4px 0 0;
+  font-size: 40px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
+  color: var(--color-text-strong);
+}
+
+.mate-list {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mate-list li {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 0;
+  border-top: 1px solid var(--color-line-divider);
+}
+
+.mate-list li span { color: var(--color-text-muted); font-size: 13px; }
+
+.feedback-mate {
+  padding: 10px 0;
+  border-top: 1px solid var(--color-line-divider);
+}
+
+.feedback-flags {
+  display: grid;
+  gap: 6px;
+  margin-top: 6px;
 }
 
 /* 公開型錄 */

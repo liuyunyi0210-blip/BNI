@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-export function PublicNav({ current }: { current: "home" | "register" | "match" }) {
+export function PublicNav({ current }: { current: "home" | "register" }) {
   return (
     <div className="actions app-nav">
       <nav className="segmented" aria-label="訪客選單">
@@ -9,9 +9,6 @@ export function PublicNav({ current }: { current: "home" | "register" | "match" 
         </Link>
         <Link className="segmented-item" href="/register" aria-current={current === "register" ? "page" : undefined}>
           登錄媒合資料
-        </Link>
-        <Link className="segmented-item" href="/match/match.html" aria-current={current === "match" ? "page" : undefined}>
-          我的組別
         </Link>
       </nav>
       <Link href="/host" className="btn">
