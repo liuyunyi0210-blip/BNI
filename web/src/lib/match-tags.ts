@@ -235,10 +235,20 @@ async function tagRosterWithAi(people: TagPersonInput[]): Promise<MatchTags[] | 
       const row = byId.get(id) || rows[index] || {};
       const fallback = tagPersonRules(person);
       return {
-        offer: uniq([...(Array.isArray(row.offer) ? row.offer : []), ...fallback.offer].flatMap(canonicalize)),
-        want: uniq([...(Array.isArray(row.want) ? row.want : []), ...fallback.want].flatMap(canonicalize)),
+        offer: uniq(
+          [...(Array.isArray(row.offer) ? row.offer : []), ...fallback.offer].flatMap((piece) =>
+            canonicalize(piece),
+          ),
+        ),
+        want: uniq(
+          [...(Array.isArray(row.want) ? row.want : []), ...fallback.want].flatMap((piece) =>
+            canonicalize(piece),
+          ),
+        ),
         clients: uniq(
-          [...(Array.isArray(row.clients) ? row.clients : []), ...fallback.clients].flatMap(canonicalize),
+          [...(Array.isArray(row.clients) ? row.clients : []), ...fallback.clients].flatMap((piece) =>
+            canonicalize(piece),
+          ),
         ),
         chains: uniq([...(Array.isArray(row.chains) ? row.chains : []), ...fallback.chains]),
         source: "ai" as const,
