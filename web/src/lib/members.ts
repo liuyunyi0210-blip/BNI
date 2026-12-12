@@ -98,8 +98,8 @@ function memberWhere(opts: {
 
 /**
  * 正式名單，再加上還沒寫進 members、仍在待審的訪客。
- * 訪客送出一律進待審；型錄／媒合會立刻帶入 pending，正式會員需主辦核准。
- * 已在名單上的人，待審更新不會蓋掉正式資料。待審列用負的 id。
+ * 訪客送出一律進待審；公開型錄與媒合刻意立刻帶入 pending（不必等核准就能參與），
+ * 正式 members 列仍需主辦核准。已在名單上的人，待審更新不會蓋掉正式資料。待審列用負的 id。
  */
 function rosterQuery(opts: {
   q?: string;

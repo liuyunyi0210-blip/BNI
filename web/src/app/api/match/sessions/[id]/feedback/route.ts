@@ -85,11 +85,19 @@ export async function POST(
     return Response.json({ error: "JSON 格式不正確" }, { status: 400, headers: headersFor(identity) });
   }
 
+  const MAX_FEEDBACK_ITEMS = 48;
+
   if (body.source === "host" && Array.isArray(body.edges)) {
     const admin = await requireAdmin(request);
     if (admin instanceof Response) return admin;
     const blocked = assertSameSiteMutation(request);
     if (blocked) return blocked;
+    if (body.edges.length > MAX_FEEDBACK_ITEMS) {
+      return Response.json(
+        { error: `一次最多送 ${MAX_FEEDBACK_ITEMS} 筆引薦` },
+        { status: 400, headers: headersFor(identity) },
+      );
+    }
     const result = await addHostFeedbackEdges(id, body.edges);
     if ("error" in result) {
       return Response.json({ error: result.error }, { status: 404, headers: headersFor(identity) });
@@ -100,7 +108,13 @@ export async function POST(
   const name = String(body.name || "").trim();
   const token = String(body.token || "").trim();
   const deviceToken = String(body.deviceToken || "").trim();
-  const entries = Array.isArray(body.entries) ? body.entries : [];
+  const entries = Array.isArray(body.entries) ? body.entries.slice(0, MAX_FEEDBACK_ITEMS) : [];
+  if (Array.isArray(body.entries) && body.entries.length > MAX_FEEDBACK_ITEMS) {
+    return Response.json(
+      { error: `一次最多送 ${MAX_FEEDBACK_ITEMS} 筆引薦` },
+      { status: 400, headers: headersFor(identity) },
+    );
+  }
   if (deviceToken) {
     const blocked = assertSameSiteMutation(request);
     if (blocked) return blocked;
