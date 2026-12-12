@@ -498,19 +498,27 @@
       return index >= 0 ? String(index) : "";
     }
 
-    var ROLE_RANKS = [["副主席", 1], ["主席", 0], ["秘書", 2], ["財務", 2], ["教育", 3], ["導師", 3], ["執事", 3], ["活動", 3], ["資訊", 3], ["接待", 3], ["成長", 3], ["大使", 4], ["董事", 4]];
+    var ROLE_RANKS = [
+      ["會長", 0], ["主席", 0],
+      ["副會長", 1], ["副主席", 1],
+      ["秘書", 2], ["財務", 2],
+      ["教育", 3], ["導師", 3], ["執事", 3], ["活動", 3], ["資訊", 3], ["接待", 3], ["成長", 3],
+      ["大使", 4], ["董事", 4]
+    ];
 
     function isCadre(person) {
-      return Boolean(person && clean(person.role));
+      const text = clean(person && person.role);
+      if (!text || text === "會員" || text === "來賓") return false;
+      return ROLE_RANKS.some(function (pair) { return text.includes(pair[0]); });
     }
 
     function roleRank(role) {
       const text = clean(role);
-      if (!text) return 99;
+      if (!text || text === "會員" || text === "來賓") return 99;
       for (const pair of ROLE_RANKS) {
         if (text.includes(pair[0])) return pair[1];
       }
-      return 5;
+      return 99;
     }
 
     function autoLeaders(roundGroups, people) {
@@ -638,6 +646,11 @@
     function offerPhrases(text) {
       const phrases = [];
       const seen = new Set();
+      function addPhrase(phrase) {
+        if (phrase.length < 2 || GENERIC.has(phrase) || seen.has(phrase)) return;
+        seen.add(phrase);
+        phrases.push(phrase);
+      }
       const chunks = [];
       clean(text).split(/[、,，;；。.!！？?／/|｜]+/).forEach(function (piece) {
         const chars = Array.from(piece.trim());
@@ -648,13 +661,14 @@
         }
       });
       for (const chars of chunks) {
+        // 先收整段詞，避免「設計師」拆出「計師」誤打「會計師」。
+        addPhrase(chars.join(""));
+        // 長句才再切 3～8 字片段，提高「稅務諮詢」這類片語命中。
+        if (chars.length <= 4) continue;
         const maxLen = Math.min(8, chars.length);
-        for (let len = maxLen; len >= 2; len--) {
+        for (let len = maxLen; len >= 3; len--) {
           for (let i = 0; i + len <= chars.length; i++) {
-            const phrase = chars.slice(i, i + len).join("");
-            if (GENERIC.has(phrase) || seen.has(phrase)) continue;
-            seen.add(phrase);
-            phrases.push(phrase);
+            addPhrase(chars.slice(i, i + len).join(""));
           }
         }
       }
@@ -665,12 +679,18 @@
       const chars = Array.from(clean(text)).slice(0, 120);
       const set = new Set();
       const maxLen = Math.min(8, chars.length);
-      for (let len = 2; len <= maxLen; len++) {
+      // 最短 3 字，降低雙字碎片誤配。
+      for (let len = 3; len <= maxLen; len++) {
         for (let i = 0; i + len <= chars.length; i++) {
           const phrase = chars.slice(i, i + len).join("");
           if (!GENERIC.has(phrase)) set.add(phrase);
         }
       }
+      // 整段短詞（如「行銷」「會計」）仍保留 2 字整詞。
+      clean(text).split(/[、,，;；。.!！？?／/|｜:\n：\s]+/).forEach(function (piece) {
+        const token = piece.trim();
+        if (token.length === 2 && !GENERIC.has(token)) set.add(token);
+      });
       return set;
     }
 
@@ -767,12 +787,35 @@
       return bestOffer(offerPhrases(aText), gramSet(bText));
     }
 
+    function tagList(person, key) {
+      const tags = person && person.tags;
+      if (!tags || typeof tags !== "object") return [];
+      const list = tags[key];
+      return Array.isArray(list) ? list.map(function (item) { return clean(item); }).filter(Boolean) : [];
+    }
+
+    function tagOverlap(aList, bList) {
+      const other = new Set(bList || []);
+      return (aList || []).filter(function (tag) { return other.has(tag); });
+    }
+
+    function hasUsefulTags(person) {
+      return tagList(person, "offer").length + tagList(person, "want").length + tagList(person, "clients").length + tagList(person, "chains").length > 0;
+    }
+
     function pairDetail(a, b, met, mode) {
       const scoring = normalizeMode(mode);
-      const aHits = hitsBetween(a, b);
-      const bHits = hitsBetween(b, a);
-      const shared = sharedChains(a, b);
-      const clientHits = sharedClientHits(a, b);
+      const useTags = hasUsefulTags(a) || hasUsefulTags(b);
+      const aHits = useTags ? tagOverlap(tagList(a, "offer"), tagList(b, "want")) : hitsBetween(a, b);
+      const bHits = useTags ? tagOverlap(tagList(b, "offer"), tagList(a, "want")) : hitsBetween(b, a);
+      const shared = useTags
+        ? (tagOverlap(tagList(a, "chains"), tagList(b, "chains")).length
+          ? tagOverlap(tagList(a, "chains"), tagList(b, "chains"))
+          : sharedChains(a, b))
+        : sharedChains(a, b);
+      const clientHits = useTags
+        ? tagOverlap(tagList(a, "clients"), tagList(b, "clients"))
+        : sharedClientHits(a, b);
       const notes = [];
       let score = 0;
       if (scoring === "chain") {
@@ -995,20 +1038,31 @@
     function personalWhy(person, mates, mode) {
       const scoring = normalizeMode(mode);
       const lines = [];
+      const useTags = hasUsefulTags(person) || mates.some(hasUsefulTags);
       if (scoring === "chain") {
         for (const mate of mates) {
-          const shared = sharedChains(person, mate);
+          const shared = useTags
+            ? (tagOverlap(tagList(person, "chains"), tagList(mate, "chains")).length
+              ? tagOverlap(tagList(person, "chains"), tagList(mate, "chains"))
+              : sharedChains(person, mate))
+            : sharedChains(person, mate);
           if (shared.length) lines.push("你和" + mate.name + "同在" + shared[0]);
         }
       } else if (scoring === "clients") {
         for (const mate of mates) {
-          const hits = sharedClientHits(person, mate);
+          const hits = useTags
+            ? tagOverlap(tagList(person, "clients"), tagList(mate, "clients"))
+            : sharedClientHits(person, mate);
           if (hits.length) lines.push("你和" + mate.name + "客群接近「" + hits[0] + "」");
         }
       } else {
         for (const mate of mates) {
-          const wanted = complementHits(offerText(mate), person.want);
-          const offered = complementHits(offerText(person), mate.want);
+          const wanted = useTags
+            ? tagOverlap(tagList(mate, "offer"), tagList(person, "want"))
+            : complementHits(offerText(mate), person.want);
+          const offered = useTags
+            ? tagOverlap(tagList(person, "offer"), tagList(mate, "want"))
+            : complementHits(offerText(person), mate.want);
           if (wanted.length) lines.push(mate.name + "有「" + wanted[0] + "」，對上你想要的");
           else if (offered.length) lines.push("你有「" + offered[0] + "」，對上" + mate.name + "想要的");
         }
@@ -1028,10 +1082,37 @@
       return "這輪認識新的會員";
     }
 
+    function sanitizeTags(raw) {
+      if (!raw || typeof raw !== "object") return null;
+      function list(key) {
+        const value = raw[key];
+        if (!Array.isArray(value)) return [];
+        const out = [];
+        const seen = new Set();
+        for (const item of value) {
+          const text = clean(item);
+          if (!text || seen.has(text)) continue;
+          seen.add(text);
+          out.push(text);
+          if (out.length >= 12) break;
+        }
+        return out;
+      }
+      const tags = {
+        offer: list("offer"),
+        want: list("want"),
+        clients: list("clients"),
+        chains: list("chains"),
+        source: raw.source === "ai" ? "ai" : "rules"
+      };
+      if (!(tags.offer.length || tags.want.length || tags.clients.length || tags.chains.length)) return null;
+      return tags;
+    }
+
     function planMeeting(people, groupSize, rounds, seed, modes) {
       if (!people || people.length < 2) throw new Error("至少要兩個人");
       const cleaned = people.map(function (person) {
-        return {
+        const row = {
           id: person.id,
           name: clean(person.name),
           company: clean(person.company),
@@ -1042,6 +1123,9 @@
           have: clip(person.have, 120),
           want: clip(person.want, 120)
         };
+        const tags = sanitizeTags(person.tags);
+        if (tags) row.tags = tags;
+        return row;
       });
       const seen = new Set();
       for (const person of cleaned) {
@@ -1970,8 +2054,8 @@
         const editing = editId === person.id;
         const body = editing
           ? `<form data-action="save-edit">${field("name", "姓名", person.name, { required: true, max: 20 })}${chapterField(person.chapter)}${roleField(person.role)}${field("company", "公司", person.company, { max: 40 })}${field("industry", "行業別", person.industry, { max: 20 })}${chainField(person.chain)}${field("have", "我有的資源", person.have, { area: true })}${wantFields(person.want)}<div class="actions"><button class="btn btn-primary" type="submit">儲存</button><button class="btn" type="button" data-action="cancel-edit">取消</button></div></form>`
-          : `<p class="meta">${esc(roleLine(person) || "未填公司與行業")}</p><p class="hint">有的：${esc(person.have || "未填")}</p><p class="hint">想要：${esc(person.want || "未填")}</p><div class="row-actions"><button class="btn btn-quiet btn-sm" type="button" data-action="edit" data-id="${esc(person.id)}">編輯</button><button class="btn btn-quiet btn-sm danger" type="button" data-action="remove" data-id="${esc(person.id)}" ${pendingRemove === person.id ? 'aria-pressed="true"' : ""}>${pendingRemove === person.id ? "確定移除" : "移除"}</button></div>`;
-        return `<article class="card person"><div class="person-top"><h3>${esc(person.name)}${person.role ? `<span class="badge badge-outline is-role">${esc(person.role)}</span>` : ""}${person.chapter ? "" : '<span class="badge badge-outline">未選分會</span>'}${person.chain ? "" : '<span class="badge badge-outline">未選產業鏈</span>'}${person.want ? "" : '<span class="badge badge-outline">未填想要</span>'}</h3></div>${body}</article>`;
+          : `<p class="meta">${esc(roleLine(person) || "未填公司與行業")}</p><p class="hint">有的：${esc(person.have || "未填")}</p><p class="hint">想要：${esc(person.want || "未填")}</p>${person.tags ? `<p class="hint">標籤：${esc([].concat(person.tags.offer || [], person.tags.want || [], person.tags.clients || []).slice(0, 8).join("、") || "尚未貼標")}</p>` : ""}<div class="row-actions"><button class="btn btn-quiet btn-sm" type="button" data-action="edit" data-id="${esc(person.id)}">編輯</button><button class="btn btn-quiet btn-sm danger" type="button" data-action="remove" data-id="${esc(person.id)}" ${pendingRemove === person.id ? 'aria-pressed="true"' : ""}>${pendingRemove === person.id ? "確定移除" : "移除"}</button></div>`;
+        return `<article class="card person"><div class="person-top"><h3>${esc(person.name)}${person.role ? `<span class="badge badge-outline is-role">${esc(person.role)}</span>` : ""}${person.chapter ? "" : '<span class="badge badge-outline">未選分會</span>'}${person.chain ? "" : '<span class="badge badge-outline">未選產業鏈</span>'}${person.want ? "" : '<span class="badge badge-outline">未填想要</span>'}${person.tags ? `<span class="badge badge-outline">已貼標</span>` : ""}</h3></div>${body}</article>`;
       }).join("");
       const chapter = showChapter ? `<div class="stack"><label class="field">搜尋分會名單<input class="input" id="chapter-filter" placeholder="姓名、公司或行業"></label>${CHAPTER.length ? `<form data-action="add-chapter">${CHAPTER.map(function (row, index) {
         const here = roster.some(function (person) { return person.name === row[0]; });
@@ -1996,7 +2080,7 @@
       const modeFields = Array.from({ length: settings.rounds }, function (_, index) {
         return `<label class="field">第 ${index + 1} 輪評分<select class="select" name="mode${index + 1}" data-mode-round="${index}">${modeOptionsHtml(modes[index])}</select></label>`;
       }).join("");
-      return `<section class="card"><p class="eyebrow">官方媒合</p><h2 class="heading heading-sm">人數、輪數與評分</h2><ol class="steps"><li>請先主辦登入，再從後台載入名單或掃會員資料碼。</li><li>設定每組人數、輪數，並為每一輪選評分機制。</li><li>開始媒合後會建立同步場次。會員用登錄資料的那支手機打開前台，就會看到組別，勾選引薦會自動同步。</li><li>先投影給全場。組別會自動出現在會員登錄時用的那支手機，不必掃條碼。</li></ol><form data-action="match"><label class="field">每組人數<input class="input" id="group-size" name="groupSize" type="number" min="2" max="8" value="${settings.groupSize}"></label><label class="field">輪數<input class="input" id="round-count" name="rounds" type="number" min="1" max="4" value="${settings.rounds}"></label><div class="stack">${modeFields}</div><p class="hint">三種機制可混搭：最近資源媒合（有／想要互補）、產業鏈機會（同產業鏈優先）、同客群（目標客戶接近）。領導幹部仍會分散當組長，下一輪盡量換人。</p>${need ? `<p class="hint">還有 ${need} 人沒填想要的資源，這些人會依行業錯開來排。</p>` : ""}<button class="btn btn-primary" type="submit" ${roster.length < 2 ? "disabled" : ""}>${matchLabel}</button></form>${plan && plan.sessionId ? `<p class="hint">本場已開啟同步（場次已建立）。</p>` : ""}${stale ? `<p class="alert alert-info">名單或資源已改過。請重新媒合，再讓會員重掃結果碼。</p>` : ""}</section>`;
+      return `<section class="card"><p class="eyebrow">官方媒合</p><h2 class="heading heading-sm">人數、輪數與評分</h2><ol class="steps"><li>請先主辦登入，再從後台載入名單或掃會員資料碼。</li><li>設定每組人數、輪數，並為每一輪選評分機制。</li><li>開始媒合前會先為名單貼標（有 OpenAI 金鑰用 AI，否則用規則標籤），再依標籤分組。會員用登錄的那支手機打開前台就會看到組別。</li><li>先投影給全場。組別會自動出現在會員登錄時用的那支手機，不必掃條碼。</li></ol><form data-action="match"><label class="field">每組人數<input class="input" id="group-size" name="groupSize" type="number" min="2" max="8" value="${settings.groupSize}"></label><label class="field">輪數<input class="input" id="round-count" name="rounds" type="number" min="1" max="4" value="${settings.rounds}"></label><div class="stack">${modeFields}</div><p class="hint">三種機制可混搭：最近資源媒合（有／想要互補）、產業鏈機會（同產業鏈優先）、同客群（目標客戶接近）。領導幹部仍會分散當組長，下一輪盡量換人。</p>${need ? `<p class="hint">還有 ${need} 人沒填想要的資源，這些人會依行業錯開來排。</p>` : ""}<button class="btn btn-primary" type="submit" ${roster.length < 2 ? "disabled" : ""}>${matchLabel}</button></form>${plan && plan.sessionId ? `<p class="hint">本場已開啟同步（場次已建立）。</p>` : ""}${stale ? `<p class="alert alert-info">名單或資源已改過。請重新媒合，再讓會員重掃結果碼。</p>` : ""}</section>`;
     }
 
     function resultHtml(plan, roster, stale) {
@@ -2258,6 +2342,52 @@
       };
     }
 
+    async function tagRosterForMatch(roster) {
+      try {
+        const res = await fetch("/api/match/tag", {
+          method: "POST",
+          credentials: "same-origin",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            preferAi: true,
+            people: roster.map(function (person) {
+              return {
+                id: person.id,
+                name: person.name,
+                industry: person.industry,
+                chain: person.chain,
+                have: person.have,
+                want: person.want
+              };
+            })
+          })
+        });
+        const data = await res.json().catch(function () { return {}; });
+        if (!res.ok) {
+          if (res.status === 401 || res.status === 403) {
+            throw new Error(data.error || "請先主辦登入後再媒合");
+          }
+          throw new Error(data.error || "貼標失敗");
+        }
+        const byId = new Map();
+        (data.people || []).forEach(function (person) {
+          if (person && person.id) byId.set(person.id, person.tags || null);
+        });
+        return {
+          source: data.source === "ai" ? "ai" : "rules",
+          aiEnabled: Boolean(data.aiEnabled),
+          roster: roster.map(function (person) {
+            const tags = byId.get(person.id);
+            if (!tags) return person;
+            return Object.assign({}, person, { tags: tags });
+          })
+        };
+      } catch (error) {
+        // 貼標失敗仍可用本機舊邏輯媒合，不擋現場。
+        return { source: "local", aiEnabled: false, roster: roster, error: error instanceof Error ? error.message : "貼標失敗" };
+      }
+    }
+
     async function runMatch() {
       const roster = loadRoster();
       if (roster.length < 2) {
@@ -2267,14 +2397,24 @@
       }
       const settings = readSettings();
       try {
-        const result = Match.planMeeting(roster, settings.groupSize, settings.rounds, Date.now() >>> 0, settings.modes);
-        result.fingerprint = fingerprint(roster);
+        statusMessage = "正在為名單貼標，接著開始媒合…";
+        render();
+        const tagged = await tagRosterForMatch(roster);
+        if (tagged.error) statusMessage = tagged.error + "；改用本機字詞媒合。";
+        else if (tagged.source === "ai") statusMessage = "已用 AI 標籤媒合。";
+        else statusMessage = tagged.aiEnabled === false
+          ? "尚未設定 OPENAI_API_KEY，已用規則標籤媒合。"
+          : "已用規則標籤媒合。";
+        saveRoster(tagged.roster);
+        const result = Match.planMeeting(tagged.roster, settings.groupSize, settings.rounds, Date.now() >>> 0, settings.modes);
+        result.fingerprint = fingerprint(tagged.roster);
         result.groupSize = settings.groupSize;
         result.roundsRequested = settings.rounds;
         result.modes = settings.modes;
+        result.tagSource = tagged.source;
         result.at = Date.now();
         try {
-          const created = await createSessionForPlan(result, roster, settings);
+          const created = await createSessionForPlan(result, tagged.roster, settings);
           result.sessionId = created.id;
           activeSessionId = result.sessionId;
           saveHostFeedback({ edges: [], reporters: [] });
