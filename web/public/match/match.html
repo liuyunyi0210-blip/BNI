@@ -853,9 +853,9 @@
       const notes = [];
       let score = 0;
       if (scoring === "chain") {
-        score = Math.min(2, shared.length) * 12;
-        score += Math.min(6, (aHits.length + bHits.length) * 3);
-        if (a.industry && b.industry && a.industry !== b.industry) score += 1;
+        // 產業鏈輪以同鏈聚攏為主，互補只當微調，避免同鏈被拆散到多組。
+        score = shared.length ? Math.min(4, shared.length) * 36 : -18;
+        score += Math.min(4, (aHits.length + bHits.length) * 1);
         for (const name of shared.slice(0, 2)) notes.push({ owner: a.name, other: b.name, phrase: name });
         for (const phrase of aHits.slice(0, 1)) notes.push({ owner: a.name, other: b.name, phrase: phrase });
         for (const phrase of bHits.slice(0, 1)) notes.push({ owner: b.name, other: a.name, phrase: phrase });
@@ -872,11 +872,120 @@
         for (const phrase of aHits) notes.push({ owner: a.name, other: b.name, phrase: phrase });
         for (const phrase of bHits) notes.push({ owner: b.name, other: a.name, phrase: phrase });
       }
-      if (a.chapter && a.chapter === b.chapter) score -= 10;
+      // 產業鏈輪不要為了拆分會而拆散同鏈；其餘輪次仍錯開會籍。
+      if (scoring !== "chain" && a.chapter && a.chapter === b.chapter) score -= 10;
       if (isCadre(a) && isCadre(b)) score -= 20;
       const times = met.get(pairKey(a.id, b.id)) || 0;
-      score -= times * 40;
+      score -= times * (scoring === "chain" ? 24 : 40);
       return { score: score, notes: notes, times: times, shared: shared, mode: scoring };
+    }
+
+    function personChains(person) {
+      const tagged = tagList(person, "chains");
+      if (tagged.length) return tagged;
+      return chainList(person && person.chain);
+    }
+
+    /** 產業鏈輪：先依主產業鏈分堆，再裝進各組，讓同鏈盡量同桌。 */
+    function buildByChainClusters(people, met, groupSize, rng, mode) {
+      const sizes = groupSizes(people.length, groupSize);
+      const freq = new Map();
+      for (const person of people) {
+        for (const name of personChains(person)) freq.set(name, (freq.get(name) || 0) + 1);
+      }
+      const primaryOf = new Map();
+      for (const person of people) {
+        const chains = personChains(person);
+        // 優先選「夠多人、但不是超大泛鏈」的產業鏈，避免大家都擠進「企業產業鏈」又被拆散。
+        let best = "";
+        let bestScore = -Infinity;
+        for (const name of chains) {
+          const n = freq.get(name) || 0;
+          if (n < 2) continue;
+          // 目標：接近每組人數的鏈最容易整組坐下；太大的泛鏈降權。
+          const ideal = groupCap(groupSize);
+          const closeness = -Math.abs(n - ideal);
+          const overflowPenalty = n > ideal * 2 ? (n - ideal * 2) * 0.5 : 0;
+          const score = closeness * 10 - overflowPenalty + rng() * 0.01;
+          if (score > bestScore) {
+            bestScore = score;
+            best = name;
+          }
+        }
+        if (!best) {
+          // 沒有 ≥2 人的鏈時，退而求其次用自己較少見的鏈，或標成無鏈。
+          let rare = chains[0] || "";
+          let rareN = Infinity;
+          for (const name of chains) {
+            const n = freq.get(name) || 0;
+            if (n < rareN) {
+              rareN = n;
+              rare = name;
+            }
+          }
+          best = rare;
+        }
+        primaryOf.set(person.id, best || "__none__");
+      }
+      const buckets = new Map();
+      for (const person of people) {
+        const key = primaryOf.get(person.id) || "__none__";
+        if (!buckets.has(key)) buckets.set(key, []);
+        buckets.get(key).push(person);
+      }
+      const ordered = Array.from(buckets.entries()).sort(function (a, b) {
+        if (a[0] === "__none__") return 1;
+        if (b[0] === "__none__") return -1;
+        return b[1].length - a[1].length || a[0].localeCompare(b[0], "zh-Hant");
+      });
+      for (const entry of ordered) entry[1] = shuffle(entry[1], rng);
+
+      const groups = sizes.map(function (size) { return { size: size, members: [] }; });
+      const leftovers = [];
+      for (const entry of ordered) {
+        let queue = entry[1].slice();
+        while (queue.length) {
+          let target = groups.find(function (group) {
+            return group.members.length && group.members.length < group.size &&
+              group.members.some(function (member) {
+                return (primaryOf.get(member.id) || "") === entry[0];
+              });
+          });
+          if (!target) {
+            target = groups.find(function (group) { return group.members.length === 0; });
+          }
+          if (!target) {
+            target = groups.find(function (group) { return group.members.length < group.size; });
+          }
+          if (!target) {
+            leftovers.push.apply(leftovers, queue);
+            break;
+          }
+          const room = target.size - target.members.length;
+          target.members.push.apply(target.members, queue.splice(0, room));
+        }
+      }
+      for (const person of shuffle(leftovers, rng)) {
+        let best = null;
+        let bestS = -Infinity;
+        for (const group of groups) {
+          if (group.members.length >= group.size) continue;
+          const score = marginal(person, group.members, met, mode) + rng() * 0.01;
+          if (score > bestS) {
+            bestS = score;
+            best = group;
+          }
+        }
+        if (best) best.members.push(person);
+        else groups[0].members.push(person);
+      }
+      // 若某組仍空，把最大組多的人挪過來（理論上 sizes 合計=人數，不應發生）
+      for (const group of groups) {
+        if (group.members.length) continue;
+        const donor = groups.slice().sort(function (a, b) { return b.members.length - a.members.length; })[0];
+        if (donor && donor.members.length > 1) group.members.push(donor.members.pop());
+      }
+      return groups.map(function (group) { return group.members; });
     }
 
     function mulberry32(seed) {
@@ -991,6 +1100,7 @@
     }
 
     function scoreGroups(groups, met, mode) {
+      const scoring = normalizeMode(mode);
       let score = 0;
       for (const group of groups) {
         let links = 0;
@@ -1002,6 +1112,16 @@
           }
         }
         if (links > 0) score += 5;
+        if (scoring === "chain") {
+          const counts = new Map();
+          for (const person of group) {
+            for (const name of personChains(person)) counts.set(name, (counts.get(name) || 0) + 1);
+          }
+          let best = 0;
+          for (const n of counts.values()) if (n > best) best = n;
+          // 同鏈人數愈集中分數愈高，抑制把同鏈拆到多組。
+          if (best >= 2) score += best * best * 10;
+        }
       }
       return score;
     }
@@ -1181,11 +1301,23 @@
         const mode = roundModes[r];
         let best = null;
         let bestScore = -Infinity;
-        for (let t = 0; t < 12; t++) {
-          const built = t % 2 === 0
-            ? buildGreedy(cleaned, met, groupSize, rng, mode)
-            : seedWithPairs(cleaned, met, groupSize, rng, mode);
-          const improved = improve(built, met, 280, rng, mode);
+        const tries = mode === "chain" ? 16 : 12;
+        const improveSteps = mode === "chain" ? 420 : 280;
+        for (let t = 0; t < tries; t++) {
+          let built;
+          if (mode === "chain") {
+            // 產業鏈輪優先用同鏈分堆，其餘嘗試當微調備案。
+            built = t % 3 === 0
+              ? buildByChainClusters(cleaned, met, groupSize, rng, mode)
+              : (t % 3 === 1
+                ? seedWithPairs(cleaned, met, groupSize, rng, mode)
+                : buildGreedy(cleaned, met, groupSize, rng, mode));
+          } else {
+            built = t % 2 === 0
+              ? buildGreedy(cleaned, met, groupSize, rng, mode)
+              : seedWithPairs(cleaned, met, groupSize, rng, mode);
+          }
+          const improved = improve(built, met, improveSteps, rng, mode);
           if (improved.score > bestScore) {
             bestScore = improved.score;
             best = improved.groups;
