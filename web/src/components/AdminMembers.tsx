@@ -19,6 +19,7 @@ type Member = {
   phone: string;
   email: string;
   notes: string;
+  registered: boolean;
   active: boolean;
 };
 
@@ -35,6 +36,7 @@ const emptyForm = {
   phone: "",
   email: "",
   notes: "",
+  registered: false,
 };
 
 export function AdminMembers() {
@@ -44,10 +46,12 @@ export function AdminMembers() {
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
   const [q, setQ] = useState("");
+  const [registeredOnly, setRegisteredOnly] = useState(false);
 
   const load = useCallback(async () => {
     const params = new URLSearchParams();
     if (q.trim()) params.set("q", q.trim());
+    if (registeredOnly) params.set("registered", "1");
     params.set("admin", "1");
     const res = await fetch(`/api/members?${params.toString()}`, { credentials: "same-origin" });
     if (!res.ok) {
@@ -57,7 +61,7 @@ export function AdminMembers() {
     }
     const data = await res.json();
     setMembers(data.members || []);
-  }, [q]);
+  }, [q, registeredOnly]);
 
   useEffect(() => {
     load().catch((err: Error) => setError(err.message));
@@ -79,6 +83,7 @@ export function AdminMembers() {
       phone: form.phone,
       email: form.email,
       notes: form.notes,
+      registered: form.registered,
     };
     const res = await fetch(editId ? `/api/members/${editId}` : "/api/members", {
       method: editId ? "PATCH" : "POST",
@@ -113,6 +118,7 @@ export function AdminMembers() {
       phone: member.phone || "",
       email: member.email || "",
       notes: member.notes || "",
+      registered: Boolean(member.registered),
     });
   }
 
@@ -218,6 +224,15 @@ export function AdminMembers() {
               onChange={(e) => setForm({ ...form, email: e.target.value })}
             />
           </label>
+          <label className="check" style={{ gridColumn: "1 / -1" }}>
+            <input
+              className="checkbox"
+              type="checkbox"
+              checked={form.registered}
+              onChange={(e) => setForm({ ...form, registered: e.target.checked })}
+            />
+            已報名，要進媒合
+          </label>
           <label className="field" style={{ gridColumn: "1 / -1" }}>
             備註
             <input className="input"
@@ -267,7 +282,19 @@ export function AdminMembers() {
 
       <section className="card">
         <div className="actions" style={{ justifyContent: "space-between", marginBottom: 8 }}>
-          <h2 className="heading heading-sm">會員列表（{members.length}）</h2>
+          <h2 className="heading heading-sm">
+            會員列表（{members.length}）
+            <span className="meta">已報名 {members.filter((member) => member.registered).length} 人會進媒合</span>
+          </h2>
+          <label className="check">
+            <input
+              className="checkbox"
+              type="checkbox"
+              checked={registeredOnly}
+              onChange={(e) => setRegisteredOnly(e.target.checked)}
+            />
+            只看已報名
+          </label>
           <label className="field" style={{ margin: 0, minWidth: 220 }}>
             搜尋
             <input className="input" value={q} onChange={(e) => setQ(e.target.value)} placeholder="姓名／公司／資源" />
@@ -289,6 +316,7 @@ export function AdminMembers() {
                 <tr className="table-row" key={member.id}>
                   <td className="table-cell table-primary">
                     <strong>{member.name}</strong>
+                    {member.registered ? <span className="badge badge-outline">已報名</span> : null}
                   </td>
                   <td className="table-cell">
                     {member.chapter || "—"}
