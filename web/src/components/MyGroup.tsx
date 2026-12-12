@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { MySettlement } from "./MySettlement";
 
 const CARD_KEY = "bni-match-card-v1";
 const FEEDBACK_KEY = "bni-match-feedback-v1";
@@ -200,6 +201,7 @@ export function MyGroup() {
   const [deviceState, setDeviceState] = useState<DeviceState>("unknown");
   const [waitingName, setWaitingName] = useState("");
   const [eventTitle, setEventTitle] = useState("");
+  const [panel, setPanel] = useState<"group" | "settlement">("group");
   const syncTimer = useRef<number | null>(null);
 
   useEffect(() => {
@@ -372,6 +374,16 @@ export function MyGroup() {
     );
   }
   if (!card) return null;
+  if (panel === "settlement") {
+    return (
+      <MySettlement
+        card={card}
+        feedback={feedback}
+        eventTitle={eventTitle}
+        onBack={() => setPanel("group")}
+      />
+    );
+  }
   const index = Math.min(roundIndex, card.rounds.length - 1);
   const round = card.rounds[index];
   const saved = roundFlags(feedback, card.name, index);
@@ -473,6 +485,9 @@ export function MyGroup() {
         </div>
       ) : null}
       <div className="actions">
+        <button className="btn btn-primary" type="button" onClick={() => setPanel("settlement")}>
+          我的結算
+        </button>
         <Link className="btn" href="/register">
           修改個人資料
         </Link>

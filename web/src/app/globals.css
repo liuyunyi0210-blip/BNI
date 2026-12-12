@@ -208,6 +208,76 @@ p { margin: 0; }
   text-align: center;
 }
 
+.settle-totals {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.settle-totals li {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--color-line-divider);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--color-surface-raised, #fff) 88%, transparent);
+}
+
+.settle-totals span {
+  color: var(--color-text-muted);
+  font-size: 13px;
+}
+
+.settle-totals strong {
+  font-size: 22px;
+  letter-spacing: -0.03em;
+  color: var(--color-text-strong);
+}
+
+.settle-add {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: end;
+  margin: 8px 0 12px;
+}
+
+.settle-people {
+  display: grid;
+  gap: 12px;
+}
+
+.settle-person {
+  padding-top: 10px;
+  border-top: 1px solid var(--color-line-divider);
+}
+
+.settle-person-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  align-items: flex-start;
+}
+
+.settle-person-head > div {
+  display: grid;
+  gap: 2px;
+}
+
+.settle-qty {
+  margin: 6px 0 0;
+}
+
+.settle-note {
+  min-height: 4.5rem;
+  resize: vertical;
+}
+
 /* 公開型錄 */
 .section-head {
   display: grid;
