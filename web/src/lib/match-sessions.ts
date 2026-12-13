@@ -395,6 +395,39 @@ export async function verifyMemberToken(
   return { ok: true, name: who };
 }
 
+function csvEscape(value: string): string {
+  let text = String(value ?? "");
+  if (/^[=+\-@]/.test(text)) text = `'${text}`;
+  if (/[",\n\r]/.test(text)) return `"${text.replace(/"/g, '""')}"`;
+  return text;
+}
+
+/** 主辦匯出引薦明細（UTF-8 BOM，方便 Excel 開啟）。 */
+export function referralFeedbackToCsv(edges: MatchFeedbackEdge[], opts?: { round?: number }): string {
+  const headers = ["輪次", "提供者", "對象", "類型", "數量", "回報者"];
+  const roundFilter = opts?.round;
+  const lines = [headers.join(",")];
+  for (const edge of edges) {
+    if (roundFilter != null && Number(edge.round) !== roundFilter) continue;
+    const kind = edge.kind === "business" ? "商機引薦" : "人脈引薦";
+    const reporter =
+      clean(edge.reporter, 20) === "__host__" ? "主持補登" : clean(edge.reporter, 20) || "";
+    lines.push(
+      [
+        String(edge.round),
+        edge.giver,
+        edge.receiver,
+        kind,
+        String(Math.max(1, normalizeReferralQty(edge.qty) || 1)),
+        reporter,
+      ]
+        .map((cell) => csvEscape(cell))
+        .join(","),
+    );
+  }
+  return `\uFEFF${lines.join("\n")}\n`;
+}
+
 export async function listMatchFeedback(sessionId: string) {
   const sid = clean(sessionId, 64);
   if (!sid) return { edges: [] as MatchFeedbackEdge[], reporters: [] as string[] };

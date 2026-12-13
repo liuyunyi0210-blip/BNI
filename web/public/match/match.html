@@ -2814,7 +2814,7 @@
       const sessionHint = plan && plan.sessionId
         ? `自動同步中（每 3 秒更新）· 場次 ${plan.sessionId}`
         : "本場尚未建立同步場次，請重新媒合後才會自動收引薦。";
-      return `<section class="card"><p class="eyebrow">現場統計</p><h2 class="heading heading-sm">人脈王</h2><p>${king ? `${esc(king.name)} 目前 ${king.count} 筆引薦（人脈＋商機）。` : "還沒有引薦紀錄。請會員在組別頁填數量，系統會自動同步。"}</p><p class="hint">已同步 ${store.reporters.length}${roster.length ? " / " + roster.length : ""} 人 · 引薦紀錄 ${edgeCount} 筆</p><p class="hint">${esc(sessionHint)}</p><label class="field">統計範圍<select class="select" id="stats-round">${roundOptions.join("")}</select></label><div class="actions">${awardBtn}<button class="btn" type="button" data-action="refresh-feedback">立即同步</button><button class="btn" type="button" data-action="panel" data-panel="board">回到分組表</button><button class="btn btn-quiet btn-sm" type="button" data-action="clear-feedback">清空引薦統計</button></div></section><div class="split"><section class="card"><h2 class="heading heading-sm">人脈王榜</h2><p class="hint">人脈引薦提供次數</p>${rankListHtml(network, "尚無人脈引薦")}</section><section class="card"><h2 class="heading heading-sm">商機王榜</h2><p class="hint">商機引薦提供次數</p>${rankListHtml(business, "尚無商機引薦")}</section><section class="card"><h2 class="heading heading-sm">總引薦榜</h2><p class="hint">人脈＋商機合計</p>${rankListHtml(total, "尚無紀錄")}</section><section class="card">${manual}<p class="hint">同一輪、同一對人、同一類型以較大數量為準，雙方都填不會重複加總。</p></section></div>`;
+      return `<section class="card"><p class="eyebrow">現場統計</p><h2 class="heading heading-sm">人脈王</h2><p>${king ? `${esc(king.name)} 目前 ${king.count} 筆引薦（人脈＋商機）。` : "還沒有引薦紀錄。請會員在組別頁填數量，系統會自動同步。"}</p><p class="hint">已同步 ${store.reporters.length}${roster.length ? " / " + roster.length : ""} 人 · 引薦紀錄 ${edgeCount} 筆</p><p class="hint">${esc(sessionHint)}</p><label class="field">統計範圍<select class="select" id="stats-round">${roundOptions.join("")}</select></label><div class="actions">${awardBtn}<button class="btn" type="button" data-action="export-feedback">匯出引薦表（CSV）</button><button class="btn" type="button" data-action="refresh-feedback">立即同步</button><button class="btn" type="button" data-action="panel" data-panel="board">回到分組表</button><button class="btn btn-quiet btn-sm" type="button" data-action="clear-feedback">清空引薦統計</button></div></section><div class="split"><section class="card"><h2 class="heading heading-sm">人脈王榜</h2><p class="hint">人脈引薦提供次數</p>${rankListHtml(network, "尚無人脈引薦")}</section><section class="card"><h2 class="heading heading-sm">商機王榜</h2><p class="hint">商機引薦提供次數</p>${rankListHtml(business, "尚無商機引薦")}</section><section class="card"><h2 class="heading heading-sm">總引薦榜</h2><p class="hint">人脈＋商機合計</p>${rankListHtml(total, "尚無紀錄")}</section><section class="card">${manual}<p class="hint">同一輪、同一對人、同一類型以較大數量為準，雙方都填不會重複加總。</p></section></div>`;
     }
 
     function personLookup(roster) {
@@ -3302,6 +3302,44 @@
         }
         pullSessionFeedback(plan.sessionId, true).then(function (data) {
           if (data) statusMessage = "已同步引薦統計";
+          render();
+        });
+        return;
+      }
+      if (action === "export-feedback") {
+        const plan = loadPlan();
+        if (!plan || !plan.sessionId) {
+          statusMessage = "本場尚未建立同步場次，無法匯出";
+          render();
+          return;
+        }
+        let url = "/api/match/sessions/" + encodeURIComponent(plan.sessionId) + "/feedback/export";
+        if (statsRound !== "all") url += "?round=" + encodeURIComponent(String(statsRound));
+        fetch(url, { credentials: "same-origin" }).then(async function (res) {
+          if (res.status === 401 || res.status === 403) {
+            statusMessage = "請先主辦登入後再匯出";
+            render();
+            return;
+          }
+          if (!res.ok) {
+            const data = await res.json().catch(function () { return {}; });
+            statusMessage = (data && data.error) || "匯出失敗";
+            render();
+            return;
+          }
+          const blob = await res.blob();
+          const disp = res.headers.get("content-disposition") || "";
+          const match = /filename="([^"]+)"/i.exec(disp);
+          const name = match ? match[1] : "bni-referrals.csv";
+          const link = document.createElement("a");
+          link.href = URL.createObjectURL(blob);
+          link.download = name;
+          link.click();
+          URL.revokeObjectURL(link.href);
+          statusMessage = "已下載引薦結果表";
+          render();
+        }).catch(function () {
+          statusMessage = "匯出時發生錯誤";
           render();
         });
         return;
