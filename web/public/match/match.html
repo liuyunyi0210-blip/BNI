@@ -286,12 +286,15 @@
     /* 頒獎舞台（保留動畫） */
     .award-stage {
       position: relative;
-      min-height: calc(100vh - 48px);
-      display: grid;
-      place-items: center;
-      padding: 24px 12px 96px;
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: max(16px, env(safe-area-inset-top)) 16px calc(92px + env(safe-area-inset-bottom));
       overflow: hidden;
       isolation: isolate;
+      box-sizing: border-box;
     }
     .award-stage::before {
       content: "";
@@ -311,9 +314,14 @@
       background: var(--bit, var(--app-accent));
     }
     .award-card {
-      width: min(720px, 100%);
+      width: min(920px, 100%);
       text-align: center;
-      padding: 28px 22px 24px;
+      padding: clamp(20px, 4vw, 32px) clamp(16px, 3vw, 28px) clamp(18px, 3vw, 26px);
+      margin: 0 auto;
+    }
+    .award-header {
+      max-width: 36em;
+      margin: 0 auto 8px;
     }
     .award-card .eyebrow {
       opacity: 0; transform: translateY(10px);
@@ -328,69 +336,145 @@
       animation: award-rise 0.75s ease 0.25s forwards;
     }
     .award-sub {
-      margin: 0 0 22px;
+      margin: 0;
       color: var(--color-text-muted);
-      font-size: 15px;
+      font-size: clamp(13px, 2.5vw, 15px);
+      line-height: 1.5;
       opacity: 0;
       animation: award-rise 0.7s ease 0.45s forwards;
     }
     .award-podium {
       display: grid;
       grid-template-columns: 1fr;
-      gap: 12px;
-      align-items: end;
-      margin: 0 auto 18px;
-      max-width: 560px;
+      gap: 10px;
+      align-items: stretch;
+      margin: 20px auto 16px;
+      max-width: min(640px, 100%);
     }
     @media (min-width: 700px) {
-      .award-podium { grid-template-columns: 1fr 1.2fr 1fr; gap: 14px; }
+      .award-podium {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1.22fr) minmax(0, 1fr);
+        gap: 12px;
+        align-items: end;
+        max-width: 720px;
+      }
       .award-podium .place-1 { order: 2; }
       .award-podium .place-2 { order: 1; }
       .award-podium .place-3 { order: 3; }
     }
     .award-place {
-      padding: 16px 12px;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      padding: 14px 12px 12px;
       opacity: 0;
       transform: translateY(28px) scale(0.96);
+      border-radius: 12px;
     }
-    .award-place.place-3 { animation: award-pop 0.7s cubic-bezier(.2,.8,.2,1) 1.0s forwards; }
-    .award-place.place-2 { animation: award-pop 0.7s cubic-bezier(.2,.8,.2,1) 1.7s forwards; }
+    .award-place.place-3 {
+      animation: award-pop 0.7s cubic-bezier(.2,.8,.2,1) 1.0s forwards;
+      border-top: 3px solid #a67c52;
+    }
+    .award-place.place-2 {
+      animation: award-pop 0.7s cubic-bezier(.2,.8,.2,1) 1.7s forwards;
+      border-top: 3px solid #9aa3ad;
+    }
+    @media (min-width: 700px) {
+      .award-place.place-3 { min-height: 108px; }
+      .award-place.place-2 { min-height: 128px; }
+      .award-place.place-1 { min-height: 168px; }
+    }
     .award-place.place-1 {
-      padding: 22px 14px 18px;
-      border-color: color-mix(in srgb, var(--app-accent) 45%, var(--color-line-contour, #ddd));
-      background: linear-gradient(180deg, #fff8f2 0%, #fff 70%);
+      padding: 18px 14px 14px;
+      border: 1px solid color-mix(in srgb, var(--app-accent) 40%, var(--color-line-contour, #ddd));
+      border-top: 4px solid #c9a227;
+      background: linear-gradient(180deg, #fff8f2 0%, #fff 72%);
+      box-shadow: 0 10px 28px rgba(122, 46, 46, 0.12);
       animation: award-pop 0.85s cubic-bezier(.2,.8,.2,1) 2.5s forwards;
     }
     .award-place .medal {
-      display: inline-block; margin-bottom: 6px; font-size: 12px; font-weight: 700;
-      letter-spacing: 0.14em; color: var(--app-accent);
+      display: inline-block;
+      margin-bottom: 4px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      text-transform: none;
     }
-    .award-place.place-1 .medal { font-size: 13px; letter-spacing: 0.18em; }
+    .award-place.place-3 .medal { color: #8b5e3c; }
+    .award-place.place-2 .medal { color: #5c6670; }
+    .award-place.place-1 .medal { font-size: 12px; letter-spacing: 0.16em; color: var(--app-accent); }
     .award-place .name {
-      margin: 0; font-size: clamp(22px, 3.5vw, 34px); font-weight: 700;
+      margin: 0;
+      font-size: clamp(20px, 3.2vw, 30px);
+      font-weight: 700;
+      line-height: 1.25;
+      word-break: break-word;
     }
     .award-place.place-1 .name {
-      font-size: clamp(30px, 5vw, 48px); color: var(--app-accent);
+      font-size: clamp(26px, 4.8vw, 44px);
+      color: var(--app-accent);
     }
-    .award-place .meta-line { margin: 6px 0 0; color: var(--color-text-muted); font-size: 13px; }
-    .award-place .count { margin: 10px 0 0; font-size: 18px; font-weight: 700; }
-    .award-place.place-1 .count { font-size: 22px; }
+    .award-place .meta-line {
+      margin: 4px 0 0;
+      color: var(--color-text-muted);
+      font-size: 12px;
+      line-height: 1.4;
+    }
+    .award-place .count {
+      margin: 8px 0 0;
+      font-size: 16px;
+      font-weight: 700;
+    }
+    .award-place.place-1 .count { font-size: 20px; }
     .award-side {
-      display: grid; gap: 10px; margin: 8px auto 0; max-width: 560px;
-      opacity: 0; animation: award-rise 0.7s ease 3.3s forwards;
+      display: grid;
+      gap: 8px;
+      margin: 4px auto 0;
+      max-width: 720px;
+      width: 100%;
+      opacity: 0;
+      animation: award-rise 0.7s ease 3.3s forwards;
     }
-    @media (min-width: 700px) { .award-side { grid-template-columns: 1fr 1fr; } }
-    .award-side .chip-card { padding: 12px 14px; text-align: left; }
-    .award-side .chip-card strong { display: block; font-size: 16px; }
-    .award-side .chip-card span { color: var(--color-text-muted); font-size: 13px; }
+    @media (min-width: 520px) { .award-side { grid-template-columns: 1fr 1fr; gap: 10px; } }
+    .award-side .chip-card {
+      padding: 12px 14px;
+      text-align: left;
+      border-left: 3px solid color-mix(in srgb, var(--app-accent) 55%, transparent);
+    }
+    .award-side .chip-card > span:first-child {
+      display: block;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      color: var(--color-text-muted);
+      margin-bottom: 4px;
+    }
+    .award-side .chip-card strong { display: block; font-size: 17px; line-height: 1.3; }
+    .award-side .chip-card > span:last-child:not(:only-child) {
+      display: block;
+      margin-top: 2px;
+      color: var(--color-text-muted);
+      font-size: 13px;
+    }
     .award-empty {
       margin: 24px 0; color: var(--color-text-muted);
       opacity: 0; animation: award-rise 0.6s ease 0.3s forwards;
     }
     .award-controls {
-      position: sticky; bottom: 0; display: flex; flex-wrap: wrap; gap: 8px;
-      justify-content: center; padding: 14px 0 8px;
-      background: color-mix(in srgb, var(--color-surface-base, #f7f7f8) 90%, transparent);
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 5;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      justify-content: center;
+      padding: 12px 16px calc(10px + env(safe-area-inset-bottom));
+      background: color-mix(in srgb, var(--color-surface-base, #f7f7f8) 88%, transparent);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border-top: 1px solid color-mix(in srgb, var(--color-line-divider, #ddd) 70%, transparent);
     }
     @keyframes award-rise { to { opacity: 1; transform: none; } }
     @keyframes award-pop { to { opacity: 1; transform: none; } }
@@ -406,8 +490,16 @@
         animation: none !important; opacity: 1 !important; transform: none !important;
       }
     }
-    body.awarding header { display: none; }
-    body.awarding main, body.awarding footer { max-width: 1100px; }
+    body.awarding header,
+    body.awarding footer { display: none; }
+    body.awarding main {
+      max-width: none;
+      width: 100%;
+      padding-left: 0;
+      padding-right: 0;
+      padding-bottom: 0;
+    }
+    body.awarding #app { width: 100%; }
     @media (min-width: 800px) {
       .choices, .split { grid-template-columns: 1fr 1fr; }
       .host-top { grid-template-columns: 1.15fr 0.85fr; align-items: start; }
@@ -2772,11 +2864,14 @@
       const byName = personLookup(roster);
       const scope = statsRound === "all" ? "全部輪次" : `第 ${statsRound} 輪`;
       const controls = `<div class="award-controls"><button class="btn btn-primary" type="button" data-action="replay-award">再播一次</button><button class="btn" type="button" data-action="panel" data-panel="stats">回到人脈統計</button><button class="btn btn-quiet btn-sm" type="button" data-action="panel" data-panel="board">回到分組表</button></div>`;
+      const headerIntro = function (scopeText) {
+        return `<div class="award-header"><p class="eyebrow">現場頒獎 · ${esc(scopeText)}</p><h2 class="award-title">本場人脈王</h2><p class="award-sub">依人脈＋商機引薦合計，先揭曉第三名、第二名，最後是人脈王。</p></div>`;
+      };
       if (!total.length) {
-        return `<section class="award-stage"><div class="card award-card"><p class="eyebrow">現場頒獎</p><h2 class="award-title">人脈王</h2><p class="award-empty">還沒有引薦紀錄，等會員填數量並自動同步後再頒獎。</p></div>${controls}</section>`;
+        return `<section class="award-stage"><div class="card award-card"><div class="award-header"><p class="eyebrow">現場頒獎</p><h2 class="award-title">人脈王</h2></div><p class="award-empty">還沒有引薦紀錄，等會員填數量並自動同步後再頒獎。</p></div>${controls}</section>`;
       }
       const side = `<div class="award-side"><div class="card chip-card"><span>人脈引薦王</span><strong>${network[0] ? esc(network[0].name) : "從缺"}</strong><span>${network[0] ? network[0].count + " 筆人脈引薦" : "尚無紀錄"}</span></div><div class="card chip-card"><span>商機引薦王</span><strong>${business[0] ? esc(business[0].name) : "從缺"}</strong><span>${business[0] ? business[0].count + " 筆商機引薦" : "尚無紀錄"}</span></div></div>`;
-      return `<section class="award-stage">${awardConfettiHtml()}<div class="card award-card"><p class="eyebrow">現場頒獎 · ${esc(scope)}</p><h2 class="award-title">本場人脈王</h2><p class="award-sub">依人脈＋商機引薦合計，先揭曉第三名、第二名，最後是人脈王。</p><div class="award-podium">${awardPlaceHtml(total[2], 3, byName)}${awardPlaceHtml(total[1], 2, byName)}${awardPlaceHtml(total[0], 1, byName)}</div>${side}</div>${controls}</section>`;
+      return `<section class="award-stage">${awardConfettiHtml()}<div class="card award-card">${headerIntro(scope)}<div class="award-podium">${awardPlaceHtml(total[2], 3, byName)}${awardPlaceHtml(total[1], 2, byName)}${awardPlaceHtml(total[0], 1, byName)}</div>${side}</div>${controls}</section>`;
     }
 
     function summaryText(plan) {
