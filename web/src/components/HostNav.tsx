@@ -17,7 +17,7 @@ export function HostNav({ current }: { current: "home" | "members" | "import" | 
           匯入名單
         </Link>
         <Link className="segmented-item" href="/host/match" aria-current={current === "match" ? "page" : undefined}>
-          媒合設定
+          現場媒合
         </Link>
       </nav>
       <Link href="/" className="btn btn-quiet btn-sm">

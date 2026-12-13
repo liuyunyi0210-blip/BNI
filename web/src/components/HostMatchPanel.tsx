@@ -249,7 +249,18 @@ function buildHostBundle(input: {
   return { roster, plan, chapterRoster };
 }
 
-export function HostMatchPanel() {
+export type HostMatchPage = "roster" | "results" | "rankings";
+
+function openMatchHtml(panel: "setup" | "board" | "stats") {
+  try {
+    sessionStorage.setItem("bni-match-open-panel", panel);
+  } catch {
+    /* ignore */
+  }
+  window.location.href = `/match/match.html#host/${panel}`;
+}
+
+export function HostMatchPanel({ page = "roster" }: { page?: HostMatchPage }) {
   const [groupSize, setGroupSize] = useState(4);
   const [rounds, setRounds] = useState(3);
   const [modes, setModes] = useState<MatchMode[]>(() => defaultModes(3));
@@ -327,10 +338,10 @@ export function HostMatchPanel() {
       );
       setStatus(
         keptPlan
-          ? `已更新 ${roster.length} 位已報到名單（保留既有分組）。請在媒合台依單一輪次手動加人／移出。`
-          : `已帶入 ${roster.length} 位已報到的人，正在打開媒合台…`,
+          ? `已更新 ${roster.length} 位已報到名單（保留既有分組）。正在打開名單載入頁…`
+          : `已帶入 ${roster.length} 位已報到的人，正在打開名單載入頁…`,
       );
-      window.location.href = `/match/match.html#host`;
+      openMatchHtml("setup");
     } catch {
       setError("無法載入名單");
     } finally {
@@ -338,7 +349,7 @@ export function HostMatchPanel() {
     }
   }
 
-  async function openCurrentMatch() {
+  async function loadCurrentSessionIntoLocal(target: "board" | "stats") {
     setLoadBusy(true);
     setError("");
     setStatus("");
@@ -459,22 +470,26 @@ export function HostMatchPanel() {
       setRounds(session.rounds);
       setModes(session.modes);
       const title = sessionData.eventTitle ? `「${sessionData.eventTitle}」` : "目前場次";
-      try {
-        sessionStorage.setItem("bni-match-open-board", "1");
-      } catch {
-        /* ignore */
-      }
+      const where = target === "stats" ? "排行榜" : "媒合結果";
       setStatus(
         pendingSeat > 0
-          ? `已載入 ${title} 的配對（${bundle.roster.length} 人，其中 ${pendingSeat} 位已報到未分組），正在打開媒合台…`
-          : `已載入 ${title} 的配對（${bundle.roster.length} 人），正在打開媒合台…`,
+          ? `已載入 ${title} 的配對（${bundle.roster.length} 人，其中 ${pendingSeat} 位已報到未分組），正在打開${where}…`
+          : `已載入 ${title} 的配對（${bundle.roster.length} 人），正在打開${where}…`,
       );
-      window.location.href = `/match/match.html#host`;
+      openMatchHtml(target);
     } catch {
-      setError("無法載入目前配對");
+      setError(target === "stats" ? "無法打開排行榜" : "無法載入目前配對");
     } finally {
       setLoadBusy(false);
     }
+  }
+
+  function openCurrentMatch() {
+    void loadCurrentSessionIntoLocal("board");
+  }
+
+  function openRankings() {
+    void loadCurrentSessionIntoLocal("stats");
   }
 
   async function clearCurrentResults() {
@@ -523,19 +538,98 @@ export function HostMatchPanel() {
     }
   }
 
+  if (page === "results") {
+    return (
+      <section className="card">
+        <p className="eyebrow">媒合結果</p>
+        <h2 className="heading heading-sm">分組表與座位調整</h2>
+        <p className="hint">
+          打開目前場次的分組結果。可在「已報到未分組」直接寫組別，或用各組「加入本組」；不會重跑媒合。清除結果會讓前台回到等待媒合，場次本身不關閉。
+        </p>
+        {status ? <p className="alert alert-success">{status}</p> : null}
+        {error ? <p className="alert alert-danger">{error}</p> : null}
+        <div className="actions">
+          <button
+            className="btn btn-primary"
+            type="button"
+            disabled={busy || loadBusy || clearBusy}
+            onClick={openCurrentMatch}
+          >
+            {loadBusy ? "載入配對中…" : "打開媒合結果"}
+          </button>
+          <button
+            className="btn"
+            type="button"
+            disabled={busy || loadBusy || clearBusy}
+            onClick={() => openMatchHtml("board")}
+          >
+            用本機既有配對打開
+          </button>
+          <a className="btn" href="/host/match">
+            回名單載入
+          </a>
+          <button
+            className="btn btn-quiet"
+            type="button"
+            disabled={busy || loadBusy || clearBusy}
+            onClick={clearCurrentResults}
+          >
+            {clearBusy ? "清除中…" : "清除目前媒合結果"}
+          </button>
+        </div>
+      </section>
+    );
+  }
+
+  if (page === "rankings") {
+    return (
+      <section className="card">
+        <p className="eyebrow">排行榜</p>
+        <h2 className="heading heading-sm">人脈統計與填答總覽</h2>
+        <p className="hint">
+          打開人脈／商機／約121排行榜與各會員填答總覽。會先載入目前場次配對與已同步的引薦資料。
+        </p>
+        {status ? <p className="alert alert-success">{status}</p> : null}
+        {error ? <p className="alert alert-danger">{error}</p> : null}
+        <div className="actions">
+          <button
+            className="btn btn-primary"
+            type="button"
+            disabled={busy || loadBusy || clearBusy}
+            onClick={openRankings}
+          >
+            {loadBusy ? "載入中…" : "打開排行榜"}
+          </button>
+          <button
+            className="btn"
+            type="button"
+            disabled={busy || loadBusy || clearBusy}
+            onClick={() => openMatchHtml("stats")}
+          >
+            用本機既有統計打開
+          </button>
+          <a className="btn" href="/host/match/results">
+            回媒合結果
+          </a>
+        </div>
+      </section>
+    );
+  }
+
   return (
     <section className="card">
-      <p className="eyebrow">媒合設定</p>
-      <h2 className="heading heading-sm">現場分組</h2>
+      <p className="eyebrow">名單載入</p>
+      <h2 className="heading heading-sm">已報到名單與媒合設定</h2>
       <p className="hint">
-        會寫進目前開啟的場次。只會把這一場已報到的人帶進媒合；網路預先填寫的已報名，還要在現場報到勾過才算到。每輪可選資源媒合／產業鏈／同客群。開始媒合後，會員用登錄資料的那支手機打開前台，就會看到自己的組別。若只要微調，請「打開目前配對」後在「已報到未分組」直接寫組別，或用各組「加入本組」；不會重跑媒合。
+        會寫進目前開啟的場次。只會把這一場已報到的人帶進媒合；網路預先填寫的已報名，還要在現場報到勾過才算到。每輪可選資源媒合／產業鏈／同客群。載入後可在媒合台開始分組。
       </p>
       {status ? <p className="alert alert-success">{status}</p> : null}
       {error ? <p className="alert alert-danger">{error}</p> : null}
       <div className="grid two">
         <label className="field">
           每組人數
-          <input className="input"
+          <input
+            className="input"
             type="number"
             min={2}
             max={8}
@@ -545,7 +639,8 @@ export function HostMatchPanel() {
         </label>
         <label className="field">
           輪數
-          <input className="input"
+          <input
+            className="input"
             type="number"
             min={1}
             max={8}
@@ -569,31 +664,18 @@ export function HostMatchPanel() {
         ))}
       </div>
       <div className="actions">
-        <button
-          className="btn btn-primary"
-          type="button"
-          disabled={busy || loadBusy || clearBusy}
-          onClick={openCurrentMatch}
-        >
-          {loadBusy ? "載入配對中…" : "打開目前配對"}
-        </button>
-        <button className="btn" type="button" disabled={busy || loadBusy || clearBusy} onClick={loadRosterAndOpen}>
-          {busy ? "準備中…" : "載入已報到並打開媒合台"}
+        <button className="btn btn-primary" type="button" disabled={busy || loadBusy || clearBusy} onClick={loadRosterAndOpen}>
+          {busy ? "準備中…" : "載入已報到並打開名單頁"}
         </button>
         <a className="btn" href="/host/checkin">
           先做現場報到
         </a>
-        <a className="btn" href="/match/match.html#host">
-          只打開媒合台（用本機既有名單）
-        </a>
-        <button
-          className="btn btn-quiet"
-          type="button"
-          disabled={busy || loadBusy || clearBusy}
-          onClick={clearCurrentResults}
-        >
-          {clearBusy ? "清除中…" : "清除目前媒合結果"}
+        <button className="btn" type="button" disabled={busy || loadBusy || clearBusy} onClick={() => openMatchHtml("setup")}>
+          用本機既有名單打開
         </button>
+        <a className="btn" href="/host/match/results">
+          去媒合結果
+        </a>
       </div>
     </section>
   );
