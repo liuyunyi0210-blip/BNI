@@ -1,3 +1,4 @@
+import { randomBytes, timingSafeEqual } from "node:crypto";
 import { sql } from "./db";
 
 export type MatchEvent = {
@@ -7,6 +8,8 @@ export type MatchEvent = {
   status: "open" | "closed";
   createdAt: string;
   closedAt: string | null;
+  /** 僅主辦讀取開啟中場次時會帶出；列表／關閉場次不回傳。 */
+  bindCode?: string | null;
 };
 
 function clean(text: unknown, max = 80): string {
@@ -16,15 +19,49 @@ function clean(text: unknown, max = 80): string {
     .slice(0, max);
 }
 
-function mapEvent(row: {
-  id: number;
-  title: string;
-  event_date: string;
-  status: "open" | "closed";
-  created_at: string;
-  closed_at: string | null;
-}): MatchEvent {
-  return {
+/** 現場綁定碼：大寫去混淆字元，方便口頭唸給現場。 */
+export function normalizeBindCode(raw: unknown): string {
+  return String(raw ?? "")
+    .replace(/\s+/g, "")
+    .toUpperCase()
+    .replace(/[^A-Z0-9]/g, "")
+    .slice(0, 8);
+}
+
+export function newBindCode(): string {
+  const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  const bytes = randomBytes(6);
+  let out = "";
+  for (const byte of bytes) {
+    out += alphabet[byte % alphabet.length];
+  }
+  return out;
+}
+
+export function bindCodesMatch(expected: string, provided: string): boolean {
+  const a = Buffer.from(normalizeBindCode(expected), "utf8");
+  const b = Buffer.from(normalizeBindCode(provided), "utf8");
+  if (a.length === 0 || a.length !== b.length) return false;
+  try {
+    return timingSafeEqual(a, b);
+  } catch {
+    return false;
+  }
+}
+
+function mapEvent(
+  row: {
+    id: number;
+    title: string;
+    event_date: string;
+    status: "open" | "closed";
+    created_at: string;
+    closed_at: string | null;
+    bind_code?: string | null;
+  },
+  opts?: { includeBindCode?: boolean },
+): MatchEvent {
+  const event: MatchEvent = {
     id: Number(row.id),
     title: row.title,
     eventDate: String(row.event_date).slice(0, 10),
@@ -32,6 +69,10 @@ function mapEvent(row: {
     createdAt: row.created_at,
     closedAt: row.closed_at,
   };
+  if (opts?.includeBindCode) {
+    event.bindCode = normalizeBindCode(row.bind_code) || null;
+  }
+  return event;
 }
 
 function titleForDate(isoDate: string): string {
@@ -72,10 +113,12 @@ export async function listMatchEvents(limit = 20): Promise<MatchEvent[]> {
      limit $1`,
     [Math.max(1, Math.min(100, limit | 0 || 20))],
   );
-  return rows.map(mapEvent);
+  return rows.map((row) => mapEvent(row));
 }
 
-export async function getOpenMatchEvent(): Promise<MatchEvent | null> {
+export async function getOpenMatchEvent(opts?: {
+  includeBindCode?: boolean;
+}): Promise<MatchEvent | null> {
   const rows = await sql<{
     id: number;
     title: string;
@@ -83,17 +126,18 @@ export async function getOpenMatchEvent(): Promise<MatchEvent | null> {
     status: "open" | "closed";
     created_at: string;
     closed_at: string | null;
+    bind_code: string | null;
   }>(
-    `select id, title, event_date::text as event_date, status, created_at, closed_at
+    `select id, title, event_date::text as event_date, status, created_at, closed_at, bind_code
      from match_events
      where status = 'open'
      order by event_date desc, id desc
      limit 1`,
   );
-  return rows[0] ? mapEvent(rows[0]) : null;
+  return rows[0] ? mapEvent(rows[0], opts) : null;
 }
 
-/** 主辦再開一場：關掉目前開啟的場次，再開指定日期。 */
+/** 主辦再開一場：關掉目前開啟的場次，再開指定日期，並自動產生現場綁定碼。 */
 export async function openMatchEvent(input: {
   eventDate?: string;
   title?: string;
@@ -101,6 +145,7 @@ export async function openMatchEvent(input: {
   const eventDate = parseEventDate(input.eventDate);
   if (typeof eventDate !== "string") return eventDate;
   const title = clean(input.title, 80) || titleForDate(eventDate);
+  const bindCode = newBindCode();
 
   const closed = await sql<{ id: number }>(
     `update match_events
@@ -117,13 +162,14 @@ export async function openMatchEvent(input: {
       status: "open" | "closed";
       created_at: string;
       closed_at: string | null;
+      bind_code: string | null;
     }>(
-      `insert into match_events (title, event_date, status)
-       values ($1, $2::date, 'open')
-       returning id, title, event_date::text as event_date, status, created_at, closed_at`,
-      [title, eventDate],
+      `insert into match_events (title, event_date, status, bind_code)
+       values ($1, $2::date, 'open', $3)
+       returning id, title, event_date::text as event_date, status, created_at, closed_at, bind_code`,
+      [title, eventDate, bindCode],
     );
-    const event = rows[0] ? mapEvent(rows[0]) : null;
+    const event = rows[0] ? mapEvent(rows[0], { includeBindCode: true }) : null;
     if (!event) return { error: "無法開啟場次" };
     return { ok: true, event, closedIds: closed.map((row) => Number(row.id)) };
   } catch (error) {
@@ -133,6 +179,33 @@ export async function openMatchEvent(input: {
     }
     throw error;
   }
+}
+
+/** 主辦產生／更換目前開啟場次的現場綁定碼。 */
+export async function rotateOpenEventBindCode(): Promise<
+  { ok: true; event: MatchEvent } | { error: string }
+> {
+  const open = await getOpenMatchEvent();
+  if (!open) return { error: "目前沒有開啟的場次" };
+  const bindCode = newBindCode();
+  const rows = await sql<{
+    id: number;
+    title: string;
+    event_date: string;
+    status: "open" | "closed";
+    created_at: string;
+    closed_at: string | null;
+    bind_code: string | null;
+  }>(
+    `update match_events
+     set bind_code = $2
+     where id = $1 and status = 'open'
+     returning id, title, event_date::text as event_date, status, created_at, closed_at, bind_code`,
+    [open.id, bindCode],
+  );
+  const event = rows[0] ? mapEvent(rows[0], { includeBindCode: true }) : null;
+  if (!event?.bindCode) return { error: "無法產生綁定碼" };
+  return { ok: true, event };
 }
 
 export async function ensureDefaultOpenEvent(): Promise<MatchEvent> {

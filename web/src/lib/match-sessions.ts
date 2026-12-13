@@ -1,6 +1,11 @@
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { sql } from "./db";
-import { ensureDefaultOpenEvent, getOpenMatchEvent } from "./match-events";
+import {
+  bindCodesMatch,
+  ensureDefaultOpenEvent,
+  getOpenMatchEvent,
+  normalizeBindCode,
+} from "./match-events";
 
 export const MATCH_MODES = ["resource", "chain", "clients"] as const;
 export type MatchMode = (typeof MATCH_MODES)[number];
@@ -466,18 +471,27 @@ function shortNameEquals(a: string, b: string): boolean {
 }
 
 /**
- * 測試模式：輸入本場名單（或已登錄會員）姓名，把新的 editToken 綁到這支手機。
- * 會輪換既有申請的憑證，讓換機／現場手機也能回填人脈，不必再填完整登錄表。
+ * 現場綁定：輸入本場名單姓名＋主辦綁定碼，把新的 editToken 綁到這支手機。
+ * 會輪換既有申請的憑證，讓換機／現場手機也能回填人脈。
  */
 export async function bindDeviceByRosterName(
   rawName: string,
+  rawBindCode: string,
 ): Promise<{ ok: true; editToken: string; name: string } | { error: string }> {
   const typed = clean(rawName, 40);
   const short = clean(typed, 20);
   if (!short) return { error: "請輸入姓名" };
   if (short.length < 2) return { error: "姓名至少兩個字" };
 
-  const event = await ensureDefaultOpenEvent();
+  const providedCode = normalizeBindCode(rawBindCode);
+  if (providedCode.length < 4) return { error: "請輸入主辦提供的綁定碼" };
+
+  const event = await getOpenMatchEvent({ includeBindCode: true });
+  if (!event) return { error: "目前沒有開啟的場次" };
+  if (!event.bindCode) return { error: "主辦尚未開啟現場綁定碼，請稍候再試" };
+  if (!bindCodesMatch(event.bindCode, providedCode)) {
+    return { error: "綁定碼不正確，請向主辦確認後再試" };
+  }
 
   const sessions = await sql<{ id: string; roster_json: unknown }>(
     `select id, roster_json

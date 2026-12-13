@@ -16,7 +16,7 @@ function headersFor(identity: ReturnType<typeof rateIdentity>) {
   return headers;
 }
 
-/** 測試模式：輸入名單姓名，把這支手機綁成該人的登錄憑證，以便看組別與回填人脈。 */
+/** 現場綁定：輸入名單姓名＋主辦綁定碼，把這支手機綁成該人的登錄憑證。 */
 export async function POST(request: Request) {
   const blocked = assertSameSiteMutation(request);
   if (blocked) return blocked;
@@ -25,8 +25,8 @@ export async function POST(request: Request) {
   if (
     await rateLimitExceededPair(identity.id, "match-bind", {
       windowMs: WINDOW_MS,
-      max: 40,
-      globalMax: 2000,
+      max: 20,
+      globalMax: 800,
     })
   ) {
     return Response.json(
@@ -35,16 +35,21 @@ export async function POST(request: Request) {
     );
   }
 
-  let body: { name?: string };
+  let body: { name?: string; bindCode?: string };
   try {
-    body = (await request.json()) as { name?: string };
+    body = (await request.json()) as { name?: string; bindCode?: string };
   } catch {
     return Response.json({ error: "JSON 格式不正確" }, { status: 400, headers: headersFor(identity) });
   }
 
-  const result = await bindDeviceByRosterName(String(body.name || ""));
+  const result = await bindDeviceByRosterName(String(body.name || ""), String(body.bindCode || ""));
   if ("error" in result) {
-    const status = result.error.includes("找不到") ? 404 : 400;
+    const status =
+      result.error.includes("找不到")
+        ? 404
+        : result.error.includes("綁定碼不正確")
+          ? 401
+          : 400;
     return Response.json({ error: result.error }, { status, headers: headersFor(identity) });
   }
 
