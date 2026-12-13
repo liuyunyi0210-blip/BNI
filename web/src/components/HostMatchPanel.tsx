@@ -91,12 +91,22 @@ export function HostMatchPanel() {
       ]);
       localStorage.setItem("bni-match-roster-v1", JSON.stringify(roster));
       localStorage.setItem("bni-match-chapter-v1", JSON.stringify(chapterRoster));
-      localStorage.removeItem("bni-match-plan-v1");
+      // 保留本機既有分組：名單有增減時，可在媒合台選「保留第1輪，調整後續」。
+      let keptPlan = false;
+      try {
+        keptPlan = Boolean(localStorage.getItem("bni-match-plan-v1"));
+      } catch {
+        keptPlan = false;
+      }
       localStorage.setItem(
         "bni-match-host-settings-v1",
         JSON.stringify({ groupSize, rounds, modes: modeRows, at: Date.now() }),
       );
-      setStatus(`已帶入 ${roster.length} 位已報到的人，正在打開媒合台…`);
+      setStatus(
+        keptPlan
+          ? `已更新 ${roster.length} 位已報到名單（保留既有分組）。若有增減，請在媒合台按「保留第1輪，調整後續」。`
+          : `已帶入 ${roster.length} 位已報到的人，正在打開媒合台…`,
+      );
       window.location.href = `/match/match.html#host`;
     } catch {
       setError("無法載入名單");
@@ -156,7 +166,7 @@ export function HostMatchPanel() {
       <p className="eyebrow">媒合設定</p>
       <h2 className="heading heading-sm">現場分組</h2>
       <p className="hint">
-        會寫進目前開啟的場次。只會把這一場已報到的人帶進媒合；網路預先填寫的已報名，還要在現場報到勾過才算到。每輪可選資源媒合／產業鏈／同客群。開始媒合後，會員用登錄資料的那支手機打開前台，就會看到自己的組別。
+        會寫進目前開啟的場次。只會把這一場已報到的人帶進媒合；網路預先填寫的已報名，還要在現場報到勾過才算到。每輪可選資源媒合／產業鏈／同客群。開始媒合後，會員用登錄資料的那支手機打開前台，就會看到自己的組別。若名單中途增減，可在媒合台按「保留第1輪，調整後續」，新人會編進第2輪起。
       </p>
       {status ? <p className="alert alert-success">{status}</p> : null}
       {error ? <p className="alert alert-danger">{error}</p> : null}
