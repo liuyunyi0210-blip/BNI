@@ -68,18 +68,26 @@ export async function PATCH(
     );
   }
 
-  let body: { cards?: unknown };
+  let body: { cards?: unknown; rosterAdd?: unknown };
   try {
-    body = (await request.json()) as { cards?: unknown };
+    body = (await request.json()) as { cards?: unknown; rosterAdd?: unknown };
   } catch {
     return Response.json({ error: "JSON 格式不正確" }, { status: 400, headers: headersFor(identity) });
   }
 
   const { id } = await context.params;
-  const result = await updateSessionCards(id, body.cards);
+  const result = await updateSessionCards(id, body.cards, body.rosterAdd);
   if ("error" in result) {
     const status = result.error === "找不到這場媒合" ? 404 : 400;
     return Response.json({ error: result.error }, { status, headers: headersFor(identity) });
   }
-  return Response.json({ ok: true, cards: result.cards }, { status: 200, headers: headersFor(identity) });
+  return Response.json(
+    {
+      ok: true,
+      cards: result.cards,
+      roster: result.roster,
+      rosterAdded: result.rosterAdded,
+    },
+    { status: 200, headers: headersFor(identity) },
+  );
 }

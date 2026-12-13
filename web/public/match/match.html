@@ -179,6 +179,15 @@
     .rank-list li:last-child { border-bottom: 0; }
     .rank-list .place { color: var(--color-text-muted); min-width: 2.5em; }
     .rank-list .score { font-weight: 650; color: var(--app-accent); }
+    .unassigned-list { list-style: none; margin: 0; padding: 0; }
+    .unassigned-list li {
+      display: grid;
+      gap: 4px;
+      padding: 10px 0;
+      border-bottom: 1px solid var(--color-line-divider, #e5e5e5);
+    }
+    .unassigned-list li:last-child { border-bottom: 0; }
+    .unassigned-list .leader-pick { margin-top: 6px; }
     .check {
       display: flex;
       gap: 10px;
@@ -1743,10 +1752,87 @@
       });
     }
 
+    /**
+     * 手動改某一輪組員後，依 roundGroups 重算每人卡片（不重跑 AI／媒合）。
+     */
+    function rebuildCardsFromGroups(plan, people) {
+      if (!plan || !Array.isArray(plan.roundGroups) || !people || !people.length) return plan;
+      const cleaned = people.map(function (person) {
+        const row = {
+          id: person.id,
+          name: clean(person.name),
+          company: clean(person.company),
+          industry: clean(person.industry),
+          chain: knownChain(person.chain),
+          chapter: knownChapter(person.chapter),
+          role: clip(person.role, 12),
+          have: clip(person.have, 120),
+          want: clip(person.want, 120)
+        };
+        const tags = sanitizeTags(person.tags);
+        if (tags) row.tags = tags;
+        row.phrases = offerPhrases(offerText(row));
+        row.wantSet = gramSet(row.want);
+        return row;
+      });
+      const byId = new Map(cleaned.map(function (person) { return [person.id, person]; }));
+      const roundModes = normalizeModes(plan.modes, plan.roundGroups.length);
+      const cards = {};
+      for (const person of cleaned) cards[person.id] = { name: person.name, rounds: [] };
+      if (!Array.isArray(plan.leaders)) plan.leaders = [];
+      plan.roundGroups = plan.roundGroups.map(function (groups, roundIndex) {
+        const nextGroups = (groups || []).map(function (ids) {
+          return (ids || []).filter(function (id) { return byId.has(id); });
+        });
+        if (!plan.leaders[roundIndex]) plan.leaders[roundIndex] = [];
+        const seated = new Set();
+        nextGroups.forEach(function (ids, groupIndex) {
+          if (ids.indexOf(plan.leaders[roundIndex][groupIndex]) < 0) {
+            plan.leaders[roundIndex][groupIndex] = ids[0] || "";
+          }
+          const group = ids.map(function (id) { return byId.get(id); }).filter(Boolean);
+          const number = groupIndex + 1;
+          for (const person of group) {
+            seated.add(person.id);
+            const mates = group.filter(function (other) { return other.id !== person.id; });
+            cards[person.id].rounds.push({
+              group: number,
+              why: personalWhy(person, mates, roundModes[roundIndex]),
+              mates: mates.map(function (other) {
+                return {
+                  name: other.name,
+                  industry: other.industry,
+                  company: other.company,
+                  chain: other.chain,
+                  chapter: other.chapter
+                };
+              }),
+              leader: ""
+            });
+          }
+        });
+        for (const person of cleaned) {
+          if (seated.has(person.id)) continue;
+          cards[person.id].rounds.push({
+            group: 0,
+            why: "這一輪未編入組別",
+            mates: [],
+            leader: ""
+          });
+        }
+        return nextGroups;
+      });
+      plan.cards = cards;
+      plan.modes = roundModes;
+      plan.roundCount = plan.roundGroups.length;
+      return syncLeaders(plan);
+    }
+
     var Match = {
       groupSizes: groupSizes,
       planMeeting: planMeeting,
       adjustMeetingPreserveFirst: adjustMeetingPreserveFirst,
+      rebuildCardsFromGroups: rebuildCardsFromGroups,
       encodeProfile: encodeProfile,
       decodeProfile: decodeProfile,
       encodePersonal: encodePersonal,
@@ -1793,7 +1879,6 @@
     let pendingRemove = "";
     let pendingClear = false;
     let pendingMatch = false;
-    let pendingAdjust = false;
     let previewId = "";
     let draftSettings = null;
     let statsRound = "all";
@@ -1850,6 +1935,15 @@
       scheduleCardPush(plan);
     }
 
+    function commitRoundSeatChange(plan, roster, message) {
+      Match.rebuildCardsFromGroups(plan, roster);
+      plan.fingerprint = fingerprint(roster);
+      plan.manualSeatEdit = true;
+      savePlan(plan);
+      statusMessage = message || "已更新本輪組別。";
+      render();
+    }
+
     function scheduleCardPush(plan) {
       if (!plan || !clean(plan.sessionId) || !plan.cards) return;
       if (cardPushTimer) clearTimeout(cardPushTimer);
@@ -1861,13 +1955,27 @@
     async function pushSessionCards(plan) {
       const sid = clean(plan && plan.sessionId);
       if (!sid || !plan.cards) return;
+      const roster = loadRoster();
       const cards = Object.keys(plan.cards).map(function (id) { return plan.cards[id]; });
+      // 已報到、剛手動寫入組別的人：追加進場次名單（伺服器只增不減），否則卡片會被丟掉。
+      const rosterAdd = [];
+      const seen = new Set();
+      roster.forEach(function (person) {
+        const card = plan.cards[person.id];
+        if (!card || !Array.isArray(card.rounds)) return;
+        const seated = card.rounds.some(function (round) { return Number(round.group) > 0; });
+        if (!seated) return;
+        const name = clean(person.name, 20);
+        if (!name || seen.has(name)) return;
+        seen.add(name);
+        rosterAdd.push(name);
+      });
       try {
         await fetch("/api/match/sessions/" + encodeURIComponent(sid), {
           method: "PATCH",
           credentials: "same-origin",
           headers: { "content-type": "application/json" },
-          body: JSON.stringify({ cards: cards })
+          body: JSON.stringify({ cards: cards, rosterAdd: rosterAdd })
         });
       } catch (error) {}
     }
@@ -2514,15 +2622,11 @@
     function settingsHtml(roster, settings, plan, stale) {
       const need = roster.filter(function (person) { return !person.want; }).length;
       const matchLabel = pendingMatch ? "確定重排，前台組別會自動更新" : (plan ? "重新媒合" : "開始媒合");
-      const adjustLabel = pendingAdjust ? "確定保留第1輪並重排後續" : "保留第1輪，調整後續";
       const modes = Match.normalizeModes(settings.modes, settings.rounds);
       const modeFields = Array.from({ length: settings.rounds }, function (_, index) {
         return `<label class="field">第 ${index + 1} 輪評分<select class="select" name="mode${index + 1}" data-mode-round="${index}">${modeOptionsHtml(modes[index])}</select></label>`;
       }).join("");
-      const adjustBtn = plan && stale
-        ? `<button class="btn" type="button" data-action="adjust-rounds" ${roster.length < 2 ? "disabled" : ""}>${adjustLabel}</button>`
-        : "";
-      return `<section class="card"><p class="eyebrow">官方媒合</p><h2 class="heading heading-sm">人數、輪數與評分</h2><ol class="steps"><li>請先主辦登入，再從後台載入名單或掃會員資料碼。</li><li>設定每組人數、輪數，並為每一輪選評分機制。</li><li>開始媒合前會先為名單貼標（有 Gemini／OpenAI 金鑰時，會把姓名與資源描述送到該服務產生標籤；沒有金鑰則用規則標籤），再依標籤分組。會員用登錄的那支手機打開前台就會看到組別，填寫引薦數量會自動同步。</li><li>先投影給全場。組別會自動出現在會員登錄時用的那支手機，不必掃條碼。</li></ol><form data-action="match"><label class="field">每組人數<input class="input" id="group-size" name="groupSize" type="number" min="2" max="8" value="${settings.groupSize}"></label><label class="field">輪數<input class="input" id="round-count" name="rounds" type="number" min="1" max="4" value="${settings.rounds}"></label><div class="stack">${modeFields}</div><p class="hint">三種機制可混搭：最近資源媒合（有／想要互補）、產業鏈機會（同產業鏈優先）、同客群（目標客戶接近）。領導幹部仍會分散當組長，下一輪盡量換人。</p>${need ? `<p class="hint">還有 ${need} 人沒填想要的資源，這些人會依行業錯開來排。</p>` : ""}<div class="actions"><button class="btn btn-primary" type="submit" ${roster.length < 2 ? "disabled" : ""}>${matchLabel}</button>${adjustBtn}</div></form>${plan && plan.sessionId ? `<p class="hint">本場已開啟同步（場次已建立）。</p>` : ""}${stale ? `<p class="alert alert-info">名單或資源已改過。若第1輪已開始，請按「保留第1輪，調整後續」；要整場重排才用「重新媒合」。</p>` : ""}</section>`;
+      return `<section class="card"><p class="eyebrow">官方媒合</p><h2 class="heading heading-sm">人數、輪數與評分</h2><ol class="steps"><li>請先主辦登入，再從後台載入名單或掃會員資料碼。</li><li>設定每組人數、輪數，並為每一輪選評分機制。</li><li>開始媒合前會先為名單貼標（有 Gemini／OpenAI 金鑰時，會把姓名與資源描述送到該服務產生標籤；沒有金鑰則用規則標籤），再依標籤分組。會員用登錄的那支手機打開前台就會看到組別，填寫引薦數量會自動同步。</li><li>先投影給全場。組別會自動出現在會員登錄時用的那支手機，不必掃條碼。</li></ol><form data-action="match"><label class="field">每組人數<input class="input" id="group-size" name="groupSize" type="number" min="2" max="8" value="${settings.groupSize}"></label><label class="field">輪數<input class="input" id="round-count" name="rounds" type="number" min="1" max="4" value="${settings.rounds}"></label><div class="stack">${modeFields}</div><p class="hint">三種機制可混搭：最近資源媒合（有／想要互補）、產業鏈機會（同產業鏈優先）、同客群（目標客戶接近）。領導幹部仍會分散當組長，下一輪盡量換人。</p>${need ? `<p class="hint">還有 ${need} 人沒填想要的資源，這些人會依行業錯開來排。</p>` : ""}<div class="actions"><button class="btn btn-primary" type="submit" ${roster.length < 2 ? "disabled" : ""}>${matchLabel}</button></div></form>${plan && plan.sessionId ? `<p class="hint">本場已開啟同步（場次已建立）。</p>` : ""}${stale ? `<p class="alert alert-info">名單已改過。請在下方「已報到未分組」直接寫組別，或用各組「加入本組」；不要重跑媒合才不會打亂既有三輪。</p>` : ""}</section>`;
 
     }
 
@@ -2546,20 +2650,37 @@
       }
       const round = plan.roundGroups[Math.min(showRound, plan.roundGroups.length - 1)] || [];
       const leaders = leadersOf(plan, roster)[showRound] || [];
+      const seated = new Set(round.flat());
+      // 已報到名單裡、本輪還沒入組的人（含尚未寫進 plan.cards 的後到者）。
+      const unassigned = roster.filter(function (person) { return !seated.has(person.id); });
+      const addOptions = unassigned.map(function (person) {
+        return `<option value="${esc(person.id)}">${esc(person.name)}</option>`;
+      }).join("");
+      const groupOptions = round.map(function (_, index) {
+        return `<option value="${index}">第 ${index + 1} 組</option>`;
+      }).join("");
       const cards = round.map(function (ids, index) {
         const members = ids.map(function (id) { return byId.get(id); }).filter(Boolean);
-        if (!members.length) return "";
         const color = COLORS[index % COLORS.length];
         const hint = (plan.highlights[showRound] || [])[index] || "";
-        const picker = `<label class="leader-pick">組長<select class="select" data-leader-round="${showRound}" data-leader-group="${index}">${members.map(function (person) { return `<option value="${esc(person.id)}" ${person.id === leaders[index] ? "selected" : ""}>${esc(person.name)}${person.role ? "（" + esc(person.role) + "）" : ""}</option>`; }).join("")}</select></label>`;
-        return `<article class="card group-card" style="--swatch:${color}"><h3>第 ${index + 1} 組</h3><ul>${members.map(function (person) { return `<li><strong>${esc(person.name)}${person.id === leaders[index] ? '<span class="badge badge-outline is-leader">組長</span>' : ""}${person.role ? `<span class="badge badge-outline is-role">${esc(person.role)}</span>` : ""}</strong><span>${esc(roleLine(person))}</span></li>`; }).join("")}</ul>${picker}<p class="hint">${esc(hint)}</p></article>`;
+        const picker = members.length
+          ? `<label class="leader-pick">組長<select class="select" data-leader-round="${showRound}" data-leader-group="${index}">${members.map(function (person) { return `<option value="${esc(person.id)}" ${person.id === leaders[index] ? "selected" : ""}>${esc(person.name)}${person.role ? "（" + esc(person.role) + "）" : ""}</option>`; }).join("")}</select></label>`
+          : `<p class="hint">這一組目前沒有人</p>`;
+        const adder = addOptions
+          ? `<label class="leader-pick">加入本組<select class="select" data-round-add="${showRound}" data-group-index="${index}"><option value="">選擇未分組的人</option>${addOptions}</select></label>`
+          : "";
+        return `<article class="card group-card" style="--swatch:${color}"><h3>第 ${index + 1} 組</h3><ul>${members.map(function (person) {
+          return `<li><strong>${esc(person.name)}${person.id === leaders[index] ? '<span class="badge badge-outline is-leader">組長</span>' : ""}${person.role ? `<span class="badge badge-outline is-role">${esc(person.role)}</span>` : ""}</strong><span>${esc(roleLine(person))}</span><button class="btn btn-quiet btn-sm danger" type="button" data-action="round-remove" data-round="${showRound}" data-group="${index}" data-id="${esc(person.id)}">移出本輪</button></li>`;
+        }).join("") || "<li>尚無組員</li>"}</ul>${picker}${adder}<p class="hint">${esc(hint)}</p></article>`;
       }).join("");
       const manualLeaders = Boolean(plan.leaderManual);
-      const lateCount = Array.isArray(plan.lateJoiners) ? plan.lateJoiners.length : 0;
-      const preserveHint = plan.preservedFirstRound
-        ? `<p class="hint">已保留第 1 輪座位${lateCount ? "，後補 " + lateCount + " 人編入第 2 輪起" : ""}。</p>`
-        : "";
-      return `<section class="card" id="result-anchor"><p class="eyebrow">分組結果${plan.at ? " · " + esc(clock(plan.at)) : ""}</p><h2 class="heading heading-sm">第 ${showRound + 1} 輪</h2><p>${esc(summary)}</p><div class="actions"><button class="btn" type="button" data-action="panel" data-panel="project">投影這一輪</button><button class="btn btn-primary" type="button" data-action="panel" data-panel="phone" ${stale ? "disabled" : ""}>備用結果碼</button></div>${stale ? `<p class="hint">名單已改過。請按「保留第1輪，調整後續」或「重新媒合」，前台組別才會更新。</p>` : ""}${preserveHint}<p class="hint">組長先自動指派：優先由領導幹部擔任，同一人盡量不連續當。可以在每組下方改人。${manualLeaders ? `已手動改過組長，前台手機會自動更新。 <button class="btn btn-quiet btn-sm" type="button" data-action="reset-leaders">組長改回自動</button>` : ""}</p><div class="actions"><button class="btn" type="button" data-action="panel" data-panel="stats">人脈統計</button></div><div class="round-switch">${plan.roundGroups.map(function (_, index) { return `<button class="btn" type="button" data-action="set-round" data-round="${index}" aria-pressed="${index === showRound}">第 ${index + 1} 輪</button>`; }).join("")}</div></section><div class="board">${cards}</div>`;
+      const pool = unassigned.length
+        ? `<section class="card"><p class="eyebrow">已報到未分組</p><h2 class="heading heading-sm">${unassigned.length} 人</h2><ul class="unassigned-list">${unassigned.map(function (person) {
+          const hasCard = Boolean(plan.cards && plan.cards[person.id]);
+          return `<li><strong>${esc(person.name)}</strong><span class="meta">${esc(roleLine(person) || (hasCard ? "本輪尚未入組" : "已報到，尚未寫組別"))}</span><label class="leader-pick">寫入組別<select class="select" data-unassigned-assign="${showRound}" data-person-id="${esc(person.id)}"><option value="">選擇組別</option>${groupOptions}</select></label></li>`;
+        }).join("")}</ul><p class="hint">直接選組別寫入，或用各組下方的「加入本組」。只改目前這一輪，其他輪次不動；不會重跑媒合。</p></section>`
+        : `<section class="card"><p class="eyebrow">已報到未分組</p><p class="hint">這一輪已報到的人都已入組。</p></section>`;
+      return `<section class="card" id="result-anchor"><p class="eyebrow">分組結果${plan.at ? " · " + esc(clock(plan.at)) : ""}</p><h2 class="heading heading-sm">第 ${showRound + 1} 輪</h2><p>${esc(summary)}</p><div class="actions"><button class="btn" type="button" data-action="panel" data-panel="project">投影這一輪</button><button class="btn btn-primary" type="button" data-action="panel" data-panel="phone">備用結果碼</button></div>${stale ? `<p class="hint">名單已改過。請在「已報到未分組」直接寫組別，或其他組用「加入本組」；其他輪次的既有座位會保持不動。</p>` : ""}<p class="hint">可直接在單一輪次把人寫入組別或移出，不會重跑 AI 媒合。${manualLeaders ? `已手動改過組長。 <button class="btn btn-quiet btn-sm" type="button" data-action="reset-leaders">組長改回自動</button>` : ""}</p><div class="actions"><button class="btn" type="button" data-action="panel" data-panel="stats">人脈統計</button></div><div class="round-switch">${plan.roundGroups.map(function (_, index) { return `<button class="btn" type="button" data-action="set-round" data-round="${index}" aria-pressed="${index === showRound}">第 ${index + 1} 輪</button>`; }).join("")}</div></section>${pool}<div class="board">${cards}</div>`;
     }
 
     function rankListHtml(rows, emptyText) {
@@ -2957,45 +3078,6 @@
       if (anchor) anchor.scrollIntoView({ behavior: "smooth", block: "start" });
     }
 
-    async function runAdjustRounds() {
-      const roster = loadRoster();
-      const prev = loadPlan();
-      if (!prev) {
-        statusMessage = "還沒有既有分組，請先開始媒合";
-        render();
-        return;
-      }
-      if (roster.length < 2) {
-        statusMessage = "至少要兩個人才能調整後續輪次";
-        render();
-        return;
-      }
-      const settings = readSettings();
-      try {
-        const tagged = await tagRosterWithStatus(roster);
-        statusMessage = "正在保留第 1 輪，重排後續輪次…";
-        render();
-        const result = Match.adjustMeetingPreserveFirst(
-          prev,
-          tagged.roster,
-          settings.groupSize,
-          settings.rounds,
-          Date.now() >>> 0,
-          settings.modes
-        );
-        const late = (result.lateJoiners || []).length;
-        const doneMessage = late
-          ? "已保留第 1 輪座位，後補 " + late + " 人編入第 2 輪起。"
-          : "已保留第 1 輪座位，並依目前名單重排後續輪次。";
-        await finishPlanPublish(result, tagged, settings, doneMessage);
-      } catch (error) {
-        statusMessage = error.message || "無法調整後續輪次";
-      }
-      render();
-      const anchor = document.querySelector("#result-anchor");
-      if (anchor) anchor.scrollIntoView({ behavior: "smooth", block: "start" });
-    }
-
     function renderFeedbackIngest(payload) {
       document.body.classList.remove("projecting", "awarding", "focus-result");
       let report;
@@ -3204,8 +3286,27 @@
       if (action === "panel") {
         hostPanel = btn.dataset.panel || "setup";
         pendingMatch = false;
-        pendingAdjust = false;
         render();
+        return;
+      }
+      if (action === "round-remove") {
+        const plan = loadPlan();
+        const roster = loadRoster();
+        if (!plan) return;
+        const roundIndex = Number(btn.dataset.round);
+        const groupIndex = Number(btn.dataset.group);
+        const personId = btn.dataset.id;
+        if (!Number.isInteger(roundIndex) || !Number.isInteger(groupIndex) || !personId) return;
+        if (!plan.roundGroups[roundIndex] || !plan.roundGroups[roundIndex][groupIndex]) return;
+        plan.roundGroups[roundIndex][groupIndex] = plan.roundGroups[roundIndex][groupIndex].filter(function (id) {
+          return id !== personId;
+        });
+        const who = roster.find(function (person) { return person.id === personId; });
+        commitRoundSeatChange(
+          plan,
+          roster,
+          "已把" + (who ? who.name : "這個人") + "移出第 " + (roundIndex + 1) + " 輪第 " + (groupIndex + 1) + " 組。",
+        );
         return;
       }
       if (action === "replay-award") {
@@ -3280,6 +3381,38 @@
       if (event.target.id === "round-count" || event.target.dataset.modeRound !== undefined) {
         draftSettings = readSettings();
         if (location.hash.startsWith("#host") && hostPanel === "setup") render();
+        return;
+      }
+      if (event.target.dataset.roundAdd !== undefined || event.target.dataset.unassignedAssign !== undefined) {
+        const plan = loadPlan();
+        const roster = loadRoster();
+        if (!plan) return;
+        let personId = "";
+        let roundIndex = -1;
+        let groupIndex = -1;
+        if (event.target.dataset.unassignedAssign !== undefined) {
+          personId = event.target.dataset.personId || "";
+          roundIndex = Number(event.target.dataset.unassignedAssign);
+          groupIndex = Number(event.target.value);
+        } else {
+          personId = event.target.value;
+          roundIndex = Number(event.target.dataset.roundAdd);
+          groupIndex = Number(event.target.dataset.groupIndex);
+        }
+        if (!personId || !Number.isInteger(roundIndex) || !Number.isInteger(groupIndex) || groupIndex < 0) return;
+        if (!plan.roundGroups[roundIndex]) return;
+        if (!plan.roundGroups[roundIndex][groupIndex]) plan.roundGroups[roundIndex][groupIndex] = [];
+        // 先從本輪其他組拿掉，避免同一輪重複入組
+        plan.roundGroups[roundIndex] = plan.roundGroups[roundIndex].map(function (ids) {
+          return (ids || []).filter(function (id) { return id !== personId; });
+        });
+        plan.roundGroups[roundIndex][groupIndex].push(personId);
+        const who = roster.find(function (person) { return person.id === personId; });
+        commitRoundSeatChange(
+          plan,
+          roster,
+          "已把" + (who ? who.name : "這個人") + "寫入第 " + (roundIndex + 1) + " 輪第 " + (groupIndex + 1) + " 組。",
+        );
         return;
       }
       if (event.target.dataset.leaderRound !== undefined) {
@@ -3483,19 +3616,6 @@
         applyLocal(merged, current.reporters, referralTotal(merged) - referralTotal(current.edges));
         return;
       }
-      if (action === "adjust-rounds") {
-        if (!pendingAdjust) {
-          draftSettings = readSettings();
-          pendingAdjust = true;
-          pendingMatch = false;
-          render();
-          return;
-        }
-        pendingAdjust = false;
-        draftSettings = null;
-        runAdjustRounds();
-        return;
-      }
       if (action === "match") {
         const roster = loadRoster();
         const plan = loadPlan();
@@ -3503,12 +3623,10 @@
         if (!fresh && !pendingMatch) {
           draftSettings = readSettings();
           pendingMatch = true;
-          pendingAdjust = false;
           render();
           return;
         }
         pendingMatch = false;
-        pendingAdjust = false;
         draftSettings = null;
         runMatch();
       }

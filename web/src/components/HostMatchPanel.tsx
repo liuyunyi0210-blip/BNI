@@ -314,7 +314,7 @@ export function HostMatchPanel() {
       ]);
       localStorage.setItem("bni-match-roster-v1", JSON.stringify(roster));
       localStorage.setItem("bni-match-chapter-v1", JSON.stringify(chapterRoster));
-      // 保留本機既有分組：名單有增減時，可在媒合台選「保留第1輪，調整後續」。
+      // 保留本機既有分組：名單有增減時，到媒合台依單一輪次手動加人／移出。
       let keptPlan = false;
       try {
         keptPlan = Boolean(localStorage.getItem("bni-match-plan-v1"));
@@ -327,7 +327,7 @@ export function HostMatchPanel() {
       );
       setStatus(
         keptPlan
-          ? `已更新 ${roster.length} 位已報到名單（保留既有分組）。若有增減，請在媒合台按「保留第1輪，調整後續」。`
+          ? `已更新 ${roster.length} 位已報到名單（保留既有分組）。請在媒合台依單一輪次手動加人／移出。`
           : `已帶入 ${roster.length} 位已報到的人，正在打開媒合台…`,
       );
       window.location.href = `/match/match.html#host`;
@@ -343,9 +343,10 @@ export function HostMatchPanel() {
     setError("");
     setStatus("");
     try {
-      const [sessionRes, membersRes] = await Promise.all([
+      const [sessionRes, membersRes, checkedRes] = await Promise.all([
         fetch("/api/match/sessions/current", { credentials: "same-origin" }),
         fetch("/api/members?admin=1", { credentials: "same-origin" }),
+        fetch("/api/members?admin=1&checked_in=1", { credentials: "same-origin" }),
       ]);
       const sessionData = (await sessionRes.json().catch(() => ({}))) as {
         error?: string;
@@ -374,6 +375,10 @@ export function HostMatchPanel() {
         error?: string;
         members?: Member[];
       };
+      const checkedData = (await checkedRes.json().catch(() => ({}))) as {
+        error?: string;
+        members?: Member[];
+      };
       if (!sessionRes.ok) {
         setError(
           sessionData.error ||
@@ -385,12 +390,18 @@ export function HostMatchPanel() {
         setError(membersData.error || "讀取會員資料失敗");
         return;
       }
+      if (!checkedRes.ok) {
+        setError(checkedData.error || "讀取已報到名單失敗");
+        return;
+      }
       const session = sessionData.session;
       if (!session?.plan?.cards?.length) {
         setError("目前場次還沒有可載入的配對");
         return;
       }
 
+      const members = membersData.members || [];
+      const checkedIn = checkedData.members || [];
       const bundle = buildHostBundle({
         sessionId: session.id,
         groupSize: session.groupSize,
@@ -398,11 +409,42 @@ export function HostMatchPanel() {
         modes: session.modes,
         rosterNames: session.roster,
         plan: session.plan,
-        members: membersData.members || [],
+        members,
       });
 
+      // 已報到但不在目前配對名單的人：併入媒合台，方便「已報到未分組」直接寫組別。
+      let pendingSeat = 0;
+      for (const row of checkedIn) {
+        const name = clean(row.name, 20);
+        if (!name) continue;
+        if (bundle.roster.some((person) => shortNameEquals(person.name, name))) continue;
+        bundle.roster.push({
+          id: `db${row.id}`,
+          name: clean(row.name, 20),
+          company: clean(row.company, 40),
+          industry: clean(row.industry, 40),
+          chain: clean(row.chain, 80),
+          chapter: clean(row.chapter, 20),
+          role: clean(row.role, 20),
+          have: clean(row.have, 120),
+          want: clean(row.want, 120),
+        });
+        pendingSeat += 1;
+      }
+      bundle.plan.fingerprint = fingerprint(bundle.roster);
+      const chapterRoster = [
+        ...bundle.chapterRoster,
+        ...checkedIn.map((row) => [
+          clean(row.name, 20),
+          clean(row.company, 40),
+          clean(row.industry, 40),
+          clean(row.have, 120),
+          clean(row.chapter, 20),
+        ]),
+      ];
+
       localStorage.setItem("bni-match-roster-v1", JSON.stringify(bundle.roster));
-      localStorage.setItem("bni-match-chapter-v1", JSON.stringify(bundle.chapterRoster));
+      localStorage.setItem("bni-match-chapter-v1", JSON.stringify(chapterRoster));
       localStorage.setItem("bni-match-plan-v1", JSON.stringify(bundle.plan));
       localStorage.setItem(
         "bni-match-host-settings-v1",
@@ -422,7 +464,11 @@ export function HostMatchPanel() {
       } catch {
         /* ignore */
       }
-      setStatus(`已載入 ${title} 的配對（${bundle.roster.length} 人），正在打開媒合台…`);
+      setStatus(
+        pendingSeat > 0
+          ? `已載入 ${title} 的配對（${bundle.roster.length} 人，其中 ${pendingSeat} 位已報到未分組），正在打開媒合台…`
+          : `已載入 ${title} 的配對（${bundle.roster.length} 人），正在打開媒合台…`,
+      );
       window.location.href = `/match/match.html#host`;
     } catch {
       setError("無法載入目前配對");
@@ -482,7 +528,7 @@ export function HostMatchPanel() {
       <p className="eyebrow">媒合設定</p>
       <h2 className="heading heading-sm">現場分組</h2>
       <p className="hint">
-        會寫進目前開啟的場次。只會把這一場已報到的人帶進媒合；網路預先填寫的已報名，還要在現場報到勾過才算到。每輪可選資源媒合／產業鏈／同客群。開始媒合後，會員用登錄資料的那支手機打開前台，就會看到自己的組別。若名單中途增減，可在媒合台按「保留第1輪，調整後續」，新人會編進第2輪起。要繼續編輯目前已公佈的分組，按「打開目前配對」。
+        會寫進目前開啟的場次。只會把這一場已報到的人帶進媒合；網路預先填寫的已報名，還要在現場報到勾過才算到。每輪可選資源媒合／產業鏈／同客群。開始媒合後，會員用登錄資料的那支手機打開前台，就會看到自己的組別。若只要微調，請「打開目前配對」後在「已報到未分組」直接寫組別，或用各組「加入本組」；不會重跑媒合。
       </p>
       {status ? <p className="alert alert-success">{status}</p> : null}
       {error ? <p className="alert alert-danger">{error}</p> : null}
