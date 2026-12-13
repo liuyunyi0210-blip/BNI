@@ -160,9 +160,21 @@ function deviceToken() {
   }
 }
 
+function chapterLabel(chapter: string) {
+  if (!chapter) return "";
+  return chapter === GUEST_CHAPTER ? GUEST_CHAPTER : `${chapter}分會`;
+}
+
 function mateLine(mate: Mate) {
-  const chapter = mate.chapter ? (mate.chapter === GUEST_CHAPTER ? GUEST_CHAPTER : `${mate.chapter}分會`) : "";
-  return [chapter, mate.industry, mate.chain, mate.company].filter(Boolean).join(" · ");
+  return [chapterLabel(mate.chapter), mate.industry, mate.chain, mate.company].filter(Boolean).join(" · ");
+}
+
+function matePrimary(mate: Mate) {
+  return [chapterLabel(mate.chapter), mate.industry].filter(Boolean).join(" · ");
+}
+
+function mateSecondary(mate: Mate) {
+  return [mate.chain, mate.company].filter(Boolean).join(" · ");
 }
 
 function reportEntries(card: Card, bag: FeedbackBag) {
@@ -396,79 +408,18 @@ export function MyGroup() {
         ? "填數量後會自動同步"
         : "請用這支手機先送出媒合資料，填寫後才會同步給主持";
 
+  const isLeader = Boolean(round.leader && round.leader === card.name);
+
   return (
     <section className="card my-group" aria-label="這支手機的組別">
-      <p className="eyebrow">這支手機的組別{eventTitle ? ` · ${eventTitle}` : ""}</p>
-      <p className="heading heading-sm" style={{ margin: "4px 0 0" }}>
-        {card.name}
-      </p>
-      <p className="hint" style={{ marginBottom: 0 }}>
-        第 {index + 1} 輪，共 {card.rounds.length} 輪
-      </p>
-      <p className="group-no">第 {round.group} 組</p>
-      <p className="hint">走到第 {round.group} 桌</p>
-      {round.leader ? (
-        <p className="hint">
-          {round.leader === card.name ? "這一輪你是組長，請帶大家自我介紹、交換需求。" : `組長：${round.leader}`}
-        </p>
-      ) : null}
-      <p>{round.why || "這一輪先認識同組的人"}</p>
-      <h2 className="heading heading-sm">同組</h2>
-      <ul className="mate-list">
-        {round.mates.length ? (
-          round.mates.map((mate) => (
-            <li key={mate.name}>
-              <strong>
-                {mate.name}
-                {round.leader === mate.name ? " · 組長" : ""}
-              </strong>
-              {mateLine(mate) ? <span>{mateLine(mate)}</span> : null}
-            </li>
-          ))
-        ) : (
-          <li>這一輪沒有其他組員</li>
-        )}
-      </ul>
-      {round.mates.length ? (
-        <div>
-          <h2 className="heading heading-sm">這一輪的引薦回饋</h2>
-          <p className="hint">對同組的人填數量即可，沒有就留 0。可填多筆；填完會用這支手機自動同步給主持。</p>
-          {round.mates.map((mate) => {
-            const row = saved[mate.name] || EMPTY_FLAGS;
-            return (
-              <div className="feedback-mate" key={`fb-${mate.name}`}>
-                <strong>{mate.name}</strong>
-                <div className="feedback-flags">
-                  {(
-                    [
-                      ["giveNetwork", "我有提供人脈引薦"],
-                      ["recvNetwork", "我有收到人脈引薦"],
-                      ["giveBusiness", "我有提供商機引薦"],
-                      ["recvBusiness", "我有收到商機引薦"],
-                    ] as const
-                  ).map(([field, label]) => (
-                    <label className="feedback-qty" key={field}>
-                      <span>{label}</span>
-                      <input
-                        className="input input-qty"
-                        type="number"
-                        inputMode="numeric"
-                        min={0}
-                        max={99}
-                        step={1}
-                        value={row[field]}
-                        aria-label={`${label}數量`}
-                        onChange={(event) => setQty(mate.name, field, event.target.value)}
-                      />
-                    </label>
-                  ))}
-                </div>
-              </div>
-            );
-          })}
-          <p className="hint">{syncStatus || syncHint}</p>
+      <header className="group-head">
+        <p className="eyebrow">這支手機的組別{eventTitle ? ` · ${eventTitle}` : ""}</p>
+        <div className="group-head-row">
+          <p className="heading heading-sm group-member-name">{card.name}</p>
+          <span className="badge badge-outline">{`第 ${index + 1}/${card.rounds.length} 輪`}</span>
         </div>
-      ) : null}
+      </header>
+
       {card.rounds.length > 1 ? (
         <div className="actions round-switch" aria-label="輪次">
           {card.rounds.map((item, itemIndex) => (
@@ -484,7 +435,106 @@ export function MyGroup() {
           ))}
         </div>
       ) : null}
-      <div className="actions">
+
+      <div className="group-ticket">
+        <p className="group-no">第 {round.group} 組</p>
+        <p className="group-table">走到第 {round.group} 桌</p>
+        {round.leader ? (
+          <p className={`group-leader${isLeader ? " is-me" : ""}`}>
+            {isLeader ? "這一輪你是組長，請帶大家自我介紹、交換需求。" : `組長：${round.leader}`}
+          </p>
+        ) : null}
+        <p className="group-why">{round.why || "這一輪先認識同組的人"}</p>
+      </div>
+
+      <div className="group-section">
+        <div className="group-section-head">
+          <h2 className="heading heading-sm">同組</h2>
+          <span className="hint">{round.mates.length ? `${round.mates.length} 人` : "無人"}</span>
+        </div>
+        <ul className="mate-list">
+          {round.mates.length ? (
+            round.mates.map((mate) => {
+              const primary = matePrimary(mate);
+              const secondary = mateSecondary(mate);
+              return (
+                <li key={mate.name} className={round.leader === mate.name ? "is-leader" : undefined}>
+                  <span className="avatar" aria-hidden="true">
+                    {mate.name.slice(0, 1)}
+                  </span>
+                  <div className="mate-body">
+                    <div className="mate-name-row">
+                      <strong>{mate.name}</strong>
+                      {round.leader === mate.name ? <span className="badge">組長</span> : null}
+                    </div>
+                    {primary ? <span className="mate-meta">{primary}</span> : null}
+                    {secondary ? <span className="mate-meta mate-meta-soft">{secondary}</span> : null}
+                    {!primary && !secondary && mateLine(mate) ? (
+                      <span className="mate-meta">{mateLine(mate)}</span>
+                    ) : null}
+                  </div>
+                </li>
+              );
+            })
+          ) : (
+            <li className="mate-empty">這一輪沒有其他組員</li>
+          )}
+        </ul>
+      </div>
+
+      {round.mates.length ? (
+        <div className="group-section feedback-block">
+          <div className="group-section-head">
+            <h2 className="heading heading-sm">這一輪的引薦回饋</h2>
+          </div>
+          <p className="hint">對同組的人填數量即可，沒有就留 0。可填多筆；填完會用這支手機自動同步給主持。</p>
+          <div className="feedback-list">
+            {round.mates.map((mate) => {
+              const row = saved[mate.name] || EMPTY_FLAGS;
+              return (
+                <div className="feedback-mate" key={`fb-${mate.name}`}>
+                  <div className="feedback-mate-head">
+                    <span className="avatar avatar-sm" aria-hidden="true">
+                      {mate.name.slice(0, 1)}
+                    </span>
+                    <strong>{mate.name}</strong>
+                  </div>
+                  <div className="feedback-flags">
+                    {(
+                      [
+                        ["giveNetwork", "我有提供人脈引薦"],
+                        ["recvNetwork", "我有收到人脈引薦"],
+                        ["giveBusiness", "我有提供商機引薦"],
+                        ["recvBusiness", "我有收到商機引薦"],
+                      ] as const
+                    ).map(([field, label]) => (
+                      <label className="feedback-qty" key={field}>
+                        <span>{label}</span>
+                        <input
+                          className="input input-qty"
+                          type="number"
+                          inputMode="numeric"
+                          min={0}
+                          max={99}
+                          step={1}
+                          value={row[field]}
+                          aria-label={`${mate.name} ${label}數量`}
+                          onChange={(event) => setQty(mate.name, field, event.target.value)}
+                        />
+                      </label>
+                    ))}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+          <p className={`hint sync-status${syncStatus.includes("同步") || syncStatus.includes("已") ? " is-ok" : ""}`}>
+            {syncStatus || syncHint}
+          </p>
+        </div>
+      ) : null}
+
+      <div className="actions group-actions">
         <button className="btn btn-primary" type="button" onClick={() => setPanel("settlement")}>
           我的結算
         </button>
