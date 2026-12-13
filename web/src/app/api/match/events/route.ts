@@ -40,10 +40,7 @@ export async function GET(request: Request) {
     );
   }
 
-  const [events, open] = await Promise.all([
-    listMatchEvents(30),
-    getOpenMatchEvent({ includeBindCode: true }),
-  ]);
+  const [events, open] = await Promise.all([listMatchEvents(30), getOpenMatchEvent()]);
   return Response.json(
     { ok: true, open, events },
     { status: 200, headers: headersFor(identity) },
