@@ -489,7 +489,7 @@ export function MyGroup() {
           <div className="group-section-head">
             <h2 className="heading heading-sm">這一輪的引薦回饋</h2>
           </div>
-          <p className="hint">對同組的人點 0 到 5，沒有就點 0。可填多筆；點完會用這支手機自動同步給主持。</p>
+          <p className="hint">請點選引薦人數（0–5 人），不是同意到不同意。沒有就點 0 人；點完會用這支手機自動同步給主持。</p>
           <div className="feedback-list">
             {round.mates.map((mate) => {
               const row = saved[mate.name] || EMPTY_FLAGS;
@@ -511,8 +511,11 @@ export function MyGroup() {
                       ] as const
                     ).map(([field, label]) => (
                       <div className="feedback-qty" key={field}>
-                        <span>{label}</span>
-                        <div className="qty-picks" role="group" aria-label={`${mate.name} ${label}數量`}>
+                        <div className="feedback-qty-label">
+                          <span>{label}</span>
+                          <span className="qty-unit-tag">人數</span>
+                        </div>
+                        <div className="qty-picks" role="group" aria-label={`${mate.name} ${label}人數`}>
                           {QTY_CHOICES.map((qty) => {
                             const selected = row[field] === qty;
                             return (
@@ -521,9 +524,13 @@ export function MyGroup() {
                                 className={selected ? "btn btn-primary btn-sm" : "btn btn-sm"}
                                 type="button"
                                 aria-pressed={selected}
+                                aria-label={`${qty} 人`}
                                 onClick={() => setQty(mate.name, field, qty)}
                               >
                                 {qty}
+                                <span className="qty-unit" aria-hidden="true">
+                                  人
+                                </span>
                               </button>
                             );
                           })}
