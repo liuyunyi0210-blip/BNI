@@ -217,6 +217,7 @@ export function MyGroup() {
   const [eventTitle, setEventTitle] = useState("");
   const [panel, setPanel] = useState<"group" | "settlement">("group");
   const [bindName, setBindName] = useState("");
+  const [bindCode, setBindCode] = useState("");
   const [bindBusy, setBindBusy] = useState(false);
   const [bindError, setBindError] = useState("");
   const syncTimer = useRef<number | null>(null);
@@ -320,8 +321,13 @@ export function MyGroup() {
   async function bindByName(event: FormEvent) {
     event.preventDefault();
     const name = clean(bindName);
+    const code = clean(bindCode).replace(/\s+/g, "");
     if (!name) {
       setBindError("請輸入姓名");
+      return;
+    }
+    if (!code) {
+      setBindError("請輸入主辦提供的綁定碼");
       return;
     }
     setBindBusy(true);
@@ -331,7 +337,7 @@ export function MyGroup() {
         method: "POST",
         credentials: "same-origin",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ name }),
+        body: JSON.stringify({ name, bindCode: code }),
       });
       const data = (await res.json().catch(() => ({}))) as {
         error?: string;
@@ -345,6 +351,7 @@ export function MyGroup() {
       localStorage.setItem(DEVICE_KEY, data.editToken);
       setWaitingName(clean(data.name) || name);
       setBindName("");
+      setBindCode("");
       await pullGroupRef.current?.();
     } catch {
       setBindError("網路異常，請稍後再試");
@@ -356,7 +363,7 @@ export function MyGroup() {
   function bindPanel(title: string, hint: string) {
     return (
       <section className="card my-group" aria-label="這支手機的組別">
-        <p className="eyebrow">測試模式 · 綁定這支手機</p>
+        <p className="eyebrow">現場綁定 · 這支手機</p>
         <p className="heading heading-sm" style={{ margin: "4px 0 0" }}>
           {title}
         </p>
@@ -375,6 +382,22 @@ export function MyGroup() {
                 if (bindError) setBindError("");
               }}
               placeholder="例如：王小明"
+              required
+            />
+          </label>
+          <label className="field">
+            <span className="hint">主辦發給你的綁定碼</span>
+            <input
+              name="bindCode"
+              autoComplete="one-time-code"
+              inputMode="text"
+              value={bindCode}
+              disabled={bindBusy}
+              onChange={(e) => {
+                setBindCode(e.target.value.toUpperCase());
+                if (bindError) setBindError("");
+              }}
+              placeholder="例如：A3K9MP"
               required
             />
           </label>
@@ -464,13 +487,13 @@ export function MyGroup() {
   if (!card && deviceState === "invalid") {
     return bindPanel(
       "憑證已失效",
-      "輸入名單上的姓名，重新綁定這支手機後就能看組別、回填人脈。綁定後原裝置上的憑證會失效。",
+      "輸入自己的姓名，以及主辦發給你的個人綁定碼，重新綁定這支手機後就能看組別、回填人脈。綁定後原裝置上的憑證會失效。",
     );
   }
   if (!card && (deviceState === "missing" || deviceState === "unknown")) {
     return bindPanel(
-      "輸入姓名綁定裝置",
-      "現場測試模式：不必先在這支手機填完整登錄。輸入本場名單上的姓名即可綁定，之後就能看組別並回填人脈。",
+      "輸入姓名與綁定碼",
+      "不必先在這支手機填完整登錄。先完成現場報到，再輸入自己的姓名與主辦發給你的個人綁定碼，即可綁定並看組別、回填人脈。",
     );
   }
   if (!card) return null;

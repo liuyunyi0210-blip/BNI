@@ -1,5 +1,6 @@
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { sql } from "./db";
+import { verifyPersonalBindCode } from "./bind-tokens";
 import { ensureDefaultOpenEvent, getOpenMatchEvent } from "./match-events";
 
 export const MATCH_MODES = ["resource", "chain", "clients"] as const;
@@ -466,48 +467,17 @@ function shortNameEquals(a: string, b: string): boolean {
 }
 
 /**
- * 測試模式：輸入本場名單（或已登錄會員）姓名，把新的 editToken 綁到這支手機。
- * 會輪換既有申請的憑證，讓換機／現場手機也能回填人脈，不必再填完整登錄表。
+ * 現場綁定：輸入已報到姓名＋主辦發給該人的綁定碼，把新的 editToken 綁到這支手機。
+ * 會輪換既有申請的憑證，讓換機／現場手機也能回填人脈。
  */
 export async function bindDeviceByRosterName(
   rawName: string,
+  rawBindCode: string,
 ): Promise<{ ok: true; editToken: string; name: string } | { error: string }> {
-  const typed = clean(rawName, 40);
-  const short = clean(typed, 20);
-  if (!short) return { error: "請輸入姓名" };
-  if (short.length < 2) return { error: "姓名至少兩個字" };
+  const verified = await verifyPersonalBindCode(rawName, rawBindCode);
+  if ("error" in verified) return verified;
 
-  const event = await ensureDefaultOpenEvent();
-
-  const sessions = await sql<{ id: string; roster_json: unknown }>(
-    `select id, roster_json
-     from match_sessions
-     where event_id = $1
-     order by created_at desc
-     limit 1`,
-    [event.id],
-  );
-
-  let rosterName = "";
-  if (sessions[0]) {
-    const hit = parseRoster(sessions[0].roster_json).find((name) => shortNameEquals(name, short));
-    if (hit) rosterName = hit;
-  }
-
-  if (!rosterName) {
-    const members = await sql<{ name: string }>(
-      `select name from members
-       where active = true and registered = true
-       order by updated_at desc
-       limit 500`,
-    );
-    const hits = members.filter((row) => shortNameEquals(row.name, short));
-    if (!hits.length) {
-      return { error: "目前場次名單找不到這個姓名，請確認後再試" };
-    }
-    rosterName = clean(hits[0].name, 20);
-  }
-
+  const rosterName = clean(verified.name, 20);
   const submissions = await sql<{ id: number; name: string }>(
     `select id, name from member_submissions
      where status in ('pending', 'approved')
@@ -549,7 +519,7 @@ export async function bindDeviceByRosterName(
      limit 500`,
   );
   const member = memberRows.find((row) => shortNameEquals(row.name, rosterName));
-  const fullName = clean(member?.name || typed || rosterName, 40);
+  const fullName = clean(member?.name || verified.name, 40);
   const rows = await sql<{ name: string }>(
     `insert into member_submissions
       (name, chapter, role, company, industry, chain, have, want, status, edit_token)

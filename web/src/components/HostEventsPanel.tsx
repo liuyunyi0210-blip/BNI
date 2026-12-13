@@ -11,6 +11,8 @@ type MatchEvent = {
   closedAt: string | null;
 };
 
+type BindToken = { name: string; code: string };
+
 function todayIso() {
   const now = new Date();
   const y = now.getFullYear();
@@ -22,11 +24,23 @@ function todayIso() {
 export function HostEventsPanel() {
   const [open, setOpen] = useState<MatchEvent | null>(null);
   const [events, setEvents] = useState<MatchEvent[]>([]);
+  const [tokens, setTokens] = useState<BindToken[]>([]);
   const [eventDate, setEventDate] = useState(todayIso);
   const [title, setTitle] = useState("");
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [codeBusy, setCodeBusy] = useState(false);
+
+  const loadTokens = useCallback(async () => {
+    const res = await fetch("/api/match/bind-code", { credentials: "same-origin" });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      setTokens([]);
+      return;
+    }
+    setTokens(Array.isArray(data.tokens) ? (data.tokens as BindToken[]) : []);
+  }, []);
 
   const load = useCallback(async () => {
     const res = await fetch("/api/match/events", { credentials: "same-origin" });
@@ -36,7 +50,8 @@ export function HostEventsPanel() {
     }
     setOpen((data.open as MatchEvent | null) || null);
     setEvents(Array.isArray(data.events) ? (data.events as MatchEvent[]) : []);
-  }, []);
+    await loadTokens();
+  }, [loadTokens]);
 
   useEffect(() => {
     load().catch((err: Error) => setError(err.message));
@@ -59,13 +74,37 @@ export function HostEventsPanel() {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || "無法開啟場次");
-      setStatus(`已開啟「${data.event?.title || "新場次"}」。會員前台會自動帶入這一場，不必再選。`);
+      setStatus(`已開啟「${data.event?.title || "新場次"}」。請先現場報到，再產生每人綁定碼。`);
       setTitle("");
+      setTokens([]);
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : "無法開啟場次");
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function rotateBindCodes() {
+    setCodeBusy(true);
+    setError("");
+    setStatus("");
+    try {
+      const res = await fetch("/api/match/bind-code", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "content-type": "application/json" },
+        body: "{}",
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "無法產生綁定碼");
+      const next = Array.isArray(data.tokens) ? (data.tokens as BindToken[]) : [];
+      setTokens(next);
+      setStatus(`已為 ${next.length} 位已報到的人更新綁定碼。請把「姓名對應的碼」告訴本人。`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "無法產生綁定碼");
+    } finally {
+      setCodeBusy(false);
     }
   }
 
@@ -79,10 +118,35 @@ export function HostEventsPanel() {
       {status ? <p className="alert alert-success">{status}</p> : null}
       {error ? <p className="alert alert-danger">{error}</p> : null}
       {open ? (
-        <p>
-          <strong>{open.title}</strong>
-          <span className="meta"> · {open.eventDate} · 開啟中</span>
-        </p>
+        <div style={{ display: "grid", gap: 10 }}>
+          <p>
+            <strong>{open.title}</strong>
+            <span className="meta"> · {open.eventDate} · 開啟中</span>
+          </p>
+          <p className="hint" style={{ margin: 0 }}>
+            每人綁定碼：先完成現場報到，再產生。前台需輸入「自己的姓名＋自己的碼」才能綁定手機。
+          </p>
+          <div className="actions">
+            <button className="btn" type="button" disabled={busy || codeBusy} onClick={rotateBindCodes}>
+              {codeBusy ? "產生中…" : tokens.length ? "更新每人綁定碼" : "產生每人綁定碼"}
+            </button>
+            <a className="btn" href="/host/checkin">
+              去現場報到
+            </a>
+          </div>
+          {tokens.length ? (
+            <ul className="mate-list" aria-label="每人綁定碼">
+              {tokens.map((item) => (
+                <li key={`${item.name}-${item.code}`}>
+                  <strong>{item.name}</strong>
+                  <span style={{ letterSpacing: "0.08em" }}>{item.code}</span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="hint">尚未產生綁定碼。</p>
+          )}
+        </div>
       ) : (
         <p className="hint">目前沒有開啟中的場次。</p>
       )}
@@ -107,7 +171,7 @@ export function HostEventsPanel() {
           />
         </label>
         <div className="actions" style={{ gridColumn: "1 / -1" }}>
-          <button className="btn" type="submit" disabled={busy}>
+          <button className="btn" type="submit" disabled={busy || codeBusy}>
             {busy ? "開啟中…" : "開啟新場次"}
           </button>
         </div>
