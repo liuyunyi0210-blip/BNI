@@ -548,8 +548,17 @@ export function MyGroup() {
       ) : null}
 
       <div className="group-ticket">
-        <p className="group-no">第 {round.group} 組</p>
-        <p className="group-table">走到第 {round.group} 桌</p>
+        {round.group > 0 ? (
+          <>
+            <p className="group-no">第 {round.group} 組</p>
+            <p className="group-table">走到第 {round.group} 桌</p>
+          </>
+        ) : (
+          <>
+            <p className="group-no">本輪未編入</p>
+            <p className="group-table">請從下一輪開始入組</p>
+          </>
+        )}
         {round.leader ? (
           <p className={`group-leader${isLeader ? " is-me" : ""}`}>
             {isLeader ? "這一輪你是組長，請帶大家自我介紹、交換需求。" : `組長：${round.leader}`}

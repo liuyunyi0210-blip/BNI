@@ -151,7 +151,8 @@ function sanitizeRound(raw: unknown): GroupRound | null {
   if (!raw || typeof raw !== "object") return null;
   const row = raw as Record<string, unknown>;
   const group = Number(row.group);
-  if (!Number.isInteger(group) || group < 1 || group > 40) return null;
+  // group 0 = 本輪未編入（後補／遲到，保留第 1 輪座位時用）
+  if (!Number.isInteger(group) || group < 0 || group > 40) return null;
   const mates = Array.isArray(row.mates)
     ? row.mates
         .map(sanitizeMate)
