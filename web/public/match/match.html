@@ -123,6 +123,23 @@
       padding: 6px 8px;
       text-align: center;
     }
+    .feedback-flags div.feedback-qty {
+      display: grid;
+      gap: 6px;
+      font-size: 13px;
+      font-weight: 500;
+    }
+    .feedback-flags .qty-picks {
+      display: grid;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      gap: 6px;
+    }
+    .feedback-flags .qty-picks .btn {
+      width: 100%;
+      min-width: 0;
+      min-height: 40px;
+      padding-inline: 0;
+    }
     .feedback-flags label.check {
       display: flex;
       gap: 6px;
@@ -2494,6 +2511,15 @@
       }
     }
 
+    function qtyPicks(field, label, value, cardName, roundIndex, mateName) {
+      const current = readQty(value);
+      const buttons = [0, 1, 2, 3, 4, 5].map(function (n) {
+        const on = current === n;
+        return `<button class="btn btn-sm${on ? " btn-primary" : ""}" type="button" data-fb="${field}" data-qty="${n}" data-card="${esc(cardName)}" data-round="${roundIndex}" data-mate="${esc(mateName)}" aria-pressed="${on ? "true" : "false"}" aria-label="${esc(label)} ${n}">${n}</button>`;
+      }).join("");
+      return `<div class="feedback-qty"><span>${esc(label)}</span><div class="qty-picks" role="group" aria-label="${esc(label)}數量">${buttons}</div></div>`;
+    }
+
     function personalHtml(card, preview, placement) {
       if (showRound < 0 || showRound >= card.rounds.length) showRound = 0;
       const index = Math.min(showRound, card.rounds.length - 1);
@@ -2509,13 +2535,13 @@
       const hasToken = Boolean(clean(card.memberToken || ""));
       const hasDevice = Boolean(deviceToken());
       const syncHint = hasDevice
-        ? "填數量後會用這支手機自動同步"
+        ? "點選數量後會用這支手機自動同步"
         : (!sid
           ? "這張組別沒有同步場次，請主持重新媒合"
-          : (hasToken ? "填數量後會自動同步" : "請用這支手機先送出媒合資料，填寫後才會同步給主持"));
-      const feedback = !preview && round.mates.length ? `<div class="feedback-block"><h2 class="heading heading-sm">這一輪的引薦回饋</h2><p class="hint">對同組的人填數量即可，沒有就留 0。可填多筆；填完會自動同步給主持。</p>${round.mates.map(function (mate) {
+          : (hasToken ? "點選數量後會自動同步" : "請用這支手機先送出媒合資料，點選後才會同步給主持"));
+      const feedback = !preview && round.mates.length ? `<div class="feedback-block"><h2 class="heading heading-sm">這一輪的引薦回饋</h2><p class="hint">對同組的人點 0 到 5，沒有就點 0。可填多筆；點完會自動同步給主持。</p>${round.mates.map(function (mate) {
         const row = saved[mate.name] || {};
-        return `<div class="feedback-mate" data-mate="${esc(mate.name)}"><strong>${esc(mate.name)}</strong><div class="feedback-flags"><label class="feedback-qty"><span>我有提供人脈引薦</span><input class="input input-qty" type="number" inputmode="numeric" min="0" max="99" step="1" value="${readQty(row.giveNetwork)}" data-fb="giveNetwork" data-card="${esc(card.name)}" data-round="${index}" data-mate="${esc(mate.name)}" aria-label="我有提供人脈引薦數量"></label><label class="feedback-qty"><span>我有收到人脈引薦</span><input class="input input-qty" type="number" inputmode="numeric" min="0" max="99" step="1" value="${readQty(row.recvNetwork)}" data-fb="recvNetwork" data-card="${esc(card.name)}" data-round="${index}" data-mate="${esc(mate.name)}" aria-label="我有收到人脈引薦數量"></label><label class="feedback-qty"><span>我有提供商機引薦</span><input class="input input-qty" type="number" inputmode="numeric" min="0" max="99" step="1" value="${readQty(row.giveBusiness)}" data-fb="giveBusiness" data-card="${esc(card.name)}" data-round="${index}" data-mate="${esc(mate.name)}" aria-label="我有提供商機引薦數量"></label><label class="feedback-qty"><span>我有收到商機引薦</span><input class="input input-qty" type="number" inputmode="numeric" min="0" max="99" step="1" value="${readQty(row.recvBusiness)}" data-fb="recvBusiness" data-card="${esc(card.name)}" data-round="${index}" data-mate="${esc(mate.name)}" aria-label="我有收到商機引薦數量"></label></div></div>`;
+        return `<div class="feedback-mate" data-mate="${esc(mate.name)}"><strong>${esc(mate.name)}</strong><div class="feedback-flags">${qtyPicks("giveNetwork", "我有提供人脈引薦", row.giveNetwork, card.name, index, mate.name)}${qtyPicks("recvNetwork", "我有收到人脈引薦", row.recvNetwork, card.name, index, mate.name)}${qtyPicks("giveBusiness", "我有提供商機引薦", row.giveBusiness, card.name, index, mate.name)}${qtyPicks("recvBusiness", "我有收到商機引薦", row.recvBusiness, card.name, index, mate.name)}</div></div>`;
       }).join("")}<p class="hint" data-sync-status>${esc(syncStatus || syncHint)}</p></div>` : "";
       const memberActions = preview
         ? `<button class="btn btn-quiet btn-sm" type="button" data-action="panel" data-panel="phone">返回主持</button>`
@@ -2715,7 +2741,54 @@
       renderHome();
     }
 
+    function commitMemberQty(target, raw) {
+      const name = target.dataset.card;
+      const roundIndex = Number(target.dataset.round);
+      const mate = target.dataset.mate;
+      const fieldName = target.dataset.fb;
+      if (!name || !mate || !Number.isInteger(roundIndex) || !fieldName) return;
+      const saved = loadRoundFeedback(name, roundIndex);
+      const row = Object.assign({
+        giveNetwork: 0,
+        recvNetwork: 0,
+        giveBusiness: 0,
+        recvBusiness: 0
+      }, saved[mate] || {});
+      row[fieldName] = readQty(raw);
+      if (!(readQty(row.giveNetwork) || readQty(row.recvNetwork) || readQty(row.giveBusiness) || readQty(row.recvBusiness))) {
+        delete saved[mate];
+      } else {
+        saved[mate] = {
+          giveNetwork: readQty(row.giveNetwork),
+          recvNetwork: readQty(row.recvNetwork),
+          giveBusiness: readQty(row.giveBusiness),
+          recvBusiness: readQty(row.recvBusiness)
+        };
+      }
+      saveRoundFeedback(name, roundIndex, saved);
+      const card = loadJson(STORE.card, null);
+      if (card && card.name === name) {
+        if (activeSessionId && !card.sessionId) card.sessionId = activeSessionId;
+        scheduleMemberSync(card);
+        const tip = document.querySelector("[data-sync-status]");
+        if (tip) tip.textContent = "同步中…";
+      }
+    }
+
     document.querySelector("#app").addEventListener("click", function (event) {
+      const pick = event.target.closest("[data-fb][data-qty]");
+      if (pick) {
+        commitMemberQty(pick, pick.dataset.qty);
+        const group = pick.closest(".qty-picks");
+        if (group) {
+          group.querySelectorAll("[data-qty]").forEach(function (button) {
+            const on = button === pick;
+            button.classList.toggle("btn-primary", on);
+            button.setAttribute("aria-pressed", on ? "true" : "false");
+          });
+        }
+        return;
+      }
       const btn = event.target.closest("[data-action]");
       if (!btn || btn.disabled) return;
       const action = btn.dataset.action;
@@ -2914,39 +2987,10 @@
         return;
       }
       if (event.target.dataset.fb) {
-        const name = event.target.dataset.card;
-        const roundIndex = Number(event.target.dataset.round);
-        const mate = event.target.dataset.mate;
-        const fieldName = event.target.dataset.fb;
-        if (!name || !mate || !Number.isInteger(roundIndex)) return;
-        const saved = loadRoundFeedback(name, roundIndex);
-        const row = Object.assign({
-          giveNetwork: 0,
-          recvNetwork: 0,
-          giveBusiness: 0,
-          recvBusiness: 0
-        }, saved[mate] || {});
-        row[fieldName] = event.target.type === "checkbox"
+        const raw = event.target.type === "checkbox"
           ? (event.target.checked ? 1 : 0)
-          : readQty(event.target.value);
-        if (!(readQty(row.giveNetwork) || readQty(row.recvNetwork) || readQty(row.giveBusiness) || readQty(row.recvBusiness))) {
-          delete saved[mate];
-        } else {
-          saved[mate] = {
-            giveNetwork: readQty(row.giveNetwork),
-            recvNetwork: readQty(row.recvNetwork),
-            giveBusiness: readQty(row.giveBusiness),
-            recvBusiness: readQty(row.recvBusiness)
-          };
-        }
-        saveRoundFeedback(name, roundIndex, saved);
-        const card = loadJson(STORE.card, null);
-        if (card && card.name === name) {
-          if (activeSessionId && !card.sessionId) card.sessionId = activeSessionId;
-          scheduleMemberSync(card);
-          const tip = document.querySelector("[data-sync-status]");
-          if (tip) tip.textContent = "同步中…";
-        }
+          : event.target.value;
+        commitMemberQty(event.target, raw);
         return;
       }
       if (event.target.id === "round-count" || event.target.dataset.modeRound !== undefined) {
