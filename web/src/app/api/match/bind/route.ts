@@ -16,7 +16,7 @@ function headersFor(identity: ReturnType<typeof rateIdentity>) {
   return headers;
 }
 
-/** 現場綁定：輸入已報到姓名＋該人綁定碼，把這支手機綁成該人的登錄憑證。 */
+/** 現場綁定：輸入姓名＋全場共用綁定碼，把這支手機綁成該人的登錄憑證。 */
 export async function POST(request: Request) {
   const blocked = assertSameSiteMutation(request);
   if (blocked) return blocked;

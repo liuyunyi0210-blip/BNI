@@ -1,8 +1,5 @@
 import { requireAdmin } from "../../../../lib/auth";
-import {
-  issueBindTokensForOpenEvent,
-  listBindTokensForOpenEvent,
-} from "../../../../lib/bind-tokens";
+import { getOpenMatchEvent, rotateOpenEventBindCode } from "../../../../lib/match-events";
 import {
   appendRateCookie,
   rateIdentity,
@@ -20,7 +17,7 @@ function headersFor(identity: ReturnType<typeof rateIdentity>) {
   return headers;
 }
 
-/** 主辦讀取目前場次每人綁定碼。 */
+/** 主辦讀取目前場次的全場綁定碼。 */
 export async function GET(request: Request) {
   const admin = await requireAdmin(request);
   if (admin instanceof Response) return admin;
@@ -39,17 +36,17 @@ export async function GET(request: Request) {
     );
   }
 
-  const result = await listBindTokensForOpenEvent();
-  if ("error" in result) {
-    return Response.json({ error: result.error }, { status: 400, headers: headersFor(identity) });
+  const open = await getOpenMatchEvent({ includeBindCode: true });
+  if (!open) {
+    return Response.json({ error: "目前沒有開啟的場次" }, { status: 400, headers: headersFor(identity) });
   }
   return Response.json(
-    { ok: true, event: result.event, tokens: result.tokens },
+    { ok: true, event: open, bindCode: open.bindCode || null },
     { status: 200, headers: headersFor(identity) },
   );
 }
 
-/** 主辦依已報到名單，為每人產生／更新綁定碼。 */
+/** 主辦產生／更換目前場次的全場綁定碼。 */
 export async function POST(request: Request) {
   const admin = await requireAdmin(request);
   if (admin instanceof Response) return admin;
@@ -70,13 +67,13 @@ export async function POST(request: Request) {
     );
   }
 
-  const result = await issueBindTokensForOpenEvent();
+  const result = await rotateOpenEventBindCode();
   if ("error" in result) {
     return Response.json({ error: result.error }, { status: 400, headers: headersFor(identity) });
   }
 
   return Response.json(
-    { ok: true, event: result.event, tokens: result.tokens },
+    { ok: true, event: result.event, bindCode: result.event.bindCode },
     { status: 200, headers: headersFor(identity) },
   );
 }
