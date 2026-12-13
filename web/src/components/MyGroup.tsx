@@ -4,9 +4,11 @@ import Link from "next/link";
 import { FormEvent, useEffect, useRef, useState } from "react";
 import { MySettlement } from "./MySettlement";
 
+import { DEVICE_EDIT_TOKEN_KEY, writeDeviceEditToken } from "../lib/device-bind";
+
 const CARD_KEY = "bni-match-card-v1";
 const FEEDBACK_KEY = "bni-match-feedback-v1";
-const DEVICE_KEY = "bni-submission-edit-token-v1";
+const DEVICE_KEY = DEVICE_EDIT_TOKEN_KEY;
 const GUEST_CHAPTER = "來賓";
 
 type Mate = {
@@ -348,7 +350,7 @@ export function MyGroup() {
         setBindError(data.error || "綁定失敗，請稍後再試");
         return;
       }
-      localStorage.setItem(DEVICE_KEY, data.editToken);
+      writeDeviceEditToken(data.editToken);
       setWaitingName(clean(data.name) || name);
       setBindName("");
       setBindCode("");
