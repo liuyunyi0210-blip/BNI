@@ -34,6 +34,7 @@ export function HostMatchPanel() {
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [clearBusy, setClearBusy] = useState(false);
 
   const modeRows = useMemo(() => {
     const next = defaultModes(rounds).map((fallback, index) => modes[index] || fallback);
@@ -104,6 +105,52 @@ export function HostMatchPanel() {
     }
   }
 
+  async function clearCurrentResults() {
+    if (
+      !window.confirm(
+        "確定清除目前開啟場次的全部媒合結果與引薦回饋？前台手機組別會回到等待媒合，場次本身不會關閉。",
+      )
+    ) {
+      return;
+    }
+    setClearBusy(true);
+    setError("");
+    setStatus("");
+    try {
+      const res = await fetch("/api/match/sessions/clear", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "content-type": "application/json" },
+        body: "{}",
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        error?: string;
+        eventTitle?: string;
+        deletedSessions?: number;
+      };
+      if (!res.ok) {
+        setError(data.error || (res.status === 401 || res.status === 403 ? "請先主辦登入" : "清除失敗"));
+        return;
+      }
+      try {
+        localStorage.removeItem("bni-match-plan-v1");
+      } catch {
+        /* ignore */
+      }
+      const count = Number(data.deletedSessions || 0);
+      const title = data.eventTitle ? `「${data.eventTitle}」` : "目前場次";
+      setStatus(
+        count > 0
+          ? `已清除 ${title} 的 ${count} 場媒合結果；前台會回到等待媒合。`
+          : `${title} 目前沒有媒合結果可清除。`,
+      );
+    } catch {
+      setError("清除時發生錯誤");
+    } finally {
+      setClearBusy(false);
+    }
+  }
+
   return (
     <section className="card">
       <p className="eyebrow">媒合設定</p>
@@ -150,7 +197,7 @@ export function HostMatchPanel() {
         ))}
       </div>
       <div className="actions">
-        <button className="btn btn-primary" type="button" disabled={busy} onClick={loadRosterAndOpen}>
+        <button className="btn btn-primary" type="button" disabled={busy || clearBusy} onClick={loadRosterAndOpen}>
           {busy ? "準備中…" : "載入已報到並打開媒合台"}
         </button>
         <a className="btn" href="/host/checkin">
@@ -159,6 +206,14 @@ export function HostMatchPanel() {
         <a className="btn" href="/match/match.html#host">
           只打開媒合台（用本機既有名單）
         </a>
+        <button
+          className="btn btn-quiet"
+          type="button"
+          disabled={busy || clearBusy}
+          onClick={clearCurrentResults}
+        >
+          {clearBusy ? "清除中…" : "清除目前媒合結果"}
+        </button>
       </div>
     </section>
   );

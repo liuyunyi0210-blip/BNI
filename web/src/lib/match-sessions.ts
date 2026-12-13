@@ -702,3 +702,26 @@ export async function clearMatchFeedback(sessionId: string) {
   await sql(`delete from match_feedback where session_id = $1`, [session.id]);
   return { edges: [] as MatchFeedbackEdge[], reporters: [] as string[] };
 }
+
+/**
+ * 主辦清除目前開啟場次的全部媒合結果（含引薦回饋）。
+ * 前台手機下一輪詢詢會回到等待媒合，不必再開新場次。
+ */
+export async function clearOpenEventMatchResults(): Promise<
+  | { ok: true; eventId: number; eventTitle: string; deletedSessions: number }
+  | { error: string }
+> {
+  const event = await getOpenMatchEvent();
+  if (!event) return { error: "目前沒有開啟的場次" };
+
+  const deleted = await sql<{ id: string }>(
+    `delete from match_sessions where event_id = $1 returning id`,
+    [event.id],
+  );
+  return {
+    ok: true,
+    eventId: event.id,
+    eventTitle: event.title,
+    deletedSessions: deleted.length,
+  };
+}
