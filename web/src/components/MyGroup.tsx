@@ -386,7 +386,7 @@ export function MyGroup() {
             />
           </label>
           <label className="field">
-            <span className="hint">主辦發給你的綁定碼</span>
+            <span className="hint">主辦現場綁定碼</span>
             <input
               name="bindCode"
               autoComplete="one-time-code"
@@ -487,13 +487,13 @@ export function MyGroup() {
   if (!card && deviceState === "invalid") {
     return bindPanel(
       "憑證已失效",
-      "輸入自己的姓名，以及主辦發給你的個人綁定碼，重新綁定這支手機後就能看組別、回填人脈。綁定後原裝置上的憑證會失效。",
+      "輸入名單上的姓名，以及主辦現場唸的綁定碼，重新綁定這支手機後就能看組別、回填人脈。綁定後原裝置上的憑證會失效。",
     );
   }
   if (!card && (deviceState === "missing" || deviceState === "unknown")) {
     return bindPanel(
       "輸入姓名與綁定碼",
-      "不必先在這支手機填完整登錄。先完成現場報到，再輸入自己的姓名與主辦發給你的個人綁定碼，即可綁定並看組別、回填人脈。",
+      "不必先在這支手機填完整登錄。輸入自己的姓名，再加上主辦現場唸的那一組綁定碼，即可綁定並看組別、回填人脈。",
     );
   }
   if (!card) return null;
