@@ -6,11 +6,13 @@ import { ensureDefaultOpenEvent, getOpenMatchEvent } from "./match-events";
 export const MATCH_MODES = ["resource", "chain", "clients"] as const;
 export type MatchMode = (typeof MATCH_MODES)[number];
 
+export type MatchFeedbackKind = "network" | "business" | "meet121";
+
 export type MatchFeedbackEdge = {
   round: number;
   giver: string;
   receiver: string;
-  kind: "network" | "business";
+  kind: MatchFeedbackKind;
   qty: number;
   reporter?: string;
 };
@@ -22,6 +24,8 @@ export type MatchFeedbackEntry = {
   recvNetwork?: boolean | number;
   giveBusiness?: boolean | number;
   recvBusiness?: boolean | number;
+  /** 我想跟對方約 121 的程度 0–5。 */
+  meet121?: boolean | number;
 };
 
 /** 引薦數量：相容舊的 true/false，預設與上限為 0～99。 */
@@ -31,6 +35,22 @@ export function normalizeReferralQty(value: unknown): number {
   const n = Math.floor(Number(value));
   if (!Number.isFinite(n) || n <= 0) return 0;
   return Math.min(99, n);
+}
+
+/** 約 121 程度分：0～5。 */
+export function normalizeMeet121Degree(value: unknown): number {
+  if (value === true || value === "1") return 1;
+  if (value === false || value === "" || value == null) return 0;
+  const n = Math.floor(Number(value));
+  if (!Number.isFinite(n) || n <= 0) return 0;
+  return Math.min(5, n);
+}
+
+export function normalizeFeedbackKind(value: unknown): MatchFeedbackKind {
+  const text = String(value || "").trim();
+  if (text === "business") return "business";
+  if (text === "meet121") return "meet121";
+  return "network";
 }
 
 function clean(text: unknown, max = 40): string {
@@ -75,6 +95,7 @@ function edgesFromEntries(reporter: string, entries: MatchFeedbackEntry[]): Matc
     const recvNetwork = normalizeReferralQty(entry.recvNetwork);
     const giveBusiness = normalizeReferralQty(entry.giveBusiness);
     const recvBusiness = normalizeReferralQty(entry.recvBusiness);
+    const meet121 = normalizeMeet121Degree(entry.meet121);
     if (giveNetwork) {
       edges.push({ round, giver: who, receiver: mate, kind: "network", qty: giveNetwork, reporter: who });
     }
@@ -86,6 +107,9 @@ function edgesFromEntries(reporter: string, entries: MatchFeedbackEntry[]): Matc
     }
     if (recvBusiness) {
       edges.push({ round, giver: mate, receiver: who, kind: "business", qty: recvBusiness, reporter: who });
+    }
+    if (meet121) {
+      edges.push({ round, giver: who, receiver: mate, kind: "meet121", qty: meet121, reporter: who });
     }
   }
   return edges;
@@ -409,18 +433,16 @@ export function referralFeedbackToCsv(edges: MatchFeedbackEdge[], opts?: { round
   const lines = [headers.join(",")];
   for (const edge of edges) {
     if (roundFilter != null && Number(edge.round) !== roundFilter) continue;
-    const kind = edge.kind === "business" ? "商機引薦" : "人脈引薦";
+    const kind =
+      edge.kind === "business" ? "商機引薦" : edge.kind === "meet121" ? "約121程度" : "人脈引薦";
     const reporter =
       clean(edge.reporter, 20) === "__host__" ? "主持補登" : clean(edge.reporter, 20) || "";
+    const qty =
+      edge.kind === "meet121"
+        ? Math.max(1, normalizeMeet121Degree(edge.qty) || 1)
+        : Math.max(1, normalizeReferralQty(edge.qty) || 1);
     lines.push(
-      [
-        String(edge.round),
-        edge.giver,
-        edge.receiver,
-        kind,
-        String(Math.max(1, normalizeReferralQty(edge.qty) || 1)),
-        reporter,
-      ]
+      [String(edge.round), edge.giver, edge.receiver, kind, String(qty), reporter]
         .map((cell) => csvEscape(cell))
         .join(","),
     );
@@ -435,7 +457,7 @@ export async function listMatchFeedback(sessionId: string) {
     round: number;
     giver: string;
     receiver: string;
-    kind: "network" | "business";
+    kind: string;
     reporter: string;
     qty: number;
   }>(
@@ -449,14 +471,21 @@ export async function listMatchFeedback(sessionId: string) {
     new Set(rows.map((row) => clean(row.reporter, 20)).filter((name) => name && name !== "__host__")),
   );
   return {
-    edges: rows.map((row) => ({
-      round: row.round,
-      giver: row.giver,
-      receiver: row.receiver,
-      kind: row.kind === "business" ? ("business" as const) : ("network" as const),
-      qty: Math.max(1, normalizeReferralQty(row.qty) || 1),
-      reporter: row.reporter,
-    })),
+    edges: rows.map((row) => {
+      const kind = normalizeFeedbackKind(row.kind);
+      const qty =
+        kind === "meet121"
+          ? Math.max(1, normalizeMeet121Degree(row.qty) || 1)
+          : Math.max(1, normalizeReferralQty(row.qty) || 1);
+      return {
+        round: row.round,
+        giver: row.giver,
+        receiver: row.receiver,
+        kind,
+        qty,
+        reporter: row.reporter,
+      };
+    }),
     reporters,
   };
 }
@@ -719,11 +748,15 @@ export async function addHostFeedbackEdges(sessionId: string, edges: MatchFeedba
     const giver = clean(edge.giver, 20);
     const receiver = clean(edge.receiver, 20);
     const round = Number(edge.round);
-    const kind = edge.kind === "business" ? "business" : "network";
-    const qty = Math.max(1, normalizeReferralQty(edge.qty) || 1);
+    const kind = normalizeFeedbackKind(edge.kind);
+    const qty =
+      kind === "meet121"
+        ? Math.max(1, normalizeMeet121Degree(edge.qty) || 1)
+        : Math.max(1, normalizeReferralQty(edge.qty) || 1);
     if (!giver || !receiver || giver === receiver) continue;
     if (!Number.isInteger(round) || round < 1 || round > 8) continue;
     if (roster.size && (!roster.has(giver) || !roster.has(receiver))) continue;
+    const qtyCap = kind === "meet121" ? 5 : 99;
     const before = await sql<{ id: number; qty: number }>(
       `select id, qty from match_feedback
        where session_id = $1 and reporter = '__host__' and round = $2 and giver = $3 and receiver = $4 and kind = $5
@@ -731,7 +764,7 @@ export async function addHostFeedbackEdges(sessionId: string, edges: MatchFeedba
       [session.id, round, giver, receiver, kind],
     );
     if (before.length) {
-      const nextQty = Math.min(99, Math.max(1, Number(before[0].qty) || 1) + qty);
+      const nextQty = Math.min(qtyCap, Math.max(1, Number(before[0].qty) || 1) + qty);
       await sql(`update match_feedback set qty = $2 where id = $1`, [before[0].id, nextQty]);
       added += qty;
       continue;
@@ -740,8 +773,8 @@ export async function addHostFeedbackEdges(sessionId: string, edges: MatchFeedba
       `insert into match_feedback (session_id, reporter, round, giver, receiver, kind, qty)
        values ($1, '__host__', $2, $3, $4, $5, $6)
        on conflict (session_id, reporter, round, giver, receiver, kind)
-       do update set qty = least(99, match_feedback.qty + excluded.qty)`,
-      [session.id, round, giver, receiver, kind, qty],
+       do update set qty = least($7::int, match_feedback.qty + excluded.qty)`,
+      [session.id, round, giver, receiver, kind, qty, qtyCap],
     );
     added += qty;
   }

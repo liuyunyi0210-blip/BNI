@@ -38,7 +38,7 @@ create table if not exists feedback_edges (
   round int not null,
   giver text not null,
   receiver text not null,
-  kind text not null check (kind in ('network', 'business')),
+  kind text not null check (kind in ('network', 'business', 'meet121')),
   created_at timestamptz not null default now()
 );
 
