@@ -1,9 +1,5 @@
 import { requireAdmin } from "../../../../../../../lib/auth";
-import {
-  getMatchSession,
-  listMatchFeedback,
-  referralFeedbackToCsv,
-} from "../../../../../../../lib/match-sessions";
+import { referralExportPayload } from "../../../../../../../lib/referral-export";
 import {
   appendRateCookie,
   rateIdentity,
@@ -54,20 +50,12 @@ export async function GET(
   }
 
   const { id } = await context.params;
-  const session = await getMatchSession(id);
-  if (!session) {
-    return Response.json({ error: "找不到這場媒合" }, { status: 404, headers: headersFor(identity) });
-  }
-
   const round = readRound(new URL(request.url));
-  const listed = await listMatchFeedback(id);
-  const csv = referralFeedbackToCsv(listed.edges, { round });
-  const safeTitle = session.title.replace(/[^\w\u4e00-\u9fff-]+/g, "-").slice(0, 40) || "session";
-  const suffix = round != null ? `-r${round}` : "";
+  const built = await referralExportPayload(id, round);
+  if ("error" in built) {
+    return Response.json({ error: built.error }, { status: built.status, headers: headersFor(identity) });
+  }
   const headers = headersFor(identity);
-  headers.set(
-    "content-disposition",
-    `attachment; filename="bni-referrals-${safeTitle}${suffix}.csv"`,
-  );
-  return new Response(csv, { status: 200, headers });
+  headers.set("content-disposition", `attachment; filename="${built.filename}"`);
+  return new Response(built.csv, { status: 200, headers });
 }

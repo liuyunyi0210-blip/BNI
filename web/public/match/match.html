@@ -3308,40 +3308,57 @@
       }
       if (action === "export-feedback") {
         const plan = loadPlan();
-        if (!plan || !plan.sessionId) {
-          statusMessage = "本場尚未建立同步場次，無法匯出";
-          render();
-          return;
+        const query = statsRound !== "all" ? "?round=" + encodeURIComponent(String(statsRound)) : "";
+        const urls = ["/api/match/sessions/current/feedback/export" + query];
+        if (plan && plan.sessionId) {
+          urls.unshift("/api/match/sessions/" + encodeURIComponent(plan.sessionId) + "/feedback/export" + query);
         }
-        let url = "/api/match/sessions/" + encodeURIComponent(plan.sessionId) + "/feedback/export";
-        if (statsRound !== "all") url += "?round=" + encodeURIComponent(String(statsRound));
-        fetch(url, { credentials: "same-origin" }).then(async function (res) {
-          if (res.status === 401 || res.status === 403) {
-            statusMessage = "請先主辦登入後再匯出";
-            render();
-            return;
+        (async function () {
+          let lastError = "匯出失敗";
+          for (let i = 0; i < urls.length; i += 1) {
+            try {
+              const res = await fetch(urls[i], { credentials: "same-origin" });
+              if (res.status === 401 || res.status === 403) {
+                statusMessage = "請先到 /host 用主辦密碼登入，再回到媒合台匯出";
+                render();
+                return;
+              }
+              if (res.status === 404 && i + 1 < urls.length) continue;
+              if (!res.ok) {
+                let msg = "";
+                const ct = res.headers.get("content-type") || "";
+                if (ct.indexOf("application/json") >= 0) {
+                  const data = await res.json().catch(function () { return {}; });
+                  msg = data && data.error ? data.error : "";
+                } else {
+                  const text = await res.text().catch(function () { return ""; });
+                  if (text && text.length < 240) msg = text;
+                }
+                lastError = msg || ("匯出失敗（" + res.status + "）");
+                if (i + 1 < urls.length) continue;
+                statusMessage = lastError;
+                render();
+                return;
+              }
+              const blob = await res.blob();
+              const disp = res.headers.get("content-disposition") || "";
+              const match = /filename="([^"]+)"/i.exec(disp);
+              const name = match ? match[1] : "bni-referrals.csv";
+              const link = document.createElement("a");
+              link.href = URL.createObjectURL(blob);
+              link.download = name;
+              link.click();
+              URL.revokeObjectURL(link.href);
+              statusMessage = "已下載引薦結果表";
+              render();
+              return;
+            } catch (error) {
+              lastError = "匯出時發生錯誤";
+            }
           }
-          if (!res.ok) {
-            const data = await res.json().catch(function () { return {}; });
-            statusMessage = (data && data.error) || "匯出失敗";
-            render();
-            return;
-          }
-          const blob = await res.blob();
-          const disp = res.headers.get("content-disposition") || "";
-          const match = /filename="([^"]+)"/i.exec(disp);
-          const name = match ? match[1] : "bni-referrals.csv";
-          const link = document.createElement("a");
-          link.href = URL.createObjectURL(blob);
-          link.download = name;
-          link.click();
-          URL.revokeObjectURL(link.href);
-          statusMessage = "已下載引薦結果表";
+          statusMessage = lastError;
           render();
-        }).catch(function () {
-          statusMessage = "匯出時發生錯誤";
-          render();
-        });
+        })();
         return;
       }
       if (action === "clear-feedback") {
