@@ -35,8 +35,8 @@ export default function HostHomePage() {
             </Link>
             <Link className="card card-interactive" href="/host/match">
               <p className="eyebrow">現場</p>
-              <h2 className="heading heading-sm">媒合設定</h2>
-              <p className="hint">設定每組人數／輪數；可打開目前已公佈的配對，或載入已報到名單。</p>
+              <h2 className="heading heading-sm">現場媒合</h2>
+              <p className="hint">名單載入、媒合結果、排行榜分頁操作；載入已報到名單或打開目前配對。</p>
             </Link>
           </div>
         </div>

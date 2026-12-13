@@ -73,6 +73,7 @@
     .steps { margin: 0; padding-left: 1.2em; }
     .steps li { margin: 4px 0; }
     .host-top { display: grid; gap: 12px; }
+    .host-match-nav { margin: 0 0 12px; flex-wrap: wrap; }
     .roster { display: flex; flex-direction: column; gap: 8px; }
     .person { padding: 12px; }
     .person-top { display: flex; justify-content: space-between; gap: 10px; align-items: flex-start; }
@@ -2304,11 +2305,53 @@
       return url;
     }
 
+    function hostPanelFromHash(hash) {
+      const text = String(hash || "");
+      if (text.indexOf("#host/stats") === 0 || text.indexOf("#host/rank") === 0) return "stats";
+      if (text.indexOf("#host/board") === 0 || text.indexOf("#host/results") === 0) return "board";
+      if (text.indexOf("#host/award") === 0) return "award";
+      if (text.indexOf("#host/project") === 0) return "project";
+      if (text.indexOf("#host/phone") === 0) return "phone";
+      if (text.indexOf("#host/setup") === 0 || text.indexOf("#host/roster") === 0) return "setup";
+      return "";
+    }
+
+    function hostHashForPanel(panel) {
+      if (panel === "stats" || panel === "award") return "#host/stats";
+      if (panel === "board" || panel === "phone" || panel === "preview") return "#host/board";
+      if (panel === "project") return "#host/project";
+      return "#host/setup";
+    }
+
+    function syncHostHash(panel) {
+      if (!location.hash.startsWith("#host")) return;
+      const next = hostHashForPanel(panel || hostPanel);
+      if (location.hash !== next) {
+        try { history.replaceState(null, "", next); } catch (error) { location.hash = next; }
+      }
+    }
+
+    function hostChromeNav(active) {
+      const items = [
+        { id: "setup", href: "#host/setup", label: "名單載入", back: "/host/match" },
+        { id: "board", href: "#host/board", label: "媒合結果", back: "/host/match/results" },
+        { id: "stats", href: "#host/stats", label: "排行榜", back: "/host/match/rankings" }
+      ];
+      const current = active === "award" ? "stats" : (active === "phone" || active === "preview" || active === "project" ? "board" : active);
+      const activeItem = items.find(function (item) { return item.id === current; }) || items[0];
+      return `<nav class="segmented host-match-nav" aria-label="媒合分頁">${items.map(function (item) {
+        return `<a class="segmented-item" href="${item.href}" aria-current="${current === item.id ? "page" : "false"}">${esc(item.label)}</a>`;
+      }).join("")}<a class="btn btn-quiet btn-sm" href="${activeItem.back}">回後台</a></nav>`;
+    }
+
     function parseAppHash() {
       const hash = location.hash || "";
       if (!hash || hash === "#") return { type: "home" };
       if (hash === "#member" || hash.startsWith("#member")) return { type: "member" };
-      if (hash === "#host" || hash.startsWith("#host")) return { type: "host" };
+      if (hash === "#host" || hash.startsWith("#host")) {
+        const panel = hostPanelFromHash(hash);
+        return { type: "host", panel: panel || "" };
+      }
       const body = hash.slice(1);
       if (body.startsWith("j=") || body.startsWith("f=") || body.startsWith("p=")) {
         const q = new URLSearchParams(body);
@@ -2724,15 +2767,18 @@
       }
     }
 
-    function renderHost() {
+    function renderHost(opts) {
       if (showChapter && !chapterRosterLoaded && !chapterRosterLoading) ensureChapterRoster();
       const roster = loadRoster();
       const plan = loadPlan();
       const stale = Boolean(plan && plan.fingerprint !== fingerprint(roster));
+      if (opts && opts.panel) hostPanel = opts.panel;
       if (!plan && hostPanel !== "setup") hostPanel = "setup";
+      syncHostHash(hostPanel);
       document.body.classList.toggle("projecting", hostPanel === "project");
       document.body.classList.toggle("awarding", hostPanel === "award");
       document.body.classList.toggle("focus-result", hostPanel === "preview");
+      const nav = hostChromeNav(hostPanel);
       if (hostPanel === "preview") {
         const person = roster.find(function (item) { return item.id === previewId; });
         const card = person && plan ? plan.cards[person.id] : null;
@@ -2743,21 +2789,30 @@
             const hashBody = resultUrl(card).split("#")[1] || "";
             shown = Match.decodePersonal(new URLSearchParams(hashBody).get("p") || "");
           } catch (error) { shown = card; }
-          paint(personalHtml(shown, true), "這是會員掃開後會看到的畫面。", "預覽會員手機。");
+          paint(`${nav}${personalHtml(shown, true)}`, "這是會員掃開後會看到的畫面。", "預覽會員手機。");
           return;
         }
       }
       if (hostPanel === "project" && plan) {
-        paint(projectHtml(plan, roster, stale), "組號就是桌號。宣布下一輪時，按下面的輪次。", "投影這一輪的組別。");
+        paint(`${nav}${projectHtml(plan, roster, stale)}`, "組號就是桌號。宣布下一輪時，按下面的輪次。", "投影這一輪的組別。");
         return;
       }
       if (hostPanel === "award") {
-        paint(awardHtml(plan, roster), "可再播一次，或回到人脈統計。", "人脈王頒獎。");
+        paint(`${nav}${awardHtml(plan, roster)}`, "可再播一次，或回到人脈統計。", "人脈王頒獎。");
         return;
       }
       if (hostPanel === "stats") {
         startFeedbackPoll();
-        paint(`${statusHtml()}${statsHtml(plan, roster)}`, "會員在組別頁填數量後會自動同步到這裡。", "人脈與商機引薦統計。");
+        paint(`${nav}${statusHtml()}${statsHtml(plan, roster)}`, "會員在組別頁填數量後會自動同步到這裡。", "人脈與商機引薦統計。");
+        return;
+      }
+      if (hostPanel === "board" || hostPanel === "phone") {
+        stopFeedbackPoll();
+        if (!plan) {
+          paint(`${nav}${statusHtml()}<section class="card"><h2 class="heading heading-sm">還沒有媒合結果</h2><p class="hint">請先到「名單載入」載入已報到名單並開始媒合。</p><div class="actions"><button class="btn btn-primary" type="button" data-action="panel" data-panel="setup">去名單載入</button></div></section>`, "先完成媒合再開結果頁。", "尚無分組結果。");
+          return;
+        }
+        paint(`${nav}${statusHtml()}${resultHtml(plan, roster, stale)}`, "可直接調整單一輪次座位；引薦統計請切到排行榜。", "媒合結果。");
         return;
       }
       stopFeedbackPoll();
@@ -2769,7 +2824,7 @@
         rounds: rounds,
         modes: Match.normalizeModes(plan && plan.modes ? plan.modes : (preset && preset.modes), rounds)
       };
-      paint(`${statusHtml()}<div class="host-top">${rosterHtml(roster)}${settingsHtml(roster, settings, plan, stale)}</div>${plan ? resultHtml(plan, roster, stale) : ""}`, "會員用登錄資料的那支手機打開前台，就會看到組別。引薦數量會自動同步到主持統計。", `主持名單 ${roster.length} 人。`);
+      paint(`${nav}${statusHtml()}<div class="host-top">${rosterHtml(roster)}${settingsHtml(roster, settings, plan, stale)}</div>${plan ? `<p class="hint">已有分組結果。請切到「媒合結果」查看或調整座位；「排行榜」看引薦統計。</p><div class="actions"><button class="btn btn-primary" type="button" data-action="panel" data-panel="board">打開媒合結果</button><button class="btn" type="button" data-action="panel" data-panel="stats">打開排行榜</button></div>` : ""}`, "會員用登錄資料的那支手機打開前台，就會看到組別。引薦數量會自動同步到主持統計。", `主持名單 ${roster.length} 人。`);
     }
 
     function rosterHtml(roster) {
@@ -3424,7 +3479,7 @@
       if (parsed.type === "feedback") return renderFeedbackIngest(parsed.payload);
       if (parsed.type === "personal") return renderPersonal(parsed.payload, false, parsed.sessionId, parsed.memberClaim);
       if (parsed.type === "member") return renderMember();
-      if (parsed.type === "host") return renderHost();
+      if (parsed.type === "host") return renderHost({ panel: parsed.panel || "" });
       stopFeedbackPoll();
       renderHome();
     }
@@ -3666,6 +3721,7 @@
       if (action === "panel") {
         hostPanel = btn.dataset.panel || "setup";
         pendingMatch = false;
+        syncHostHash(hostPanel);
         render();
         return;
       }
@@ -4080,10 +4136,18 @@
     setInterval(pullDeviceGroup, 8000);
     pullDeviceGroup();
     try {
+      const openPanel = clean(sessionStorage.getItem("bni-match-open-panel") || "");
+      if (openPanel) sessionStorage.removeItem("bni-match-open-panel");
       if (sessionStorage.getItem("bni-match-open-board") === "1") {
         sessionStorage.removeItem("bni-match-open-board");
-        if (loadPlan()) hostPanel = "board";
+        if (!openPanel) hostPanel = loadPlan() ? "board" : "setup";
       }
+      const preferred = openPanel || hostPanelFromHash(location.hash || "") || hostPanel;
+      if (preferred === "setup" || preferred === "board" || preferred === "stats" || preferred === "award" || preferred === "project" || preferred === "phone") {
+        hostPanel = preferred;
+      }
+      if (hostPanel !== "setup" && !loadPlan()) hostPanel = "setup";
+      syncHostHash(hostPanel);
     } catch (error) {}
     render();
   </script>
