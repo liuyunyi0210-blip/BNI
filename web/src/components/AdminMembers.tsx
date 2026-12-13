@@ -20,6 +20,7 @@ type Member = {
   email: string;
   notes: string;
   registered: boolean;
+  checked_in?: boolean;
   active: boolean;
 };
 
@@ -47,11 +48,14 @@ export function AdminMembers() {
   const [error, setError] = useState("");
   const [q, setQ] = useState("");
   const [registeredOnly, setRegisteredOnly] = useState(false);
+  const [checkedInOnly, setCheckedInOnly] = useState(false);
+  const [checkBusy, setCheckBusy] = useState<number | null>(null);
 
   const load = useCallback(async () => {
     const params = new URLSearchParams();
     if (q.trim()) params.set("q", q.trim());
     if (registeredOnly) params.set("registered", "1");
+    if (checkedInOnly) params.set("checked_in", "1");
     params.set("admin", "1");
     const res = await fetch(`/api/members?${params.toString()}`, { credentials: "same-origin" });
     if (!res.ok) {
@@ -61,7 +65,7 @@ export function AdminMembers() {
     }
     const data = await res.json();
     setMembers(data.members || []);
-  }, [q, registeredOnly]);
+  }, [q, registeredOnly, checkedInOnly]);
 
   useEffect(() => {
     load().catch((err: Error) => setError(err.message));
@@ -120,6 +124,37 @@ export function AdminMembers() {
       notes: member.notes || "",
       registered: Boolean(member.registered),
     });
+  }
+
+  async function toggleCheckIn(member: Member, checkedIn: boolean) {
+    setError("");
+    setStatus("");
+    setCheckBusy(member.id);
+    setMembers((prev) => prev.map((row) => (row.id === member.id ? { ...row, checked_in: checkedIn } : row)));
+    try {
+      const res = await fetch("/api/match/checkins", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ name: member.name, chapter: member.chapter, checkedIn }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setMembers((prev) =>
+          prev.map((row) => (row.id === member.id ? { ...row, checked_in: member.checked_in } : row)),
+        );
+        setError(data.error || "報到沒有寫入");
+        return;
+      }
+      setStatus(checkedIn ? `${member.name} 已現場報到` : `已取消 ${member.name} 的現場報到`);
+    } catch {
+      setMembers((prev) =>
+        prev.map((row) => (row.id === member.id ? { ...row, checked_in: member.checked_in } : row)),
+      );
+      setError("報到沒有寫入");
+    } finally {
+      setCheckBusy(null);
+    }
   }
 
   async function removeMember(member: Member) {
@@ -234,7 +269,7 @@ export function AdminMembers() {
               checked={form.registered}
               onChange={(e) => setForm({ ...form, registered: e.target.checked })}
             />
-            已報名，要進媒合
+            已報名（網路預先填寫，不等於現場報到）
           </label>
           <label className="field" style={{ gridColumn: "1 / -1" }}>
             備註
@@ -287,7 +322,10 @@ export function AdminMembers() {
         <div className="actions" style={{ justifyContent: "space-between", marginBottom: 8 }}>
           <h2 className="heading heading-sm">
             會員列表（{members.length}）
-            <span className="meta">已報名 {members.filter((member) => member.registered).length} 人會進媒合</span>
+            <span className="meta">
+              已報名 {members.filter((member) => member.registered).length} 人 · 已報到{" "}
+              {members.filter((member) => member.checked_in).length} 人會進這一場媒合
+            </span>
           </h2>
           <label className="check">
             <input
@@ -297,6 +335,15 @@ export function AdminMembers() {
               onChange={(e) => setRegisteredOnly(e.target.checked)}
             />
             只看已報名
+          </label>
+          <label className="check">
+            <input
+              className="checkbox"
+              type="checkbox"
+              checked={checkedInOnly}
+              onChange={(e) => setCheckedInOnly(e.target.checked)}
+            />
+            只看已報到
           </label>
           <label className="field" style={{ margin: 0, minWidth: 220 }}>
             搜尋
@@ -320,6 +367,17 @@ export function AdminMembers() {
                   <td className="table-cell table-primary">
                     <strong>{member.name}</strong>
                     {member.registered ? <span className="badge badge-outline">已報名</span> : null}
+                    {member.checked_in ? <span className="badge badge-success">已報到</span> : null}
+                    <label className="check">
+                      <input
+                        className="checkbox"
+                        type="checkbox"
+                        checked={Boolean(member.checked_in)}
+                        disabled={checkBusy === member.id}
+                        onChange={(e) => toggleCheckIn(member, e.target.checked)}
+                      />
+                      現場報到
+                    </label>
                   </td>
                   <td className="table-cell">
                     {member.chapter || "—"}

@@ -10,7 +10,7 @@ export default function HostMatchPage() {
         <div>
           <p className="eyebrow brand-mark">BNI · 主辦</p>
           <h1 className="heading heading-xl">媒合設定</h1>
-          <p className="lead lead-sm sub">目前自動帶入開啟中的場次；只帶已報名的人進現場分組。</p>
+          <p className="lead lead-sm sub">目前自動帶入開啟中的場次；只帶現場已報到的人進分組。網路已報名但還沒報到的人不會進去。</p>
         </div>
         <HostNav current="match" />
       </header>
