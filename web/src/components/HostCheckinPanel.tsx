@@ -31,6 +31,21 @@ export function HostCheckinPanel() {
   const [view, setView] = useState<"all" | "waiting" | "in">("all");
   const [error, setError] = useState("");
   const [busyKey, setBusyKey] = useState("");
+  const [bindCodes, setBindCodes] = useState<Record<string, string>>({});
+
+  const loadBindCodes = useCallback(async () => {
+    const res = await fetch("/api/match/person-bind-codes", { credentials: "same-origin" });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) return;
+    const map: Record<string, string> = {};
+    const people = Array.isArray(data.people) ? data.people : [];
+    for (const row of people) {
+      if (!row || typeof row.name !== "string" || typeof row.bindCode !== "string") continue;
+      const chapter = typeof row.chapter === "string" ? row.chapter : "";
+      map[`${row.name}\n${chapter}`] = row.bindCode;
+    }
+    setBindCodes(map);
+  }, []);
 
   const load = useCallback(async () => {
     const params = new URLSearchParams({ admin: "1" });
@@ -49,7 +64,8 @@ export function HostCheckinPanel() {
     setPeople(Array.isArray(membersData.members) ? membersData.members : []);
     const eventsData = await eventsRes.json().catch(() => ({}));
     if (eventsRes.ok) setEvent(eventsData.open || null);
-  }, [includeUnregistered]);
+    await loadBindCodes();
+  }, [includeUnregistered, loadBindCodes]);
 
   useEffect(() => {
     load().catch((err: Error) => setError(err.message));
@@ -104,6 +120,17 @@ export function HostCheckinPanel() {
         return;
       }
       if (data.event) setEvent(data.event);
+      if (checkedIn && typeof data.personalBindCode === "string" && data.personalBindCode) {
+        setBindCodes((prev) => ({ ...prev, [key]: data.personalBindCode }));
+      }
+      if (!checkedIn) {
+        setBindCodes((prev) => {
+          const next = { ...prev };
+          delete next[key];
+          return next;
+        });
+      }
+      void loadBindCodes();
     } catch {
       setPeople((prev) =>
         prev.map((row) => (personKey(row) === key ? { ...row, checked_in: person.checked_in } : row)),
@@ -119,7 +146,7 @@ export function HostCheckinPanel() {
       <p className="eyebrow">現場</p>
       <h2 className="heading heading-sm">現場報到</h2>
       <p className="hint">
-        網路預先填寫是「已報名」，人到現場才在這裡勾「報到」。媒合只會帶這一場已報到的人；沒來的已報名不會進組。
+        網路預先填寫是「已報名」，人到現場才在這裡勾「報到」。勾選後會產生該人的專屬綁定碼，請口頭告知本人，讓他們在首頁用手機綁定看組別。媒合只會帶已報到的人。
         {event ? (
           <>
             {" "}
@@ -196,6 +223,11 @@ export function HostCheckinPanel() {
                   </span>
                   {person.registered ? <span className="badge badge-outline">已報名</span> : <span className="badge">未報名</span>}
                   {person.checked_in ? <span className="badge badge-success">已報到</span> : <span className="badge">未報到</span>}
+                  {person.checked_in && bindCodes[key] ? (
+                    <span className="badge badge-outline" style={{ fontFamily: "ui-monospace, monospace", letterSpacing: "0.08em" }}>
+                      綁定碼 {bindCodes[key]}
+                    </span>
+                  ) : null}
                 </label>
               </li>
             );
