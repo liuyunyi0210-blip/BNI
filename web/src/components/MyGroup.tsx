@@ -50,6 +50,8 @@ const EMPTY_FLAGS: Flags = {
   recvBusiness: 0,
 };
 
+const QTY_CHOICES = [0, 1, 2, 3, 4, 5] as const;
+
 function readQty(value: unknown): number {
   if (value === true || value === "1") return 1;
   if (value === false || value === "" || value == null) return 0;
@@ -343,7 +345,7 @@ export function MyGroup() {
     }, 450);
   }
 
-  function setQty(mateName: string, field: keyof Flags, raw: string) {
+  function setQty(mateName: string, field: keyof Flags, raw: number) {
     if (!card) return;
     const key = feedbackKey(card.name, roundIndex);
     const saved = { ...roundFlags(feedback, card.name, roundIndex) };
@@ -401,12 +403,12 @@ export function MyGroup() {
   const saved = roundFlags(feedback, card.name, index);
   const hasDevice = Boolean(deviceToken());
   const syncHint = hasDevice
-    ? "填數量後會用這支手機自動同步給主持"
+    ? "點選數量後會用這支手機自動同步給主持"
     : !card.sessionId
       ? "這張組別沒有同步場次，請主持重新媒合"
       : card.memberToken
-        ? "填數量後會自動同步"
-        : "請用這支手機先送出媒合資料，填寫後才會同步給主持";
+        ? "點選數量後會自動同步"
+        : "請用這支手機先送出媒合資料，點選後才會同步給主持";
 
   const isLeader = Boolean(round.leader && round.leader === card.name);
 
@@ -487,7 +489,7 @@ export function MyGroup() {
           <div className="group-section-head">
             <h2 className="heading heading-sm">這一輪的引薦回饋</h2>
           </div>
-          <p className="hint">對同組的人填數量即可，沒有就留 0。可填多筆；填完會用這支手機自動同步給主持。</p>
+          <p className="hint">對同組的人點 0 到 5，沒有就點 0。可填多筆；點完會用這支手機自動同步給主持。</p>
           <div className="feedback-list">
             {round.mates.map((mate) => {
               const row = saved[mate.name] || EMPTY_FLAGS;
@@ -508,20 +510,25 @@ export function MyGroup() {
                         ["recvBusiness", "我有收到商機引薦"],
                       ] as const
                     ).map(([field, label]) => (
-                      <label className="feedback-qty" key={field}>
+                      <div className="feedback-qty" key={field}>
                         <span>{label}</span>
-                        <input
-                          className="input input-qty"
-                          type="number"
-                          inputMode="numeric"
-                          min={0}
-                          max={99}
-                          step={1}
-                          value={row[field]}
-                          aria-label={`${mate.name} ${label}數量`}
-                          onChange={(event) => setQty(mate.name, field, event.target.value)}
-                        />
-                      </label>
+                        <div className="qty-picks" role="group" aria-label={`${mate.name} ${label}數量`}>
+                          {QTY_CHOICES.map((qty) => {
+                            const selected = row[field] === qty;
+                            return (
+                              <button
+                                key={qty}
+                                className={selected ? "btn btn-primary btn-sm" : "btn btn-sm"}
+                                type="button"
+                                aria-pressed={selected}
+                                onClick={() => setQty(mate.name, field, qty)}
+                              >
+                                {qty}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
                     ))}
                   </div>
                 </div>

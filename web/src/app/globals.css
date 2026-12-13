@@ -351,18 +351,22 @@ p { margin: 0; }
 
 .feedback-qty {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 4.5rem;
-  gap: 8px;
-  align-items: center;
+  gap: 6px;
   font-size: 13px;
   font-weight: 500;
 }
 
-.feedback-qty .input-qty {
-  width: 4.5rem;
-  min-height: 36px;
-  padding: 6px 8px;
-  text-align: center;
+.qty-picks {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.qty-picks .btn {
+  width: 100%;
+  min-width: 0;
+  min-height: 40px;
+  padding-inline: 0;
 }
 
 .sync-status.is-ok { color: var(--app-accent); font-weight: 600; }
