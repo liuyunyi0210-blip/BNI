@@ -20,6 +20,9 @@ export type Member = {
   updated_at: string;
 };
 
+/** 名單列額外帶目前開啟場次的現場報到。網路已報名是 registered，兩者分開。 */
+export type RosterMember = Member & { checked_in: boolean };
+
 export type PublicMember = Pick<
   Member,
   "id" | "name" | "chapter" | "role" | "company" | "industry" | "chain" | "have" | "want"
@@ -77,11 +80,13 @@ function memberWhere(opts: {
   chapter?: string;
   includeInactive?: boolean;
   registeredOnly?: boolean;
+  checkedInOnly?: boolean;
 }): { where: string[]; params: unknown[] } {
   const params: unknown[] = [];
   const where: string[] = [];
   if (!opts.includeInactive) where.push("active = true");
   if (opts.registeredOnly) where.push("registered = true");
+  if (opts.checkedInOnly) where.push("checked_in = true");
   if (opts.chapter) {
     params.push(opts.chapter);
     where.push(`chapter = $${params.length}`);
@@ -96,27 +101,46 @@ function memberWhere(opts: {
   return { where, params };
 }
 
+/** 與 event_checkins 寫入時的姓名／分會鍵相同：收空白、轉小寫。 */
+function checkedInExpr(alias: string): string {
+  const nameKey = `lower(regexp_replace(btrim(${alias}.name), '\\s+', ' ', 'g'))`;
+  const chapterKey = `lower(regexp_replace(regexp_replace(btrim(${alias}.chapter), '分會$', ''), '\\s+', ' ', 'g'))`;
+  return `exists (
+      select 1 from event_checkins c
+      where c.event_id = (select id from open_event)
+        and c.name_key = ${nameKey}
+        and c.chapter_key = ${chapterKey}
+    )`;
+}
+
 /**
  * 正式名單，再加上還沒寫進 members、仍在待審的訪客。
- * 訪客送出一律進待審；公開型錄與媒合刻意立刻帶入 pending（不必等核准就能參與），
+ * 訪客送出一律進待審；公開型錄與報到名單會立刻帶入 pending（不必等核准就能出現），
  * 正式 members 列仍需主辦核准。已在名單上的人，待審更新不會蓋掉正式資料。待審列用負的 id。
+ * checked_in 只看目前開啟的場次，跟 registered（網路已報名）分開。
  */
 function rosterQuery(opts: {
   q?: string;
   chapter?: string;
   includeInactive?: boolean;
   registeredOnly?: boolean;
+  checkedInOnly?: boolean;
 }, columns: string): { sqlText: string; params: unknown[] } {
   const { where, params } = memberWhere(opts);
-  const sqlText = `with official as (
+  const sqlText = `with open_event as (
+      select id from match_events where status = 'open' order by event_date desc, id desc limit 1
+    ),
+    official as (
       select m.id, m.name, m.chapter, m.role, m.company, m.industry, m.chain, m.have, m.want,
-             m.phone, m.email, m.notes, m.registered, m.active, m.created_at, m.updated_at
+             m.phone, m.email, m.notes, m.registered, m.active, m.created_at, m.updated_at,
+             ${checkedInExpr("m")} as checked_in
       from members m
     ),
     pending_only as (
       select -s.id as id, s.name, s.chapter, s.role, s.company, s.industry, s.chain, s.have, s.want,
              ''::text as phone, ''::text as email, '待審'::text as notes, true as registered, true as active,
-             s.created_at, s.created_at as updated_at
+             s.created_at, s.created_at as updated_at,
+             ${checkedInExpr("s")} as checked_in
       from member_submissions s
       where s.status = 'pending'
         and not exists (
@@ -140,9 +164,10 @@ export async function listMembers(opts: {
   chapter?: string;
   includeInactive?: boolean;
   registeredOnly?: boolean;
-} = {}): Promise<Member[]> {
+  checkedInOnly?: boolean;
+} = {}): Promise<RosterMember[]> {
   const { sqlText, params } = rosterQuery(opts, "*");
-  return sql<Member>(sqlText, params);
+  return sql<RosterMember>(sqlText, params);
 }
 
 export async function countMembersByChapter(): Promise<{ chapter: string; count: number }[]> {
@@ -251,7 +276,7 @@ export async function updateMember(
   }
 }
 
-/** 訪客送出表單即視為已報名，之後才會被帶進媒合。 */
+/** 訪客送出表單即視為網路已報名。現場報到另記在場次上，媒合只帶已報到的人。 */
 export async function markMemberRegistered(name: string, chapter: string): Promise<void> {
   const who = name.trim();
   if (!who) return;

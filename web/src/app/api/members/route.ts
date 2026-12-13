@@ -26,7 +26,8 @@ export async function GET(request: Request) {
     const q = url.searchParams.get("q") || undefined;
     const chapter = url.searchParams.get("chapter") || undefined;
     const registeredOnly = url.searchParams.get("registered") === "1";
-    const rows = await listMembers({ q, chapter, includeInactive: false, registeredOnly });
+    const checkedInOnly = url.searchParams.get("checked_in") === "1";
+    const rows = await listMembers({ q, chapter, includeInactive: false, registeredOnly, checkedInOnly });
     return Response.json(
       { members: rows, sample: !process.env.DATABASE_URL },
       { headers: { "cache-control": "private, no-store" } },

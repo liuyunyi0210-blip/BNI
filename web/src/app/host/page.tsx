@@ -28,10 +28,15 @@ export default function HostHomePage() {
               <h2 className="heading heading-sm">匯入名單</h2>
               <p className="hint">上傳 CSV 批次匯入。</p>
             </Link>
+            <Link className="card card-interactive" href="/host/checkin">
+              <p className="eyebrow">現場</p>
+              <h2 className="heading heading-sm">現場報到</h2>
+              <p className="hint">網路已報名的人到場後在這裡勾選。沒報到不會進媒合。</p>
+            </Link>
             <Link className="card card-interactive" href="/host/match">
               <p className="eyebrow">現場</p>
               <h2 className="heading heading-sm">媒合設定</h2>
-              <p className="hint">設定每組人數／輪數，載入名單打開媒合台。</p>
+              <p className="hint">設定每組人數／輪數，載入已報到的人打開媒合台。</p>
             </Link>
           </div>
         </div>
