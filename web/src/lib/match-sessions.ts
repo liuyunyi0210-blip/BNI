@@ -461,6 +461,115 @@ async function nameForDeviceToken(
   return { name, full };
 }
 
+function shortNameEquals(a: string, b: string): boolean {
+  return clean(a, 20).toLowerCase() === clean(b, 20).toLowerCase();
+}
+
+/**
+ * 測試模式：輸入本場名單（或已登錄會員）姓名，把新的 editToken 綁到這支手機。
+ * 會輪換既有申請的憑證，讓換機／現場手機也能回填人脈，不必再填完整登錄表。
+ */
+export async function bindDeviceByRosterName(
+  rawName: string,
+): Promise<{ ok: true; editToken: string; name: string } | { error: string }> {
+  const typed = clean(rawName, 40);
+  const short = clean(typed, 20);
+  if (!short) return { error: "請輸入姓名" };
+  if (short.length < 2) return { error: "姓名至少兩個字" };
+
+  const event = await ensureDefaultOpenEvent();
+
+  const sessions = await sql<{ id: string; roster_json: unknown }>(
+    `select id, roster_json
+     from match_sessions
+     where event_id = $1
+     order by created_at desc
+     limit 1`,
+    [event.id],
+  );
+
+  let rosterName = "";
+  if (sessions[0]) {
+    const hit = parseRoster(sessions[0].roster_json).find((name) => shortNameEquals(name, short));
+    if (hit) rosterName = hit;
+  }
+
+  if (!rosterName) {
+    const members = await sql<{ name: string }>(
+      `select name from members
+       where active = true and registered = true
+       order by updated_at desc
+       limit 500`,
+    );
+    const hits = members.filter((row) => shortNameEquals(row.name, short));
+    if (!hits.length) {
+      return { error: "目前場次名單找不到這個姓名，請確認後再試" };
+    }
+    rosterName = clean(hits[0].name, 20);
+  }
+
+  const submissions = await sql<{ id: number; name: string }>(
+    `select id, name from member_submissions
+     where status in ('pending', 'approved')
+     order by created_at desc
+     limit 500`,
+  );
+  const existing = submissions.find((row) => shortNameEquals(row.name, rosterName));
+  const editToken = randomBytes(24).toString("hex");
+
+  if (existing) {
+    await sql(`update member_submissions set edit_token = $2 where id = $1`, [
+      existing.id,
+      editToken,
+    ]);
+    return { ok: true, editToken, name: clean(existing.name, 40) };
+  }
+
+  const pendingCount = await sql<{ count: string }>(
+    `select count(*)::text as count from member_submissions where status = 'pending'`,
+  );
+  if (Number(pendingCount[0]?.count || 0) >= 50) {
+    return { error: "待審申請過多，請稍後再試或洽主辦" };
+  }
+
+  const memberRows = await sql<{
+    name: string;
+    chapter: string;
+    role: string;
+    company: string;
+    industry: string;
+    chain: string;
+    have: string;
+    want: string;
+  }>(
+    `select name, chapter, role, company, industry, chain, have, want
+     from members
+     where active = true
+     order by registered desc, updated_at desc
+     limit 500`,
+  );
+  const member = memberRows.find((row) => shortNameEquals(row.name, rosterName));
+  const fullName = clean(member?.name || typed || rosterName, 40);
+  const rows = await sql<{ name: string }>(
+    `insert into member_submissions
+      (name, chapter, role, company, industry, chain, have, want, status, edit_token)
+     values ($1,$2,$3,$4,$5,$6,$7,$8,'pending',$9)
+     returning name`,
+    [
+      fullName,
+      clean(member?.chapter, 40),
+      clean(member?.role, 40),
+      clean(member?.company, 80),
+      clean(member?.industry, 80),
+      clean(member?.chain, 80),
+      clean(member?.have, 200),
+      clean(member?.want, 200),
+      editToken,
+    ],
+  );
+  return { ok: true, editToken, name: clean(rows[0]?.name || fullName, 40) };
+}
+
 /**
  * 目前開啟場次裡，最新一場媒合對應這支手機的組別。
  * 人不在這一場時回 waiting，不把舊場或已關閉場次的組別再送出來。

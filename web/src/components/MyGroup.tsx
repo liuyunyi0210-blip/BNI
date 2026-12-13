@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { FormEvent, useEffect, useRef, useState } from "react";
 import { MySettlement } from "./MySettlement";
 
 const CARD_KEY = "bni-match-card-v1";
@@ -216,7 +216,11 @@ export function MyGroup() {
   const [waitingName, setWaitingName] = useState("");
   const [eventTitle, setEventTitle] = useState("");
   const [panel, setPanel] = useState<"group" | "settlement">("group");
+  const [bindName, setBindName] = useState("");
+  const [bindBusy, setBindBusy] = useState(false);
+  const [bindError, setBindError] = useState("");
   const syncTimer = useRef<number | null>(null);
+  const pullGroupRef = useRef<(() => Promise<void>) | null>(null);
 
   useEffect(() => {
     setCard(loadCard());
@@ -282,11 +286,13 @@ export function MyGroup() {
         setCard(parsed);
         setDeviceState("ready");
         setWaitingName("");
+        setBindError("");
       } catch {
         /* 下一輪再試 */
       }
     }
 
+    pullGroupRef.current = pullGroup;
     void pullGroup();
     const poll = window.setInterval(() => {
       void pullGroup();
@@ -303,12 +309,88 @@ export function MyGroup() {
     document.addEventListener("visibilitychange", onVisible);
     return () => {
       stopped = true;
+      pullGroupRef.current = null;
       window.clearInterval(poll);
       window.removeEventListener("storage", onStorage);
       document.removeEventListener("visibilitychange", onVisible);
       if (syncTimer.current) window.clearTimeout(syncTimer.current);
     };
   }, []);
+
+  async function bindByName(event: FormEvent) {
+    event.preventDefault();
+    const name = clean(bindName);
+    if (!name) {
+      setBindError("請輸入姓名");
+      return;
+    }
+    setBindBusy(true);
+    setBindError("");
+    try {
+      const res = await fetch("/api/match/bind", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ name }),
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        error?: string;
+        editToken?: string;
+        name?: string;
+      };
+      if (!res.ok || !data.editToken) {
+        setBindError(data.error || "綁定失敗，請稍後再試");
+        return;
+      }
+      localStorage.setItem(DEVICE_KEY, data.editToken);
+      setWaitingName(clean(data.name) || name);
+      setBindName("");
+      await pullGroupRef.current?.();
+    } catch {
+      setBindError("網路異常，請稍後再試");
+    } finally {
+      setBindBusy(false);
+    }
+  }
+
+  function bindPanel(title: string, hint: string) {
+    return (
+      <section className="card my-group" aria-label="這支手機的組別">
+        <p className="eyebrow">測試模式 · 綁定這支手機</p>
+        <p className="heading heading-sm" style={{ margin: "4px 0 0" }}>
+          {title}
+        </p>
+        <p className="hint">{hint}</p>
+        <form className="stack" onSubmit={bindByName} style={{ marginTop: 12, display: "grid", gap: 10 }}>
+          <label className="field">
+            <span className="hint">名單上的姓名</span>
+            <input
+              name="bindName"
+              autoComplete="name"
+              inputMode="text"
+              value={bindName}
+              disabled={bindBusy}
+              onChange={(e) => {
+                setBindName(e.target.value);
+                if (bindError) setBindError("");
+              }}
+              placeholder="例如：王小明"
+              required
+            />
+          </label>
+          {bindError ? <p className="hint" role="alert">{bindError}</p> : null}
+          <div className="actions">
+            <button className="btn btn-primary" type="submit" disabled={bindBusy}>
+              {bindBusy ? "綁定中…" : "綁定並看組別"}
+            </button>
+            <Link className="btn" href="/register">
+              改填完整登錄
+            </Link>
+          </div>
+        </form>
+      </section>
+    );
+  }
 
   function scheduleSync(nextCard: Card, nextBag: FeedbackBag) {
     if (syncTimer.current) window.clearTimeout(syncTimer.current);
@@ -380,11 +462,15 @@ export function MyGroup() {
     );
   }
   if (!card && deviceState === "invalid") {
-    return (
-      <section className="card my-group" aria-label="這支手機的組別">
-        <p className="eyebrow">這支手機的組別</p>
-        <p className="hint">這支手機的登錄憑證已失效。請重新送出媒合資料，組別才會出現在這支手機。</p>
-      </section>
+    return bindPanel(
+      "憑證已失效",
+      "輸入名單上的姓名，重新綁定這支手機後就能看組別、回填人脈。綁定後原裝置上的憑證會失效。",
+    );
+  }
+  if (!card && (deviceState === "missing" || deviceState === "unknown")) {
+    return bindPanel(
+      "輸入姓名綁定裝置",
+      "現場測試模式：不必先在這支手機填完整登錄。輸入本場名單上的姓名即可綁定，之後就能看組別並回填人脈。",
     );
   }
   if (!card) return null;
