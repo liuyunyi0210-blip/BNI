@@ -150,7 +150,7 @@ export async function submitGuestProfile(
       const editToken = newEditToken();
       const updated = await updatePendingSubmission(owned[0].id, normalized, editToken);
       if ("error" in updated) return updated;
-      // 訪客送出一律留待審：型錄／媒合仍會立刻帶入 pending；正式會員需主辦核准。
+      // 訪客送出一律留待審：型錄與報到名單會立刻帶入 pending；正式會員需主辦核准。現場分組仍要報到。
       await markMemberRegistered(updated.name, updated.chapter || "");
       return {
         ok: true,

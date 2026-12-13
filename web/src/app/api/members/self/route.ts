@@ -22,7 +22,7 @@ function headersFor(identity: ReturnType<typeof rateIdentity>) {
   return headers;
 }
 
-/** 訪客送出媒合資料：一律進待審。型錄／媒合會立刻帶入；寫入正式會員需主辦核准。 */
+/** 訪客送出媒合資料：一律進待審，並記為已報名。型錄與報到名單會立刻帶入；寫入正式會員需主辦核准。現場分組要另外報到。 */
 export async function POST(request: Request) {
   const identity = rateIdentity(request);
 
@@ -82,9 +82,9 @@ export async function POST(request: Request) {
   if (updatesExisting) {
     message = "已送出更新。這個人原本就在名單裡，請主辦核准後才會改正式資料。";
   } else if (result.replacedPending) {
-    message = "已更新。型錄與媒合名單會立刻看到，不必等核准。";
+    message = "已更新，並記為已報名。型錄會立刻看到。現場分組要等主辦報到後才會帶入。";
   } else {
-    message = "已送出。型錄與媒合名單會立刻看到，不必等核准。";
+    message = "已送出，並記為已報名。型錄會立刻看到。現場分組要等主辦報到後才會帶入。";
   }
 
   return Response.json(

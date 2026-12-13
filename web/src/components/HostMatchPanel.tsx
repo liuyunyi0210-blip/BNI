@@ -60,7 +60,7 @@ export function HostMatchPanel() {
     setError("");
     setStatus("");
     try {
-      const res = await fetch("/api/members?admin=1&registered=1", { credentials: "same-origin" });
+      const res = await fetch("/api/members?admin=1&checked_in=1", { credentials: "same-origin" });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         setError(data.error || (res.status === 401 ? "請先主辦登入" : "讀取名單失敗"));
@@ -68,7 +68,7 @@ export function HostMatchPanel() {
       }
       const members = (data.members || []) as Member[];
       if (members.length < 2) {
-        setError("已報名的人還不到兩位，無法媒合。請先請會員填表，或在會員管理勾選已報名。");
+        setError("已報到的人還不到兩位，無法媒合。請先到現場報到勾選到場的人。");
         return;
       }
       const roster = members.map((m) => ({
@@ -96,7 +96,7 @@ export function HostMatchPanel() {
         "bni-match-host-settings-v1",
         JSON.stringify({ groupSize, rounds, modes: modeRows, at: Date.now() }),
       );
-      setStatus(`已帶入 ${roster.length} 位已報名的人，正在打開媒合台…`);
+      setStatus(`已帶入 ${roster.length} 位已報到的人，正在打開媒合台…`);
       window.location.href = `/match/match.html#host`;
     } catch {
       setError("無法載入名單");
@@ -156,7 +156,7 @@ export function HostMatchPanel() {
       <p className="eyebrow">媒合設定</p>
       <h2 className="heading heading-sm">現場分組</h2>
       <p className="hint">
-        會寫進目前開啟的場次。只會把已報名的人帶進媒合；預載名單裡沒填表的人不會進去。每輪可選資源媒合／產業鏈／同客群。開始媒合後，會員用登錄資料的那支手機打開前台，就會看到自己的組別。
+        會寫進目前開啟的場次。只會把這一場已報到的人帶進媒合；網路預先填寫的已報名，還要在現場報到勾過才算到。每輪可選資源媒合／產業鏈／同客群。開始媒合後，會員用登錄資料的那支手機打開前台，就會看到自己的組別。
       </p>
       {status ? <p className="alert alert-success">{status}</p> : null}
       {error ? <p className="alert alert-danger">{error}</p> : null}
@@ -198,8 +198,11 @@ export function HostMatchPanel() {
       </div>
       <div className="actions">
         <button className="btn btn-primary" type="button" disabled={busy || clearBusy} onClick={loadRosterAndOpen}>
-          {busy ? "準備中…" : "載入已報名並打開媒合台"}
+          {busy ? "準備中…" : "載入已報到並打開媒合台"}
         </button>
+        <a className="btn" href="/host/checkin">
+          先做現場報到
+        </a>
         <a className="btn" href="/match/match.html#host">
           只打開媒合台（用本機既有名單）
         </a>
