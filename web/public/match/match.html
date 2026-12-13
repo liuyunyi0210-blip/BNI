@@ -129,6 +129,24 @@
       font-size: 13px;
       font-weight: 500;
     }
+    .feedback-qty-label {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px 8px;
+      align-items: center;
+    }
+    .qty-unit-tag {
+      display: inline-flex;
+      align-items: center;
+      padding: 1px 7px;
+      border-radius: 999px;
+      border: 1px solid color-mix(in srgb, var(--app-accent) 22%, var(--color-line-divider, #e5e5e5));
+      background: color-mix(in srgb, var(--app-accent-soft, #f4e9e6) 70%, #fff);
+      color: var(--app-accent);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+    }
     .feedback-flags .qty-picks {
       display: grid;
       grid-template-columns: repeat(6, minmax(0, 1fr));
@@ -139,6 +157,7 @@
       min-width: 0;
       min-height: 40px;
       padding-inline: 0;
+      font-variant-numeric: tabular-nums;
     }
     .feedback-flags label.check {
       display: flex;
@@ -2515,9 +2534,9 @@
       const current = readQty(value);
       const buttons = [0, 1, 2, 3, 4, 5].map(function (n) {
         const on = current === n;
-        return `<button class="btn btn-sm${on ? " btn-primary" : ""}" type="button" data-fb="${field}" data-qty="${n}" data-card="${esc(cardName)}" data-round="${roundIndex}" data-mate="${esc(mateName)}" aria-pressed="${on ? "true" : "false"}" aria-label="${esc(label)} ${n}">${n}</button>`;
+        return `<button class="btn btn-sm${on ? " btn-primary" : ""}" type="button" data-fb="${field}" data-qty="${n}" data-card="${esc(cardName)}" data-round="${roundIndex}" data-mate="${esc(mateName)}" aria-pressed="${on ? "true" : "false"}" aria-label="${n} 人">${n}</button>`;
       }).join("");
-      return `<div class="feedback-qty"><span>${esc(label)}</span><div class="qty-picks" role="group" aria-label="${esc(label)}數量">${buttons}</div></div>`;
+      return `<div class="feedback-qty"><div class="feedback-qty-label"><span>${esc(label)}</span><span class="qty-unit-tag">人數</span></div><div class="qty-picks" role="group" aria-label="${esc(label)}人數">${buttons}</div></div>`;
     }
 
     function personalHtml(card, preview, placement) {
@@ -2539,7 +2558,7 @@
         : (!sid
           ? "這張組別沒有同步場次，請主持重新媒合"
           : (hasToken ? "點選數量後會自動同步" : "請用這支手機先送出媒合資料，點選後才會同步給主持"));
-      const feedback = !preview && round.mates.length ? `<div class="feedback-block"><h2 class="heading heading-sm">這一輪的引薦回饋</h2><p class="hint">對同組的人點 0 到 5，沒有就點 0。可填多筆；點完會自動同步給主持。</p>${round.mates.map(function (mate) {
+      const feedback = !preview && round.mates.length ? `<div class="feedback-block"><h2 class="heading heading-sm">這一輪的引薦回饋</h2><p class="hint">請點選引薦人數（0–5 人），不是同意到不同意。沒有就點 0 人；點完會自動同步給主持。</p>${round.mates.map(function (mate) {
         const row = saved[mate.name] || {};
         return `<div class="feedback-mate" data-mate="${esc(mate.name)}"><strong>${esc(mate.name)}</strong><div class="feedback-flags">${qtyPicks("giveNetwork", "我有提供人脈引薦", row.giveNetwork, card.name, index, mate.name)}${qtyPicks("recvNetwork", "我有收到人脈引薦", row.recvNetwork, card.name, index, mate.name)}${qtyPicks("giveBusiness", "我有提供商機引薦", row.giveBusiness, card.name, index, mate.name)}${qtyPicks("recvBusiness", "我有收到商機引薦", row.recvBusiness, card.name, index, mate.name)}</div></div>`;
       }).join("")}<p class="hint" data-sync-status>${esc(syncStatus || syncHint)}</p></div>` : "";
