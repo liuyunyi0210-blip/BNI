@@ -1,6 +1,6 @@
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { sql } from "./db";
-import { verifyRoomBindCode } from "./bind-tokens";
+import { verifyPersonBindCode } from "./person-bind-codes";
 import { ensureDefaultOpenEvent, getOpenMatchEvent } from "./match-events";
 
 export const MATCH_MODES = ["resource", "chain", "clients"] as const;
@@ -490,14 +490,14 @@ function shortNameEquals(a: string, b: string): boolean {
 }
 
 /**
- * 現場綁定：輸入姓名＋全場共用的主辦綁定碼，把新的 editToken 綁到這支手機。
+ * 現場綁定：輸入姓名＋主辦在報到後發給該人的專屬綁定碼，把新的 editToken 綁到這支手機。
  * 會輪換既有申請的憑證，讓換機／現場手機也能回填人脈。
  */
 export async function bindDeviceByRosterName(
   rawName: string,
   rawBindCode: string,
 ): Promise<{ ok: true; editToken: string; name: string } | { error: string }> {
-  const verified = await verifyRoomBindCode(rawName, rawBindCode);
+  const verified = await verifyPersonBindCode(rawName, rawBindCode);
   if ("error" in verified) return verified;
 
   const rosterName = clean(verified.name, 20);

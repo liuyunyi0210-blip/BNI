@@ -1,5 +1,6 @@
 import { sql } from "./db";
 import { getOpenMatchEvent, type MatchEvent } from "./match-events";
+import { removePersonBindCode, upsertPersonBindCode } from "./person-bind-codes";
 
 function clean(value: unknown, max = 40): string {
   return String(value ?? "")
@@ -31,7 +32,14 @@ export async function setEventCheckIn(input: {
   chapter?: unknown;
   checkedIn?: unknown;
 }): Promise<
-  | { ok: true; checkedIn: boolean; event: MatchEvent; name: string; chapter: string }
+  | {
+      ok: true;
+      checkedIn: boolean;
+      event: MatchEvent;
+      name: string;
+      chapter: string;
+      personalBindCode?: string | null;
+    }
   | { error: string }
 > {
   if (typeof input.checkedIn !== "boolean") return { error: "請指定是否報到" };
@@ -41,6 +49,7 @@ export async function setEventCheckIn(input: {
   const event = await getOpenMatchEvent();
   if (!event) return { error: "目前沒有開啟中的場次，無法報到" };
 
+  let personalBindCode: string | null = null;
   if (input.checkedIn) {
     await sql(
       `insert into event_checkins (event_id, name_key, chapter_key)
@@ -48,12 +57,14 @@ export async function setEventCheckIn(input: {
        on conflict (event_id, name_key, chapter_key) do nothing`,
       [event.id, key.nameKey, key.chapterKey],
     );
+    personalBindCode = (await upsertPersonBindCode(event.id, key.nameKey, key.name)) || null;
   } else {
     await sql(
       `delete from event_checkins
        where event_id = $1 and name_key = $2 and chapter_key = $3`,
       [event.id, key.nameKey, key.chapterKey],
     );
+    await removePersonBindCode(event.id, key.nameKey);
   }
 
   return {
@@ -62,5 +73,6 @@ export async function setEventCheckIn(input: {
     event,
     name: key.name,
     chapter: key.chapter,
+    personalBindCode,
   };
 }

@@ -16,7 +16,7 @@ function headersFor(identity: ReturnType<typeof rateIdentity>) {
   return headers;
 }
 
-/** 現場綁定：輸入姓名＋全場共用綁定碼，把這支手機綁成該人的登錄憑證。 */
+/** 現場綁定：輸入姓名＋本人專屬綁定碼（報到後由主辦發放），把這支手機綁成該人的登錄憑證。 */
 export async function POST(request: Request) {
   const blocked = assertSameSiteMutation(request);
   if (blocked) return blocked;
@@ -25,8 +25,8 @@ export async function POST(request: Request) {
   if (
     await rateLimitExceededPair(identity.id, "match-bind", {
       windowMs: WINDOW_MS,
-      max: 20,
-      globalMax: 800,
+      max: 12,
+      globalMax: 400,
     })
   ) {
     return Response.json(
