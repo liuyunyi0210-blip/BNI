@@ -41,6 +41,7 @@ type Flags = {
   recvNetwork: number;
   giveBusiness: number;
   recvBusiness: number;
+  meet121: number;
 };
 
 type FeedbackBag = Record<string, Record<string, Flags>>;
@@ -50,6 +51,7 @@ const EMPTY_FLAGS: Flags = {
   recvNetwork: 0,
   giveBusiness: 0,
   recvBusiness: 0,
+  meet121: 0,
 };
 
 const QTY_CHOICES = [0, 1, 2, 3, 4, 5] as const;
@@ -62,6 +64,10 @@ function readQty(value: unknown): number {
   return Math.min(99, n);
 }
 
+function readDegree(value: unknown): number {
+  return Math.min(5, readQty(value));
+}
+
 function normalizeFlags(raw: unknown): Flags {
   if (!raw || typeof raw !== "object") return { ...EMPTY_FLAGS };
   const row = raw as Record<string, unknown>;
@@ -70,11 +76,18 @@ function normalizeFlags(raw: unknown): Flags {
     recvNetwork: readQty(row.recvNetwork),
     giveBusiness: readQty(row.giveBusiness),
     recvBusiness: readQty(row.recvBusiness),
+    meet121: readDegree(row.meet121),
   };
 }
 
 function hasQty(row: Flags) {
-  return row.giveNetwork > 0 || row.recvNetwork > 0 || row.giveBusiness > 0 || row.recvBusiness > 0;
+  return (
+    row.giveNetwork > 0 ||
+    row.recvNetwork > 0 ||
+    row.giveBusiness > 0 ||
+    row.recvBusiness > 0 ||
+    row.meet121 > 0
+  );
 }
 
 function clean(value: unknown) {
@@ -189,6 +202,7 @@ function reportEntries(card: Card, bag: FeedbackBag) {
     recvNetwork: number;
     giveBusiness: number;
     recvBusiness: number;
+    meet121: number;
   }> = [];
   card.rounds.forEach((round, index) => {
     const saved = roundFlags(bag, card.name, index);
@@ -202,6 +216,7 @@ function reportEntries(card: Card, bag: FeedbackBag) {
         recvNetwork: row.recvNetwork,
         giveBusiness: row.giveBusiness,
         recvBusiness: row.recvBusiness,
+        meet121: row.meet121,
       });
     }
   });
@@ -457,7 +472,7 @@ export function MyGroup() {
     const key = feedbackKey(card.name, roundIndex);
     const saved = { ...roundFlags(feedback, card.name, roundIndex) };
     const row = { ...EMPTY_FLAGS, ...(saved[mateName] || {}) };
-    row[field] = readQty(raw);
+    row[field] = field === "meet121" ? readDegree(raw) : readQty(raw);
     if (hasQty(row)) saved[mateName] = row;
     else delete saved[mateName];
     const next = { ...feedback, [key]: saved };
@@ -609,7 +624,9 @@ export function MyGroup() {
           <div className="group-section-head">
             <h2 className="heading heading-sm">這一輪的引薦回饋</h2>
           </div>
-          <p className="hint">請點選引薦人數（0–5 人），不是同意到不同意。沒有就點 0 人；點完會用這支手機自動同步給主持。</p>
+          <p className="hint">
+            引薦請點人數（0–5 人）；約 121 請點程度（0–5 分）。沒有就點 0；點完會用這支手機自動同步給主持。
+          </p>
           <div className="feedback-list">
             {round.mates.map((mate) => {
               const row = saved[mate.name] || EMPTY_FLAGS;
@@ -624,18 +641,19 @@ export function MyGroup() {
                   <div className="feedback-flags">
                     {(
                       [
-                        ["giveNetwork", "我有提供人脈引薦"],
-                        ["recvNetwork", "我有收到人脈引薦"],
-                        ["giveBusiness", "我有提供商機引薦"],
-                        ["recvBusiness", "我有收到商機引薦"],
+                        ["giveNetwork", "我有提供人脈引薦", "人數"],
+                        ["recvNetwork", "我有收到人脈引薦", "人數"],
+                        ["giveBusiness", "我有提供商機引薦", "人數"],
+                        ["recvBusiness", "我有收到商機引薦", "人數"],
+                        ["meet121", "我要跟這個人約121", "程度"],
                       ] as const
-                    ).map(([field, label]) => (
+                    ).map(([field, label, unit]) => (
                       <div className="feedback-qty" key={field}>
                         <div className="feedback-qty-label">
                           <span>{label}</span>
-                          <span className="qty-unit-tag">人數</span>
+                          <span className="qty-unit-tag">{unit}</span>
                         </div>
-                        <div className="qty-picks" role="group" aria-label={`${mate.name} ${label}人數`}>
+                        <div className="qty-picks" role="group" aria-label={`${mate.name} ${label}${unit}`}>
                           {QTY_CHOICES.map((qty) => {
                             const selected = row[field] === qty;
                             return (
@@ -644,7 +662,7 @@ export function MyGroup() {
                                 className={selected ? "btn btn-primary btn-sm" : "btn btn-sm"}
                                 type="button"
                                 aria-pressed={selected}
-                                aria-label={`${qty} 人`}
+                                aria-label={`${qty} ${unit}`}
                                 onClick={() => setQty(mate.name, field, qty)}
                               >
                                 {qty}
