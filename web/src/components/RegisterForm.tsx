@@ -2,11 +2,11 @@
 
 import { FormEvent, useEffect, useRef, useState } from "react";
 import { CHAPTERS, GUEST_CHAPTER } from "../lib/constants";
+import { readDeviceEditToken, writeDeviceEditToken } from "../lib/device-bind";
 import { packWant } from "../lib/want";
 import { ChainSelect } from "./ChainSelect";
 import { RoleSelect } from "./RoleSelect";
 
-const EDIT_TOKEN_KEY = "bni-submission-edit-token-v1";
 const ME_KEY = "bni-match-me-v1";
 
 type Receipt = {
@@ -44,7 +44,7 @@ export function RegisterForm() {
   useEffect(() => {
     fetch("/api/host", { credentials: "same-origin" }).catch(() => {});
     try {
-      const token = localStorage.getItem(EDIT_TOKEN_KEY) || "";
+      const token = readDeviceEditToken();
       if (token) setEditToken(token);
       const me = JSON.parse(localStorage.getItem(ME_KEY) || "null");
       if (me && typeof me === "object") {
@@ -125,7 +125,7 @@ export function RegisterForm() {
       });
       try {
         if (data.editToken) {
-          localStorage.setItem(EDIT_TOKEN_KEY, data.editToken);
+          writeDeviceEditToken(data.editToken);
           setEditToken(data.editToken);
         }
         localStorage.setItem(ME_KEY, JSON.stringify({ name, chapter }));
