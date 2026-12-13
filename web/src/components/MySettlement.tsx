@@ -31,6 +31,7 @@ type Flags = {
   recvNetwork: number;
   giveBusiness: number;
   recvBusiness: number;
+  meet121: number;
 };
 
 type FeedbackBag = Record<string, Record<string, Flags>>;
@@ -40,6 +41,7 @@ const EMPTY: Flags = {
   recvNetwork: 0,
   giveBusiness: 0,
   recvBusiness: 0,
+  meet121: 0,
 };
 
 function clean(value: unknown) {
@@ -58,6 +60,10 @@ function readQty(value: unknown): number {
   return Math.min(99, n);
 }
 
+function readDegree(value: unknown): number {
+  return Math.min(5, readQty(value));
+}
+
 function normalizeFlags(raw: unknown): Flags {
   if (!raw || typeof raw !== "object") return { ...EMPTY };
   const row = raw as Record<string, unknown>;
@@ -66,6 +72,7 @@ function normalizeFlags(raw: unknown): Flags {
     recvNetwork: readQty(row.recvNetwork),
     giveBusiness: readQty(row.giveBusiness),
     recvBusiness: readQty(row.recvBusiness),
+    meet121: readDegree(row.meet121),
   };
 }
 
@@ -120,6 +127,7 @@ function sumFlags(a: Flags, b: Flags): Flags {
     recvNetwork: a.recvNetwork + b.recvNetwork,
     giveBusiness: a.giveBusiness + b.giveBusiness,
     recvBusiness: a.recvBusiness + b.recvBusiness,
+    meet121: Math.max(a.meet121, b.meet121),
   };
 }
 
@@ -196,7 +204,16 @@ export function MySettlement({ card, feedback, eventTitle, onBack }: Props) {
     return Array.from(map.values()).sort((a, b) => a.name.localeCompare(b.name, "zh-Hant"));
   }, [card, feedback, extraNames, notes]);
 
-  const grand = people.reduce((acc, row) => sumFlags(acc, row.totals), { ...EMPTY });
+  const grand = people.reduce(
+    (acc, row) => ({
+      giveNetwork: acc.giveNetwork + row.totals.giveNetwork,
+      recvNetwork: acc.recvNetwork + row.totals.recvNetwork,
+      giveBusiness: acc.giveBusiness + row.totals.giveBusiness,
+      recvBusiness: acc.recvBusiness + row.totals.recvBusiness,
+      meet121: acc.meet121 + row.totals.meet121,
+    }),
+    { ...EMPTY },
+  );
 
   function persist(next: Record<string, string>) {
     setNotes(next);
@@ -265,6 +282,10 @@ export function MySettlement({ card, feedback, eventTitle, onBack }: Props) {
           <span>收到商機</span>
           <strong>{grand.recvBusiness}</strong>
         </li>
+        <li>
+          <span>約121 程度加總</span>
+          <strong>{grand.meet121}</strong>
+        </li>
       </ul>
 
       <h2 className="heading heading-sm">名單與收穫筆記</h2>
@@ -310,6 +331,7 @@ export function MySettlement({ card, feedback, eventTitle, onBack }: Props) {
                 <p className="settle-qty hint">
                   提供人脈 {row.totals.giveNetwork} · 收到人脈 {row.totals.recvNetwork} · 提供商機{" "}
                   {row.totals.giveBusiness} · 收到商機 {row.totals.recvBusiness}
+                  {row.totals.meet121 > 0 ? ` · 約121 程度 ${row.totals.meet121}` : ""}
                 </p>
               ) : null}
               <label className="field">
