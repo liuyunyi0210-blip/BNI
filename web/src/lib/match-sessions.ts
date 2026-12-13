@@ -214,12 +214,34 @@ function storedPlan(raw: unknown, cards: GroupCard[], rounds: number, modes: Mat
   const sizes = Array.isArray(plan.sizes)
     ? plan.sizes.slice(0, 40).map((size) => Math.max(0, Math.min(40, Number(size) || 0)))
     : [];
+  const roundGroups = Array.isArray(plan.roundGroups)
+    ? plan.roundGroups.slice(0, 8).map((groups) =>
+        Array.isArray(groups)
+          ? groups.slice(0, 40).map((ids) =>
+              Array.isArray(ids)
+                ? ids.map((id) => clean(id, 40)).filter(Boolean).slice(0, 12)
+                : [],
+            )
+          : [],
+      )
+    : [];
+  const leaders = Array.isArray(plan.leaders)
+    ? plan.leaders.slice(0, 8).map((row) =>
+        Array.isArray(row) ? row.map((id) => clean(id, 40)).slice(0, 40) : [],
+      )
+    : [];
   return {
     roundCount: Math.max(0, Math.min(8, Number(plan.roundCount) || rounds)),
     sizes,
     modes,
     at: Number(plan.at) || Date.now(),
     cards,
+    ...(roundGroups.length ? { roundGroups } : {}),
+    ...(leaders.length ? { leaders } : {}),
+    preservedFirstRound: Boolean(plan.preservedFirstRound),
+    lateJoiners: Array.isArray(plan.lateJoiners)
+      ? plan.lateJoiners.map((id) => clean(id, 40)).filter(Boolean).slice(0, 200)
+      : [],
   };
 }
 
@@ -694,5 +716,120 @@ export async function clearOpenEventMatchResults(): Promise<
     eventId: event.id,
     eventTitle: event.title,
     deletedSessions: deleted.length,
+  };
+}
+
+/** 主辦帶回目前開啟場次最新一場媒合（含組別卡片；不含 tokens）。 */
+export async function getLatestOpenMatchSessionForHost(): Promise<
+  | {
+      ok: true;
+      eventId: number;
+      eventTitle: string;
+      eventDate: string;
+      session: {
+        id: string;
+        title: string;
+        groupSize: number;
+        rounds: number;
+        modes: MatchMode[];
+        roster: string[];
+        createdAt: string;
+        plan: {
+          roundCount: number;
+          sizes: number[];
+          modes: MatchMode[];
+          at: number;
+          cards: GroupCard[];
+          roundGroups: string[][][];
+          leaders: string[][];
+          preservedFirstRound: boolean;
+          lateJoiners: string[];
+        };
+      };
+    }
+  | { ok: false; error: string; eventTitle?: string }
+> {
+  const event = await getOpenMatchEvent();
+  if (!event) return { ok: false, error: "目前沒有開啟的場次" };
+
+  const rows = await sql<{
+    id: string;
+    title: string;
+    group_size: number;
+    rounds: number;
+    modes_json: MatchMode[] | string;
+    roster_json: unknown;
+    plan_json: unknown;
+    created_at: string;
+  }>(
+    `select id, title, group_size, rounds, modes_json, roster_json, plan_json, created_at
+     from match_sessions
+     where event_id = $1
+     order by created_at desc
+     limit 1`,
+    [event.id],
+  );
+  const row = rows[0];
+  if (!row) {
+    return { ok: false, error: "目前場次還沒有媒合結果", eventTitle: event.title };
+  }
+
+  const modesRaw =
+    typeof row.modes_json === "string" ? (JSON.parse(row.modes_json) as MatchMode[]) : row.modes_json;
+  const modes = normalizeModes(modesRaw, row.rounds);
+  const roster = parseRoster(row.roster_json);
+  const plan = parsePlan(row.plan_json);
+  const cards = sanitizeGroupCards(plan.cards, roster);
+  if (!cards.length) {
+    return { ok: false, error: "目前場次的媒合結果不完整", eventTitle: event.title };
+  }
+
+  const sizes = Array.isArray(plan.sizes)
+    ? plan.sizes.slice(0, 40).map((size) => Math.max(0, Math.min(40, Number(size) || 0)))
+    : [];
+  const roundGroups = Array.isArray(plan.roundGroups)
+    ? (plan.roundGroups as unknown[]).slice(0, 8).map((groups) =>
+        Array.isArray(groups)
+          ? groups.slice(0, 40).map((ids) =>
+              Array.isArray(ids)
+                ? ids.map((id) => clean(id, 40)).filter(Boolean).slice(0, 12)
+                : [],
+            )
+          : [],
+      )
+    : [];
+  const leaders = Array.isArray(plan.leaders)
+    ? (plan.leaders as unknown[]).slice(0, 8).map((rowLeaders) =>
+        Array.isArray(rowLeaders) ? rowLeaders.map((id) => clean(id, 40)).slice(0, 40) : [],
+      )
+    : [];
+
+  return {
+    ok: true,
+    eventId: event.id,
+    eventTitle: event.title,
+    eventDate: event.eventDate,
+    session: {
+      id: clean(row.id, 64),
+      title: clean(row.title, 80),
+      groupSize: row.group_size,
+      rounds: row.rounds,
+      modes,
+      roster,
+      createdAt: row.created_at,
+      plan: {
+        roundCount: Math.max(1, Math.min(8, Number(plan.roundCount) || cards[0]?.rounds.length || row.rounds)),
+        sizes,
+        modes: normalizeModes(plan.modes ?? modes, row.rounds),
+        at: Number(plan.at) || Date.now(),
+        cards,
+        roundGroups,
+        leaders,
+        preservedFirstRound: Boolean(plan.preservedFirstRound),
+        lateJoiners: Array.isArray(plan.lateJoiners)
+          ? plan.lateJoiners.map((id) => clean(id, 40)).filter(Boolean).slice(0, 200)
+          : [],
+      },
+    },
   };
 }

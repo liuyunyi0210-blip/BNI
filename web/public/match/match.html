@@ -2118,7 +2118,11 @@
             sizes: plan.sizes,
             modes: plan.modes,
             at: plan.at,
-            cards: Object.keys(plan.cards || {}).map(function (id) { return plan.cards[id]; })
+            cards: Object.keys(plan.cards || {}).map(function (id) { return plan.cards[id]; }),
+            roundGroups: plan.roundGroups || [],
+            leaders: plan.leaders || [],
+            preservedFirstRound: Boolean(plan.preservedFirstRound),
+            lateJoiners: plan.lateJoiners || []
           }
         })
       });
@@ -3575,6 +3579,12 @@
     });
     setInterval(pullDeviceGroup, 8000);
     pullDeviceGroup();
+    try {
+      if (sessionStorage.getItem("bni-match-open-board") === "1") {
+        sessionStorage.removeItem("bni-match-open-board");
+        if (loadPlan()) hostPanel = "board";
+      }
+    } catch (error) {}
     render();
   </script>
 </body>

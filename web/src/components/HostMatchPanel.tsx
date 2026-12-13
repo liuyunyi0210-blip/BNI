@@ -14,6 +14,38 @@ type Member = {
   want: string;
 };
 
+type GroupMate = {
+  name: string;
+  industry: string;
+  company: string;
+  chain: string;
+  chapter: string;
+};
+
+type GroupRound = {
+  group: number;
+  why: string;
+  leader: string;
+  mates: GroupMate[];
+};
+
+type GroupCard = {
+  name: string;
+  rounds: GroupRound[];
+};
+
+type HostPerson = {
+  id: string;
+  name: string;
+  company: string;
+  industry: string;
+  chain: string;
+  chapter: string;
+  role: string;
+  have: string;
+  want: string;
+};
+
 const MATCH_MODES = [
   { id: "resource", label: "最近資源媒合" },
   { id: "chain", label: "產業鏈機會" },
@@ -27,6 +59,196 @@ function defaultModes(rounds: number): MatchMode[] {
   return Array.from({ length: Math.max(1, rounds) }, (_, index) => defaults[index % defaults.length]);
 }
 
+function clean(text: unknown, max = 40): string {
+  return String(text ?? "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, max);
+}
+
+function shortNameEquals(a: string, b: string): boolean {
+  const left = clean(a, 20);
+  const right = clean(b, 20);
+  if (!left || !right) return false;
+  if (left === right) return true;
+  return left.replace(/\s+/g, "") === right.replace(/\s+/g, "");
+}
+
+function fingerprint(roster: HostPerson[]): string {
+  return roster
+    .map((person) =>
+      [
+        person.id,
+        person.name,
+        person.company,
+        person.industry,
+        person.chain,
+        person.chapter,
+        person.role,
+        person.have,
+        person.want,
+      ].join("\u0001"),
+    )
+    .sort()
+    .join("\u0002");
+}
+
+function findMember(members: Member[], name: string): Member | undefined {
+  return members.find((row) => shortNameEquals(row.name, name));
+}
+
+function rebuildRoundGroupsFromCards(
+  cards: GroupCard[],
+  byName: Map<string, HostPerson>,
+): { roundGroups: string[][][]; leaders: string[][]; lateJoiners: string[] } {
+  const roundCount = Math.max(1, ...cards.map((card) => card.rounds.length));
+  const roundGroups: string[][][] = [];
+  const leaders: string[][] = [];
+  const lateJoiners: string[] = [];
+
+  for (let r = 0; r < roundCount; r += 1) {
+    const groupMap = new Map<number, string[]>();
+    const leaderByGroup = new Map<number, string>();
+    for (const card of cards) {
+      const person = byName.get(clean(card.name, 20));
+      if (!person) continue;
+      const round = card.rounds[r];
+      if (!round || !Number.isInteger(round.group) || round.group < 1) {
+        if (r === 0) lateJoiners.push(person.id);
+        continue;
+      }
+      const list = groupMap.get(round.group) || [];
+      list.push(person.id);
+      groupMap.set(round.group, list);
+      if (round.leader) {
+        const leader = byName.get(clean(round.leader, 20));
+        if (leader) leaderByGroup.set(round.group, leader.id);
+      }
+    }
+    const maxGroup = Math.max(0, ...groupMap.keys());
+    const groups: string[][] = [];
+    const leadRow: string[] = [];
+    for (let g = 1; g <= maxGroup; g += 1) {
+      const ids = groupMap.get(g) || [];
+      groups.push(ids);
+      leadRow.push(leaderByGroup.get(g) || ids[0] || "");
+    }
+    roundGroups.push(groups);
+    leaders.push(leadRow);
+  }
+
+  return { roundGroups, leaders, lateJoiners: Array.from(new Set(lateJoiners)) };
+}
+
+function buildHostBundle(input: {
+  sessionId: string;
+  groupSize: number;
+  rounds: number;
+  modes: MatchMode[];
+  rosterNames: string[];
+  plan: {
+    roundCount: number;
+    sizes: number[];
+    modes: MatchMode[];
+    at: number;
+    cards: GroupCard[];
+    roundGroups?: string[][][];
+    leaders?: string[][];
+    preservedFirstRound?: boolean;
+    lateJoiners?: string[];
+  };
+  members: Member[];
+}) {
+  const roster: HostPerson[] = input.rosterNames.map((rawName, index) => {
+    const name = clean(rawName, 20);
+    const member =
+      findMember(input.members, name) ||
+      input.members.find((row) => shortNameEquals(row.name, name));
+    const card = input.plan.cards.find((item) => shortNameEquals(item.name, name));
+    const mateHint = card?.rounds.find((round) => round.mates.length)?.mates[0];
+    return {
+      id: member ? `db${member.id}` : `n${index}_${name}`,
+      name: member ? clean(member.name, 20) : name,
+      company: clean(member?.company || mateHint?.company || "", 40),
+      industry: clean(member?.industry || mateHint?.industry || "", 40),
+      chain: clean(member?.chain || mateHint?.chain || "", 80),
+      chapter: clean(member?.chapter || mateHint?.chapter || "", 20),
+      role: clean(member?.role || "", 20),
+      have: clean(member?.have || "", 120),
+      want: clean(member?.want || "", 120),
+    };
+  });
+
+  const byName = new Map(roster.map((person) => [clean(person.name, 20), person]));
+  const cardsById: Record<string, GroupCard> = {};
+  for (const card of input.plan.cards) {
+    const person = byName.get(clean(card.name, 20));
+    if (!person) continue;
+    cardsById[person.id] = {
+      name: person.name,
+      rounds: card.rounds.map((round) => ({
+        group: Number(round.group) || 0,
+        why: clean(round.why, 80),
+        leader: clean(round.leader, 40),
+        mates: (round.mates || []).map((mate) => ({
+          name: clean(mate.name, 40),
+          industry: clean(mate.industry, 40),
+          company: clean(mate.company, 40),
+          chain: clean(mate.chain, 80),
+          chapter: clean(mate.chapter, 20),
+        })),
+      })),
+    };
+  }
+
+  const rebuilt = rebuildRoundGroupsFromCards(input.plan.cards, byName);
+  // 伺服器若已存 roundGroups（id），優先改寫成目前本機 id
+  let roundGroups = rebuilt.roundGroups;
+  let leaders = rebuilt.leaders;
+  if (Array.isArray(input.plan.roundGroups) && input.plan.roundGroups.length) {
+    const idSet = new Set(roster.map((person) => person.id));
+    const looksLikeCurrentIds = input.plan.roundGroups.some((groups) =>
+      groups.some((ids) => ids.some((id) => idSet.has(id))),
+    );
+    if (looksLikeCurrentIds) {
+      roundGroups = input.plan.roundGroups;
+      leaders = Array.isArray(input.plan.leaders) && input.plan.leaders.length ? input.plan.leaders : rebuilt.leaders;
+    }
+  }
+
+  const plan = {
+    sessionId: input.sessionId,
+    roundGroups,
+    leaders,
+    cards: cardsById,
+    modes: input.plan.modes.length ? input.plan.modes : input.modes,
+    groupSize: input.groupSize,
+    roundsRequested: input.rounds,
+    roundCount: roundGroups.length || input.plan.roundCount || input.rounds,
+    sizes: input.plan.sizes || [],
+    at: input.plan.at || Date.now(),
+    fingerprint: fingerprint(roster),
+    highlights: roundGroups.map((groups) => groups.map(() => "")),
+    linked: roundGroups.map(() => 0),
+    repeats: [] as string[],
+    repeatPairs: 0,
+    singleGroup: roundGroups[0]?.length === 1,
+    oversized: false,
+    preservedFirstRound: Boolean(input.plan.preservedFirstRound),
+    lateJoiners: rebuilt.lateJoiners,
+  };
+
+  const chapterRoster = roster.map((person) => [
+    person.name,
+    person.company,
+    person.industry,
+    person.have,
+    person.chapter,
+  ]);
+
+  return { roster, plan, chapterRoster };
+}
+
 export function HostMatchPanel() {
   const [groupSize, setGroupSize] = useState(4);
   const [rounds, setRounds] = useState(3);
@@ -34,6 +256,7 @@ export function HostMatchPanel() {
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [loadBusy, setLoadBusy] = useState(false);
   const [clearBusy, setClearBusy] = useState(false);
 
   const modeRows = useMemo(() => {
@@ -115,6 +338,99 @@ export function HostMatchPanel() {
     }
   }
 
+  async function openCurrentMatch() {
+    setLoadBusy(true);
+    setError("");
+    setStatus("");
+    try {
+      const [sessionRes, membersRes] = await Promise.all([
+        fetch("/api/match/sessions/current", { credentials: "same-origin" }),
+        fetch("/api/members?admin=1", { credentials: "same-origin" }),
+      ]);
+      const sessionData = (await sessionRes.json().catch(() => ({}))) as {
+        error?: string;
+        eventTitle?: string;
+        session?: {
+          id: string;
+          title: string;
+          groupSize: number;
+          rounds: number;
+          modes: MatchMode[];
+          roster: string[];
+          plan: {
+            roundCount: number;
+            sizes: number[];
+            modes: MatchMode[];
+            at: number;
+            cards: GroupCard[];
+            roundGroups?: string[][][];
+            leaders?: string[][];
+            preservedFirstRound?: boolean;
+            lateJoiners?: string[];
+          };
+        };
+      };
+      const membersData = (await membersRes.json().catch(() => ({}))) as {
+        error?: string;
+        members?: Member[];
+      };
+      if (!sessionRes.ok) {
+        setError(
+          sessionData.error ||
+            (sessionRes.status === 401 || sessionRes.status === 403 ? "請先主辦登入" : "讀取目前配對失敗"),
+        );
+        return;
+      }
+      if (!membersRes.ok) {
+        setError(membersData.error || "讀取會員資料失敗");
+        return;
+      }
+      const session = sessionData.session;
+      if (!session?.plan?.cards?.length) {
+        setError("目前場次還沒有可載入的配對");
+        return;
+      }
+
+      const bundle = buildHostBundle({
+        sessionId: session.id,
+        groupSize: session.groupSize,
+        rounds: session.rounds,
+        modes: session.modes,
+        rosterNames: session.roster,
+        plan: session.plan,
+        members: membersData.members || [],
+      });
+
+      localStorage.setItem("bni-match-roster-v1", JSON.stringify(bundle.roster));
+      localStorage.setItem("bni-match-chapter-v1", JSON.stringify(bundle.chapterRoster));
+      localStorage.setItem("bni-match-plan-v1", JSON.stringify(bundle.plan));
+      localStorage.setItem(
+        "bni-match-host-settings-v1",
+        JSON.stringify({
+          groupSize: session.groupSize,
+          rounds: session.rounds,
+          modes: session.modes,
+          at: Date.now(),
+        }),
+      );
+      setGroupSize(session.groupSize);
+      setRounds(session.rounds);
+      setModes(session.modes);
+      const title = sessionData.eventTitle ? `「${sessionData.eventTitle}」` : "目前場次";
+      try {
+        sessionStorage.setItem("bni-match-open-board", "1");
+      } catch {
+        /* ignore */
+      }
+      setStatus(`已載入 ${title} 的配對（${bundle.roster.length} 人），正在打開媒合台…`);
+      window.location.href = `/match/match.html#host`;
+    } catch {
+      setError("無法載入目前配對");
+    } finally {
+      setLoadBusy(false);
+    }
+  }
+
   async function clearCurrentResults() {
     if (
       !window.confirm(
@@ -166,7 +482,7 @@ export function HostMatchPanel() {
       <p className="eyebrow">媒合設定</p>
       <h2 className="heading heading-sm">現場分組</h2>
       <p className="hint">
-        會寫進目前開啟的場次。只會把這一場已報到的人帶進媒合；網路預先填寫的已報名，還要在現場報到勾過才算到。每輪可選資源媒合／產業鏈／同客群。開始媒合後，會員用登錄資料的那支手機打開前台，就會看到自己的組別。若名單中途增減，可在媒合台按「保留第1輪，調整後續」，新人會編進第2輪起。
+        會寫進目前開啟的場次。只會把這一場已報到的人帶進媒合；網路預先填寫的已報名，還要在現場報到勾過才算到。每輪可選資源媒合／產業鏈／同客群。開始媒合後，會員用登錄資料的那支手機打開前台，就會看到自己的組別。若名單中途增減，可在媒合台按「保留第1輪，調整後續」，新人會編進第2輪起。要繼續編輯目前已公佈的分組，按「打開目前配對」。
       </p>
       {status ? <p className="alert alert-success">{status}</p> : null}
       {error ? <p className="alert alert-danger">{error}</p> : null}
@@ -207,7 +523,15 @@ export function HostMatchPanel() {
         ))}
       </div>
       <div className="actions">
-        <button className="btn btn-primary" type="button" disabled={busy || clearBusy} onClick={loadRosterAndOpen}>
+        <button
+          className="btn btn-primary"
+          type="button"
+          disabled={busy || loadBusy || clearBusy}
+          onClick={openCurrentMatch}
+        >
+          {loadBusy ? "載入配對中…" : "打開目前配對"}
+        </button>
+        <button className="btn" type="button" disabled={busy || loadBusy || clearBusy} onClick={loadRosterAndOpen}>
           {busy ? "準備中…" : "載入已報到並打開媒合台"}
         </button>
         <a className="btn" href="/host/checkin">
@@ -219,7 +543,7 @@ export function HostMatchPanel() {
         <button
           className="btn btn-quiet"
           type="button"
-          disabled={busy || clearBusy}
+          disabled={busy || loadBusy || clearBusy}
           onClick={clearCurrentResults}
         >
           {clearBusy ? "清除中…" : "清除目前媒合結果"}
