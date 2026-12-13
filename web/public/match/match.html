@@ -179,6 +179,15 @@
     .rank-list li:last-child { border-bottom: 0; }
     .rank-list .place { color: var(--color-text-muted); min-width: 2.5em; }
     .rank-list .score { font-weight: 650; color: var(--app-accent); }
+    .unassigned-list { list-style: none; margin: 0; padding: 0; }
+    .unassigned-list li {
+      display: grid;
+      gap: 4px;
+      padding: 10px 0;
+      border-bottom: 1px solid var(--color-line-divider, #e5e5e5);
+    }
+    .unassigned-list li:last-child { border-bottom: 0; }
+    .unassigned-list .leader-pick { margin-top: 6px; }
     .check {
       display: flex;
       gap: 10px;
@@ -1946,14 +1955,27 @@
     async function pushSessionCards(plan) {
       const sid = clean(plan && plan.sessionId);
       if (!sid || !plan.cards) return;
-      // 只更新組別卡片，不改場次出席名單。
+      const roster = loadRoster();
       const cards = Object.keys(plan.cards).map(function (id) { return plan.cards[id]; });
+      // 已報到、剛手動寫入組別的人：追加進場次名單（伺服器只增不減），否則卡片會被丟掉。
+      const rosterAdd = [];
+      const seen = new Set();
+      roster.forEach(function (person) {
+        const card = plan.cards[person.id];
+        if (!card || !Array.isArray(card.rounds)) return;
+        const seated = card.rounds.some(function (round) { return Number(round.group) > 0; });
+        if (!seated) return;
+        const name = clean(person.name, 20);
+        if (!name || seen.has(name)) return;
+        seen.add(name);
+        rosterAdd.push(name);
+      });
       try {
         await fetch("/api/match/sessions/" + encodeURIComponent(sid), {
           method: "PATCH",
           credentials: "same-origin",
           headers: { "content-type": "application/json" },
-          body: JSON.stringify({ cards: cards })
+          body: JSON.stringify({ cards: cards, rosterAdd: rosterAdd })
         });
       } catch (error) {}
     }
@@ -2604,7 +2626,7 @@
       const modeFields = Array.from({ length: settings.rounds }, function (_, index) {
         return `<label class="field">第 ${index + 1} 輪評分<select class="select" name="mode${index + 1}" data-mode-round="${index}">${modeOptionsHtml(modes[index])}</select></label>`;
       }).join("");
-      return `<section class="card"><p class="eyebrow">官方媒合</p><h2 class="heading heading-sm">人數、輪數與評分</h2><ol class="steps"><li>請先主辦登入，再從後台載入名單或掃會員資料碼。</li><li>設定每組人數、輪數，並為每一輪選評分機制。</li><li>開始媒合前會先為名單貼標（有 Gemini／OpenAI 金鑰時，會把姓名與資源描述送到該服務產生標籤；沒有金鑰則用規則標籤），再依標籤分組。會員用登錄的那支手機打開前台就會看到組別，填寫引薦數量會自動同步。</li><li>先投影給全場。組別會自動出現在會員登錄時用的那支手機，不必掃條碼。</li></ol><form data-action="match"><label class="field">每組人數<input class="input" id="group-size" name="groupSize" type="number" min="2" max="8" value="${settings.groupSize}"></label><label class="field">輪數<input class="input" id="round-count" name="rounds" type="number" min="1" max="4" value="${settings.rounds}"></label><div class="stack">${modeFields}</div><p class="hint">三種機制可混搭：最近資源媒合（有／想要互補）、產業鏈機會（同產業鏈優先）、同客群（目標客戶接近）。領導幹部仍會分散當組長，下一輪盡量換人。</p>${need ? `<p class="hint">還有 ${need} 人沒填想要的資源，這些人會依行業錯開來排。</p>` : ""}<div class="actions"><button class="btn btn-primary" type="submit" ${roster.length < 2 ? "disabled" : ""}>${matchLabel}</button></div></form>${plan && plan.sessionId ? `<p class="hint">本場已開啟同步（場次已建立）。</p>` : ""}${stale ? `<p class="alert alert-info">名單已改過。請在下方分組表，依「目前這一輪」手動把人帶入組別或移出；不要重跑媒合才不會打亂既有三輪。</p>` : ""}</section>`;
+      return `<section class="card"><p class="eyebrow">官方媒合</p><h2 class="heading heading-sm">人數、輪數與評分</h2><ol class="steps"><li>請先主辦登入，再從後台載入名單或掃會員資料碼。</li><li>設定每組人數、輪數，並為每一輪選評分機制。</li><li>開始媒合前會先為名單貼標（有 Gemini／OpenAI 金鑰時，會把姓名與資源描述送到該服務產生標籤；沒有金鑰則用規則標籤），再依標籤分組。會員用登錄的那支手機打開前台就會看到組別，填寫引薦數量會自動同步。</li><li>先投影給全場。組別會自動出現在會員登錄時用的那支手機，不必掃條碼。</li></ol><form data-action="match"><label class="field">每組人數<input class="input" id="group-size" name="groupSize" type="number" min="2" max="8" value="${settings.groupSize}"></label><label class="field">輪數<input class="input" id="round-count" name="rounds" type="number" min="1" max="4" value="${settings.rounds}"></label><div class="stack">${modeFields}</div><p class="hint">三種機制可混搭：最近資源媒合（有／想要互補）、產業鏈機會（同產業鏈優先）、同客群（目標客戶接近）。領導幹部仍會分散當組長，下一輪盡量換人。</p>${need ? `<p class="hint">還有 ${need} 人沒填想要的資源，這些人會依行業錯開來排。</p>` : ""}<div class="actions"><button class="btn btn-primary" type="submit" ${roster.length < 2 ? "disabled" : ""}>${matchLabel}</button></div></form>${plan && plan.sessionId ? `<p class="hint">本場已開啟同步（場次已建立）。</p>` : ""}${stale ? `<p class="alert alert-info">名單已改過。請在下方「已報到未分組」直接寫組別，或用各組「加入本組」；不要重跑媒合才不會打亂既有三輪。</p>` : ""}</section>`;
 
     }
 
@@ -2629,11 +2651,13 @@
       const round = plan.roundGroups[Math.min(showRound, plan.roundGroups.length - 1)] || [];
       const leaders = leadersOf(plan, roster)[showRound] || [];
       const seated = new Set(round.flat());
-      // 只在「原本這場已分組的人」裡手動調動；不擴充／改寫出席名單。
-      const planPeople = roster.filter(function (person) { return Boolean(plan.cards && plan.cards[person.id]); });
-      const unassigned = planPeople.filter(function (person) { return !seated.has(person.id); });
+      // 已報到名單裡、本輪還沒入組的人（含尚未寫進 plan.cards 的後到者）。
+      const unassigned = roster.filter(function (person) { return !seated.has(person.id); });
       const addOptions = unassigned.map(function (person) {
         return `<option value="${esc(person.id)}">${esc(person.name)}</option>`;
+      }).join("");
+      const groupOptions = round.map(function (_, index) {
+        return `<option value="${index}">第 ${index + 1} 組</option>`;
       }).join("");
       const cards = round.map(function (ids, index) {
         const members = ids.map(function (id) { return byId.get(id); }).filter(Boolean);
@@ -2643,7 +2667,7 @@
           ? `<label class="leader-pick">組長<select class="select" data-leader-round="${showRound}" data-leader-group="${index}">${members.map(function (person) { return `<option value="${esc(person.id)}" ${person.id === leaders[index] ? "selected" : ""}>${esc(person.name)}${person.role ? "（" + esc(person.role) + "）" : ""}</option>`; }).join("")}</select></label>`
           : `<p class="hint">這一組目前沒有人</p>`;
         const adder = addOptions
-          ? `<label class="leader-pick">加入本組<select class="select" data-round-add="${showRound}" data-group-index="${index}"><option value="">選擇未編入本輪的人</option>${addOptions}</select></label>`
+          ? `<label class="leader-pick">加入本組<select class="select" data-round-add="${showRound}" data-group-index="${index}"><option value="">選擇未分組的人</option>${addOptions}</select></label>`
           : "";
         return `<article class="card group-card" style="--swatch:${color}"><h3>第 ${index + 1} 組</h3><ul>${members.map(function (person) {
           return `<li><strong>${esc(person.name)}${person.id === leaders[index] ? '<span class="badge badge-outline is-leader">組長</span>' : ""}${person.role ? `<span class="badge badge-outline is-role">${esc(person.role)}</span>` : ""}</strong><span>${esc(roleLine(person))}</span><button class="btn btn-quiet btn-sm danger" type="button" data-action="round-remove" data-round="${showRound}" data-group="${index}" data-id="${esc(person.id)}">移出本輪</button></li>`;
@@ -2651,9 +2675,12 @@
       }).join("");
       const manualLeaders = Boolean(plan.leaderManual);
       const pool = unassigned.length
-        ? `<section class="card"><p class="eyebrow">本輪未編入</p><h2 class="heading heading-sm">${unassigned.length} 人</h2><p class="hint">${unassigned.map(function (person) { return esc(person.name); }).join("、")}</p><p class="hint">用各組下方的「加入本組」帶入；移出則回到這裡。只改目前這一輪，其他輪次不動。</p></section>`
-        : `<section class="card"><p class="eyebrow">本輪未編入</p><p class="hint">這一輪的人都已入組。</p></section>`;
-      return `<section class="card" id="result-anchor"><p class="eyebrow">分組結果${plan.at ? " · " + esc(clock(plan.at)) : ""}</p><h2 class="heading heading-sm">第 ${showRound + 1} 輪</h2><p>${esc(summary)}</p><div class="actions"><button class="btn" type="button" data-action="panel" data-panel="project">投影這一輪</button><button class="btn btn-primary" type="button" data-action="panel" data-panel="phone">備用結果碼</button></div>${stale ? `<p class="hint">名單已改過。請在本輪手動加人／移出，其他輪次的既有座位會保持不動。</p>` : ""}<p class="hint">可直接在單一輪次把人帶入組別或移出，不會重跑 AI 媒合。${manualLeaders ? `已手動改過組長。 <button class="btn btn-quiet btn-sm" type="button" data-action="reset-leaders">組長改回自動</button>` : ""}</p><div class="actions"><button class="btn" type="button" data-action="panel" data-panel="stats">人脈統計</button></div><div class="round-switch">${plan.roundGroups.map(function (_, index) { return `<button class="btn" type="button" data-action="set-round" data-round="${index}" aria-pressed="${index === showRound}">第 ${index + 1} 輪</button>`; }).join("")}</div></section>${pool}<div class="board">${cards}</div>`;
+        ? `<section class="card"><p class="eyebrow">已報到未分組</p><h2 class="heading heading-sm">${unassigned.length} 人</h2><ul class="unassigned-list">${unassigned.map(function (person) {
+          const hasCard = Boolean(plan.cards && plan.cards[person.id]);
+          return `<li><strong>${esc(person.name)}</strong><span class="meta">${esc(roleLine(person) || (hasCard ? "本輪尚未入組" : "已報到，尚未寫組別"))}</span><label class="leader-pick">寫入組別<select class="select" data-unassigned-assign="${showRound}" data-person-id="${esc(person.id)}"><option value="">選擇組別</option>${groupOptions}</select></label></li>`;
+        }).join("")}</ul><p class="hint">直接選組別寫入，或用各組下方的「加入本組」。只改目前這一輪，其他輪次不動；不會重跑媒合。</p></section>`
+        : `<section class="card"><p class="eyebrow">已報到未分組</p><p class="hint">這一輪已報到的人都已入組。</p></section>`;
+      return `<section class="card" id="result-anchor"><p class="eyebrow">分組結果${plan.at ? " · " + esc(clock(plan.at)) : ""}</p><h2 class="heading heading-sm">第 ${showRound + 1} 輪</h2><p>${esc(summary)}</p><div class="actions"><button class="btn" type="button" data-action="panel" data-panel="project">投影這一輪</button><button class="btn btn-primary" type="button" data-action="panel" data-panel="phone">備用結果碼</button></div>${stale ? `<p class="hint">名單已改過。請在「已報到未分組」直接寫組別，或其他組用「加入本組」；其他輪次的既有座位會保持不動。</p>` : ""}<p class="hint">可直接在單一輪次把人寫入組別或移出，不會重跑 AI 媒合。${manualLeaders ? `已手動改過組長。 <button class="btn btn-quiet btn-sm" type="button" data-action="reset-leaders">組長改回自動</button>` : ""}</p><div class="actions"><button class="btn" type="button" data-action="panel" data-panel="stats">人脈統計</button></div><div class="round-switch">${plan.roundGroups.map(function (_, index) { return `<button class="btn" type="button" data-action="set-round" data-round="${index}" aria-pressed="${index === showRound}">第 ${index + 1} 輪</button>`; }).join("")}</div></section>${pool}<div class="board">${cards}</div>`;
     }
 
     function rankListHtml(rows, emptyText) {
@@ -3356,15 +3383,23 @@
         if (location.hash.startsWith("#host") && hostPanel === "setup") render();
         return;
       }
-      if (event.target.dataset.roundAdd !== undefined) {
+      if (event.target.dataset.roundAdd !== undefined || event.target.dataset.unassignedAssign !== undefined) {
         const plan = loadPlan();
         const roster = loadRoster();
         if (!plan) return;
-        const personId = event.target.value;
-        if (!personId) return;
-        const roundIndex = Number(event.target.dataset.roundAdd);
-        const groupIndex = Number(event.target.dataset.groupIndex);
-        if (!Number.isInteger(roundIndex) || !Number.isInteger(groupIndex)) return;
+        let personId = "";
+        let roundIndex = -1;
+        let groupIndex = -1;
+        if (event.target.dataset.unassignedAssign !== undefined) {
+          personId = event.target.dataset.personId || "";
+          roundIndex = Number(event.target.dataset.unassignedAssign);
+          groupIndex = Number(event.target.value);
+        } else {
+          personId = event.target.value;
+          roundIndex = Number(event.target.dataset.roundAdd);
+          groupIndex = Number(event.target.dataset.groupIndex);
+        }
+        if (!personId || !Number.isInteger(roundIndex) || !Number.isInteger(groupIndex) || groupIndex < 0) return;
         if (!plan.roundGroups[roundIndex]) return;
         if (!plan.roundGroups[roundIndex][groupIndex]) plan.roundGroups[roundIndex][groupIndex] = [];
         // 先從本輪其他組拿掉，避免同一輪重複入組
@@ -3376,7 +3411,7 @@
         commitRoundSeatChange(
           plan,
           roster,
-          "已把" + (who ? who.name : "這個人") + "帶入第 " + (roundIndex + 1) + " 輪第 " + (groupIndex + 1) + " 組。",
+          "已把" + (who ? who.name : "這個人") + "寫入第 " + (roundIndex + 1) + " 輪第 " + (groupIndex + 1) + " 組。",
         );
         return;
       }

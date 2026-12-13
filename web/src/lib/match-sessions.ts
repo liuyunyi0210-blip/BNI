@@ -631,23 +631,50 @@ export async function replaceReporterFeedbackForDevice(
   return writeReporterEdges(session.id, who.name, entries);
 }
 
-/** 主持改組長／手動調組後，把最新組別寫回場次（不改出席名單）。 */
-export async function updateSessionCards(sessionId: string, cards: unknown) {
+/**
+ * 主持改組長／手動調組後，把最新組別寫回場次。
+ * 可附帶 rosterAdd：把「已報到、剛手動寫入組別」的人追加進場次名單（只增不減），
+ * 否則 sanitize 會丟掉不在原名單上的卡片。
+ */
+export async function updateSessionCards(
+  sessionId: string,
+  cards: unknown,
+  rosterAdd?: unknown,
+) {
   const session = await getMatchSession(sessionId);
   if (!session) return { error: "找不到這場媒合" as const };
-  const filtered = sanitizeGroupCards(cards, session.roster);
+
+  const addNames = Array.isArray(rosterAdd)
+    ? rosterAdd.map((name) => clean(name, 20)).filter(Boolean)
+    : [];
+  const nextRoster = Array.from(new Set([...session.roster, ...addNames]));
+  const filtered = sanitizeGroupCards(cards, nextRoster);
   if (!filtered.length) return { error: "沒有可更新的組別" as const };
+
   const rows = await sql<{ plan_json: unknown }>(
     `select plan_json from match_sessions where id = $1 limit 1`,
     [session.id],
   );
   const plan = parsePlan(rows[0]?.plan_json);
   plan.cards = filtered;
-  await sql(`update match_sessions set plan_json = $2::jsonb where id = $1`, [
-    session.id,
-    JSON.stringify(plan),
-  ]);
-  return { ok: true as const, cards: filtered.length };
+
+  if (nextRoster.length !== session.roster.length) {
+    await sql(
+      `update match_sessions set plan_json = $2::jsonb, roster_json = $3::jsonb where id = $1`,
+      [session.id, JSON.stringify(plan), JSON.stringify(nextRoster)],
+    );
+  } else {
+    await sql(`update match_sessions set plan_json = $2::jsonb where id = $1`, [
+      session.id,
+      JSON.stringify(plan),
+    ]);
+  }
+  return {
+    ok: true as const,
+    cards: filtered.length,
+    roster: nextRoster.length,
+    rosterAdded: Math.max(0, nextRoster.length - session.roster.length),
+  };
 }
 
 export async function addHostFeedbackEdges(sessionId: string, edges: MatchFeedbackEdge[]) {
