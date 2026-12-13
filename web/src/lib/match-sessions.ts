@@ -631,7 +631,7 @@ export async function replaceReporterFeedbackForDevice(
   return writeReporterEdges(session.id, who.name, entries);
 }
 
-/** 主持改組長後，把最新組別寫回場次，前台手機下一輪詢詢就會看到。 */
+/** 主持改組長／手動調組後，把最新組別寫回場次（不改出席名單）。 */
 export async function updateSessionCards(sessionId: string, cards: unknown) {
   const session = await getMatchSession(sessionId);
   if (!session) return { error: "找不到這場媒合" as const };
