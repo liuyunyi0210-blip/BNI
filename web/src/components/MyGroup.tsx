@@ -528,9 +528,6 @@ export function MyGroup() {
                                 onClick={() => setQty(mate.name, field, qty)}
                               >
                                 {qty}
-                                <span className="qty-unit" aria-hidden="true">
-                                  人
-                                </span>
                               </button>
                             );
                           })}

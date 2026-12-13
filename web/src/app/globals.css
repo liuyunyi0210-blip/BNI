@@ -383,25 +383,11 @@ p { margin: 0; }
 }
 
 .qty-picks .btn {
-  display: inline-flex;
-  flex-direction: column;
-  justify-content: center;
-  align-items: center;
-  gap: 0;
   width: 100%;
   min-width: 0;
-  min-height: 44px;
-  padding-block: 4px;
+  min-height: 40px;
   padding-inline: 0;
-  line-height: 1.1;
   font-variant-numeric: tabular-nums;
-}
-
-.qty-picks .qty-unit {
-  font-size: 10px;
-  font-weight: 600;
-  letter-spacing: 0.02em;
-  opacity: 0.78;
 }
 
 .sync-status.is-ok { color: var(--app-accent); font-weight: 600; }
