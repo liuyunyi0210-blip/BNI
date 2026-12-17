@@ -4,10 +4,14 @@
  * 因此不要在這裡重設 button / input / select 等元素樣式。
  */
 :root {
-  --color-brand: #7a2e2e;
+  /* BNI Brand Standards（2020）：BNI Red #CF2030／Pantone 186。舊酒紅、灰、藍色盤已停用。 */
+  --color-brand: #cf2030;
+  --color-brand-ink: #fff;
+  --color-brand-text: #cf2030;
   --font-sans: "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", "Helvetica Neue";
-  --app-accent: #7a2e2e;
-  --app-accent-soft: #f4e9e6;
+  --app-accent: var(--color-brand);
+  --app-accent-soft: #fbecee;
+  --app-granite: #64666a;
 }
 
 html, body {
@@ -20,8 +24,8 @@ body {
   color: var(--color-text-body);
   line-height: 1.55;
   background:
-    radial-gradient(ellipse 80% 50% at 10% -10%, rgba(122, 46, 46, 0.07), transparent 55%),
-    radial-gradient(ellipse 60% 40% at 100% 0%, rgba(196, 106, 47, 0.06), transparent 50%),
+    radial-gradient(ellipse 80% 50% at 10% -10%, rgba(207, 32, 48, 0.08), transparent 55%),
+    radial-gradient(ellipse 60% 40% at 100% 0%, rgba(100, 102, 106, 0.07), transparent 50%),
     var(--color-surface-base);
 }
 
@@ -333,7 +337,7 @@ p { margin: 0; }
 }
 
 .feedback-mate-head .avatar {
-  background: color-mix(in srgb, var(--app-accent) 82%, #3a1a1a);
+  background: color-mix(in srgb, var(--app-accent) 78%, #000);
   color: #fff;
   font-weight: 650;
 }

@@ -9,8 +9,11 @@
   <style>
     /* 媒合台：Master UI 負責元件；這裡只留場次／投影／頒獎／組別特有版面 */
     :root {
-      --app-accent: #7a2e2e;
-      --color-brand: #7a2e2e;
+      --color-brand: #cf2030;
+      --color-brand-ink: #fff;
+      --color-brand-text: #cf2030;
+      --app-accent: var(--color-brand);
+      --app-accent-soft: #fbecee;
       --font-sans: "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", "Helvetica Neue";
     }
     html, body { margin: 0; min-height: 100%; }
@@ -19,8 +22,8 @@
       color: var(--color-text-body);
       line-height: 1.55;
       background:
-        radial-gradient(ellipse 80% 50% at 10% -10%, rgba(122, 46, 46, 0.07), transparent 55%),
-        radial-gradient(ellipse 60% 40% at 100% 0%, rgba(196, 106, 47, 0.06), transparent 50%),
+        radial-gradient(ellipse 80% 50% at 10% -10%, rgba(207, 32, 48, 0.08), transparent 55%),
+        radial-gradient(ellipse 60% 40% at 100% 0%, rgba(100, 102, 106, 0.07), transparent 50%),
         var(--color-surface-base, #f7f7f8);
       padding-bottom: env(safe-area-inset-bottom);
     }
@@ -142,7 +145,7 @@
       padding: 1px 7px;
       border-radius: 999px;
       border: 1px solid color-mix(in srgb, var(--app-accent) 22%, var(--color-line-divider, #e5e5e5));
-      background: color-mix(in srgb, var(--app-accent-soft, #f4e9e6) 70%, #fff);
+      background: color-mix(in srgb, var(--app-accent-soft, #fbecee) 70%, #fff);
       color: var(--app-accent);
       font-size: 11px;
       font-weight: 700;
@@ -353,8 +356,8 @@
       inset: -10% -5%;
       z-index: -2;
       background:
-        radial-gradient(ellipse 70% 55% at 50% 18%, rgba(122, 46, 46, 0.16), transparent 62%),
-        radial-gradient(ellipse 50% 40% at 15% 85%, rgba(196, 106, 47, 0.12), transparent 70%),
+        radial-gradient(ellipse 70% 55% at 50% 18%, rgba(207, 32, 48, 0.14), transparent 62%),
+        radial-gradient(ellipse 50% 40% at 15% 85%, rgba(100, 102, 106, 0.12), transparent 70%),
         linear-gradient(180deg, #ebe4d8 0%, var(--color-surface-base, #f7f7f8) 48%, #e7dfd2 100%);
       animation: award-bg 7s ease-in-out infinite alternate;
     }
@@ -440,7 +443,7 @@
       border: 1px solid color-mix(in srgb, var(--app-accent) 40%, var(--color-line-contour, #ddd));
       border-top: 4px solid #c9a227;
       background: linear-gradient(180deg, #fff8f2 0%, #fff 72%);
-      box-shadow: 0 10px 28px rgba(122, 46, 46, 0.12);
+      box-shadow: 0 10px 28px rgba(207, 32, 48, 0.12);
       animation: award-pop 0.85s cubic-bezier(.2,.8,.2,1) 2.5s forwards;
     }
     .award-place .medal {
@@ -2040,7 +2043,7 @@
       hostFeedback: "bni-match-host-feedback-v1",
       chapter: "bni-match-chapter-v1"
     };
-    const COLORS = ["#7a2e2e", "#2c5f8a", "#2f7d55", "#6a4c93", "#c46a2f", "#8c3d4a", "#3d6b8c", "#5c534c"];
+    const COLORS = ["#cf2030", "#2c5f8a", "#2f7d55", "#6a4c93", "#c46a2f", "#8c3d4a", "#3d6b8c", "#5c534c"];
     let CHAPTER = [];
     let chapterRosterLoaded = false;
     let chapterRosterLoading = false;
@@ -3118,7 +3121,7 @@
     }
 
     function awardConfettiHtml() {
-      const colors = ["#7a2e2e", "#c46a2f", "#2c5f8a", "#2f7d55", "#b08d57", "#8c3d4a"];
+      const colors = ["#cf2030", "#c46a2f", "#2c5f8a", "#2f7d55", "#b08d57", "#8c3d4a"];
       let html = "";
       for (let i = 0; i < 28; i += 1) {
         const left = 4 + (i * 37) % 92;
