@@ -11,7 +11,6 @@
   --font-sans: "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", "Helvetica Neue";
   --app-accent: var(--color-brand);
   --app-accent-soft: #fbecee;
-  --app-granite: #64666a;
 }
 
 html, body {
