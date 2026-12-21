@@ -197,7 +197,7 @@ export function AdminMembers() {
             >
               {CHAPTERS.map((name) => (
                 <option key={name} value={name}>
-                  {name}
+                  {name}分會
                 </option>
               ))}
               <option value={GUEST_CHAPTER}>{GUEST_CHAPTER}</option>

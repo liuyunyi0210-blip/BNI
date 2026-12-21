@@ -212,8 +212,8 @@ export async function ensureDefaultOpenEvent(): Promise<MatchEvent> {
   const open = await getOpenMatchEvent();
   if (open) return open;
   const created = await openMatchEvent({
-    eventDate: "2026-12-13",
-    title: "12月13日場次",
+    eventDate: "2027-01-06",
+    title: "1月6日場次",
   });
   if ("error" in created) throw new Error(created.error);
   return created.event;

@@ -1,4 +1,5 @@
-export const CHAPTERS = ["大展", "大豪", "大商之道", "大芯"] as const;
+/** 順序固定（資料碼用索引）。新分會只加在最後。 */
+export const CHAPTERS = ["大展", "大豪", "大商之道", "大芯", "大恩"] as const;
 export const GUEST_CHAPTER = "來賓";
 
 /** 編碼順序固定（資料碼相容），顯示用 CHAIN_GROUPS 分類。 */

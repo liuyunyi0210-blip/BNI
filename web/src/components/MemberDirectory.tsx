@@ -129,7 +129,7 @@ export function MemberDirectory() {
                 checked={chapter === name}
                 onChange={() => setChapter(name)}
               />
-              {name || "全部"}
+              {name ? chapterLabel(name) : "全部"}
             </label>
           ))}
         </div>
