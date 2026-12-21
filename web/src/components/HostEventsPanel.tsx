@@ -74,7 +74,7 @@ export function HostEventsPanel() {
       <p className="eyebrow">場次管理</p>
       <h2 className="heading heading-sm">目前開啟的場次</h2>
       <p className="hint">
-        這次是 12 月 13 日場次。會員不用選場次，前台會自動帶入目前開啟的這一場。之後要辦下一場，再從這裡開啟新場次。
+        下一場是 1 月 6 日。會員不用選場次，前台會自動帶入目前開啟的這一場。之後要辦再下一場，再從這裡開啟新場次。
       </p>
       {status ? <p className="alert alert-success">{status}</p> : null}
       {error ? <p className="alert alert-danger">{error}</p> : null}
@@ -113,7 +113,7 @@ export function HostEventsPanel() {
             className="input"
             value={title}
             onChange={(e) => setTitle(e.target.value)}
-            placeholder="例如：1月10日場次"
+            placeholder="例如：1月6日場次"
           />
         </label>
         <div className="actions" style={{ gridColumn: "1 / -1" }}>
