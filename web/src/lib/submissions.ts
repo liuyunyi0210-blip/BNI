@@ -1,7 +1,15 @@
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import { sql } from "./db";
 import { canonicalChapter } from "./constants";
-import { createMember, markMemberRegistered, normalizeMember, updateMember, type MemberInput } from "./members";
+import {
+  createMember,
+  markMemberRegistered,
+  normalizeMember,
+  normalizeSelfRegistration,
+  updateMember,
+  validateSelfRegistration,
+  type MemberInput,
+} from "./members";
 
 export type { MemberInput };
 
@@ -107,7 +115,9 @@ export async function submitGuestProfile(
     }
   | { error: string }
 > {
-  const normalized = normalizeMember({
+  const selfError = validateSelfRegistration(input);
+  if (selfError) return selfError;
+  const normalized = normalizeMember(normalizeSelfRegistration({
     name: input.name,
     chapter: input.chapter,
     role: input.role,
@@ -116,7 +126,7 @@ export async function submitGuestProfile(
     chain: input.chain,
     have: input.have,
     want: input.want,
-  });
+  }));
   if ("error" in normalized) return normalized;
 
   await sql(

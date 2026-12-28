@@ -8,7 +8,13 @@ export const FRIEND_CHAPTER = "BNI友會";
 export function canonicalChapter(value: string): string {
   const text = String(value || "").trim().replace(/分會$/, "");
   if (text === "大恩" || text === FRIEND_CHAPTER) return FRIEND_CHAPTER;
+  if (text === GUEST_CHAPTER || text === "訪客" || text.toLowerCase() === "guest") return GUEST_CHAPTER;
   return text;
+}
+
+/** 分會選「來賓」（含訪客／guest）時走簡化登錄。 */
+export function isGuestChapter(value: string): boolean {
+  return canonicalChapter(value) === GUEST_CHAPTER;
 }
 
 export function chapterLabel(chapter: string): string {

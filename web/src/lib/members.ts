@@ -1,5 +1,5 @@
 import { sql } from "./db";
-import { CHAPTERS, MEMBER_CSV_HEADERS, canonicalChapter, type MemberCsvHeader } from "./constants";
+import { CHAPTERS, GUEST_CHAPTER, MEMBER_CSV_HEADERS, canonicalChapter, isGuestChapter, type MemberCsvHeader } from "./constants";
 
 export type Member = {
   id: number;
@@ -54,6 +54,31 @@ function clean(value: unknown, max = 200): string {
 function knownChapter(value: unknown): string {
   const text = canonicalChapter(clean(value, 40));
   return (CHAPTERS as readonly string[]).includes(text) ? text : text;
+}
+
+/** 自行登錄：來賓只要求姓名、公司、服務。會員 API 仍只強制姓名，其餘維持表單驗證。 */
+export function validateSelfRegistration(input: MemberInput): { error: string } | null {
+  const name = clean(input.name, 40);
+  if (!name) return { error: "姓名必填" };
+  if (!isGuestChapter(clean(input.chapter, 40))) return null;
+  if (!clean(input.company, 80)) return { error: "公司必填" };
+  if (!clean(input.have, 240) && !clean(input.industry, 40)) return { error: "服務必填" };
+  return null;
+}
+
+/** 來賓自行登錄只保留姓名、分會、公司、服務，寫進行業與「有的資源」方便型錄與媒合。 */
+export function normalizeSelfRegistration(input: MemberInput): MemberInput {
+  if (!isGuestChapter(String(input.chapter || ""))) return input;
+  const service = clean(input.have, 240) || clean(input.industry, 40);
+  return {
+    ...input,
+    chapter: GUEST_CHAPTER,
+    role: "",
+    industry: clean(service, 40),
+    chain: "",
+    have: service,
+    want: "",
+  };
 }
 
 export function normalizeMember(input: MemberInput): MemberInput | { error: string } {

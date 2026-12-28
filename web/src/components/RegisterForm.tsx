@@ -1,7 +1,7 @@
 "use client";
 
 import { FormEvent, useEffect, useRef, useState } from "react";
-import { CHAPTERS, GUEST_CHAPTER, canonicalChapter, chapterLabel } from "../lib/constants";
+import { CHAPTERS, GUEST_CHAPTER, canonicalChapter, chapterLabel, isGuestChapter } from "../lib/constants";
 import { readDeviceEditToken, writeDeviceEditToken } from "../lib/device-bind";
 import { packWant } from "../lib/want";
 import { ChainSelect } from "./ChainSelect";
@@ -40,6 +40,8 @@ export function RegisterForm() {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [honeypot, setHoneypot] = useState("");
   const [formStartedAt] = useState(() => Date.now());
+  const guest = isGuestChapter(form.chapter);
+  const service = form.have || form.industry;
 
   useEffect(() => {
     fetch("/api/host", { credentials: "same-origin" }).catch(() => {});
@@ -75,8 +77,20 @@ export function RegisterForm() {
     event.preventDefault();
     setBusy(true);
     setReceipt(null);
-    const want = packWant(form.wantNetwork, form.wantClients);
-    if (!want) {
+    if (guest) {
+      if (!form.company.trim()) {
+        setReceipt({ ok: false, message: "請填公司" });
+        setBusy(false);
+        return;
+      }
+      if (!service.trim()) {
+        setReceipt({ ok: false, message: "請填服務" });
+        setBusy(false);
+        return;
+      }
+    }
+    const want = guest ? "" : packWant(form.wantNetwork, form.wantClients);
+    if (!guest && !want) {
       setReceipt({ ok: false, message: "請至少填「業務人脈」或「目標客戶」其中一項" });
       setBusy(false);
       return;
@@ -98,11 +112,11 @@ export function RegisterForm() {
         body: JSON.stringify({
           name: form.name,
           chapter: form.chapter,
-          role: form.role,
+          role: guest ? "" : form.role,
           company: form.company,
-          industry: form.industry,
-          chain: form.chain,
-          have: form.have,
+          industry: guest ? service : form.industry,
+          chain: guest ? "" : form.chain,
+          have: guest ? service : form.have,
           want,
           editToken: editToken || undefined,
           website: honeypot,
@@ -143,7 +157,11 @@ export function RegisterForm() {
     <section className="card">
       <p className="eyebrow">訪客</p>
       <h2 className="heading heading-sm">登錄我的媒合資料</h2>
-      <p className="hint">不必登入。按下送出後會跳出訊息窗，寫明已送出或沒有送出。送出後記為已報名，型錄會立刻看到你；要進現場分組，還得等主辦在現場報到勾選。原本就在正式名單裡的人，更新名片要等主辦核准。</p>
+      <p className="hint">
+        {guest
+          ? "來賓只要填姓名、公司與服務。按下送出後會跳出訊息窗，寫明已送出或沒有送出。送出後記為已報名，型錄會立刻看到你；要進現場分組，還得等主辦在現場報到勾選。"
+          : "不必登入。按下送出後會跳出訊息窗，寫明已送出或沒有送出。送出後記為已報名，型錄會立刻看到你；要進現場分組，還得等主辦在現場報到勾選。原本就在正式名單裡的人，更新名片要等主辦核准。"}
+      </p>
       <form className="form grid two" onSubmit={onSubmit}>
         <label className="hp" aria-hidden="true">
           網站
@@ -173,66 +191,88 @@ export function RegisterForm() {
             <option value={GUEST_CHAPTER}>{GUEST_CHAPTER}</option>
           </select>
         </label>
+        {guest ? null : (
+          <label className="field">
+            幹部職務（選填）
+            <RoleSelect value={form.role} onChange={(role) => setForm({ ...form, role })} />
+          </label>
+        )}
         <label className="field">
-          幹部職務（選填）
-          <RoleSelect value={form.role} onChange={(role) => setForm({ ...form, role })} />
-        </label>
-        <label className="field">
-          公司
-          <input className="input" value={form.company} onChange={(e) => setForm({ ...form, company: e.target.value })} />
-        </label>
-        <label className="field" style={{ gridColumn: "1 / -1" }}>
-          行業別
-          <input className="input" value={form.industry} onChange={(e) => setForm({ ...form, industry: e.target.value })} />
-        </label>
-        <ChainSelect value={form.chain} onChange={(chain) => setForm({ ...form, chain })} />
-        <label className="field" style={{ gridColumn: "1 / -1" }}>
-          我有的資源*
-          <textarea className="input"
-            required
-            value={form.have}
-            onChange={(e) => setForm({ ...form, have: e.target.value })}
-            placeholder="例如：能介紹裝修案源、企業系統導入經驗"
+          {guest ? "公司*" : "公司"}
+          <input
+            className="input"
+            required={guest}
+            value={form.company}
+            onChange={(e) => setForm({ ...form, company: e.target.value })}
           />
-          <span className="field-hint">請填寫你的BNI第二表：GAINS的人脈資源</span>
         </label>
-        <div className="want-pair">
-          <label className="field">
-            想要的資源 · 業務人脈
-            <textarea className="input"
-              value={form.wantNetwork}
-              onChange={(e) => setForm({ ...form, wantNetwork: e.target.value })}
-              placeholder="想認識哪些同行／合作夥伴"
+        {guest ? (
+          <label className="field" style={{ gridColumn: "1 / -1" }}>
+            服務*
+            <input
+              className="input"
+              required
+              value={service}
+              onChange={(e) => setForm({ ...form, have: e.target.value, industry: e.target.value })}
+              placeholder="例如：室內設計、企業貸款"
             />
-            <span className="field-hint">請填寫你的BNI第三表：業務人脈圈之內容</span>
           </label>
-          <label className="field">
-            想要的資源 · 目標客戶
-            <textarea className="input"
-              value={form.wantClients}
-              onChange={(e) => setForm({ ...form, wantClients: e.target.value })}
-              placeholder="想接觸哪類客戶或案源"
-            />
-            <span className="field-hint">請填寫你的BNI第四表：十大客戶表之內容</span>
-          </label>
-        </div>
-        <section className="well want-help" style={{ gridColumn: "1 / -1" }}>
-          <strong>怎麼填？</strong>
-          <ul>
-            <li>
-              <strong>我有的資源</strong>：請填寫你的BNI第二表：GAINS的人脈資源
-            </li>
-            <li>
-              <strong>業務人脈</strong>：請填寫你的BNI第三表：業務人脈圈之內容
-            </li>
-            <li>
-              <strong>目標客戶</strong>：請填寫你的BNI第四表：十大客戶表之內容
-            </li>
-          </ul>
-        </section>
-        <p className="hint" style={{ gridColumn: "1 / -1", marginTop: -4 }}>
-          「業務人脈」與「目標客戶」至少填一項。
-        </p>
+        ) : (
+          <>
+            <label className="field" style={{ gridColumn: "1 / -1" }}>
+              行業別
+              <input className="input" value={form.industry} onChange={(e) => setForm({ ...form, industry: e.target.value })} />
+            </label>
+            <ChainSelect value={form.chain} onChange={(chain) => setForm({ ...form, chain })} />
+            <label className="field" style={{ gridColumn: "1 / -1" }}>
+              我有的資源*
+              <textarea className="input"
+                required
+                value={form.have}
+                onChange={(e) => setForm({ ...form, have: e.target.value })}
+                placeholder="例如：能介紹裝修案源、企業系統導入經驗"
+              />
+              <span className="field-hint">請填寫你的BNI第二表：GAINS的人脈資源</span>
+            </label>
+            <div className="want-pair">
+              <label className="field">
+                想要的資源 · 業務人脈
+                <textarea className="input"
+                  value={form.wantNetwork}
+                  onChange={(e) => setForm({ ...form, wantNetwork: e.target.value })}
+                  placeholder="想認識哪些同行／合作夥伴"
+                />
+                <span className="field-hint">請填寫你的BNI第三表：業務人脈圈之內容</span>
+              </label>
+              <label className="field">
+                想要的資源 · 目標客戶
+                <textarea className="input"
+                  value={form.wantClients}
+                  onChange={(e) => setForm({ ...form, wantClients: e.target.value })}
+                  placeholder="想接觸哪類客戶或案源"
+                />
+                <span className="field-hint">請填寫你的BNI第四表：十大客戶表之內容</span>
+              </label>
+            </div>
+            <section className="well want-help" style={{ gridColumn: "1 / -1" }}>
+              <strong>怎麼填？</strong>
+              <ul>
+                <li>
+                  <strong>我有的資源</strong>：請填寫你的BNI第二表：GAINS的人脈資源
+                </li>
+                <li>
+                  <strong>業務人脈</strong>：請填寫你的BNI第三表：業務人脈圈之內容
+                </li>
+                <li>
+                  <strong>目標客戶</strong>：請填寫你的BNI第四表：十大客戶表之內容
+                </li>
+              </ul>
+            </section>
+            <p className="hint" style={{ gridColumn: "1 / -1", marginTop: -4 }}>
+              「業務人脈」與「目標客戶」至少填一項。
+            </p>
+          </>
+        )}
         <div className="actions" style={{ gridColumn: "1 / -1" }}>
           <button className="btn btn-primary" type="submit" disabled={busy}>
             {busy ? "送出中…" : receipt?.ok ? "已送出，可再改後重送" : receipt ? "再送一次" : "送出媒合資料"}
