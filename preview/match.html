@@ -1402,14 +1402,14 @@
         const names = card.rounds[i].mates.map(function (mate) { return mate.name; });
         names.forEach(function (mateName) {
           const row = saved[mateName] || {};
-          if (!(row.giveNetwork || row.recvNetwork || row.giveBusiness || row.recvBusiness)) return;
+          if (!(row.giveNetwork || row.giveBusiness)) return;
           entries.push({
             round: i + 1,
             mate: mateName,
             giveNetwork: Boolean(row.giveNetwork),
-            recvNetwork: Boolean(row.recvNetwork),
+            recvNetwork: false,
             giveBusiness: Boolean(row.giveBusiness),
-            recvBusiness: Boolean(row.recvBusiness)
+            recvBusiness: false
           });
         });
       }
@@ -1896,7 +1896,7 @@
       const saved = preview ? {} : loadRoundFeedback(card.name, index);
       const feedback = !preview && round.mates.length ? `<div class="feedback-block"><h2>這一輪的引薦回饋</h2><p class="hint">對同組的人勾選即可，可複選。填完再產生回饋碼給主持掃。</p>${round.mates.map(function (mate) {
         const row = saved[mate.name] || {};
-        return `<div class="feedback-mate" data-mate="${esc(mate.name)}"><strong>${esc(mate.name)}</strong><div class="feedback-flags"><label><input type="checkbox" data-fb="giveNetwork" data-card="${esc(card.name)}" data-round="${index}" data-mate="${esc(mate.name)}"${row.giveNetwork ? " checked" : ""}>我有提供人脈引薦</label><label><input type="checkbox" data-fb="recvNetwork" data-card="${esc(card.name)}" data-round="${index}" data-mate="${esc(mate.name)}"${row.recvNetwork ? " checked" : ""}>我有收到人脈引薦</label><label><input type="checkbox" data-fb="giveBusiness" data-card="${esc(card.name)}" data-round="${index}" data-mate="${esc(mate.name)}"${row.giveBusiness ? " checked" : ""}>我有提供商機引薦</label><label><input type="checkbox" data-fb="recvBusiness" data-card="${esc(card.name)}" data-round="${index}" data-mate="${esc(mate.name)}"${row.recvBusiness ? " checked" : ""}>我有收到商機引薦</label></div></div>`;
+        return `<div class="feedback-mate" data-mate="${esc(mate.name)}"><strong>${esc(mate.name)}</strong><div class="feedback-flags"><label><input type="checkbox" data-fb="giveNetwork" data-card="${esc(card.name)}" data-round="${index}" data-mate="${esc(mate.name)}"${row.giveNetwork ? " checked" : ""}>我有提供人脈引薦</label><label><input type="checkbox" data-fb="giveBusiness" data-card="${esc(card.name)}" data-round="${index}" data-mate="${esc(mate.name)}"${row.giveBusiness ? " checked" : ""}>我有提供商機引薦</label></div></div>`;
       }).join("")}</div>` : "";
       let feedbackQr = "";
       if (!preview && showFeedbackQr) {
@@ -2175,7 +2175,9 @@
           recvBusiness: false
         }, saved[mate] || {});
         row[fieldName] = Boolean(event.target.checked);
-        if (!(row.giveNetwork || row.recvNetwork || row.giveBusiness || row.recvBusiness)) delete saved[mate];
+        row.recvNetwork = false;
+        row.recvBusiness = false;
+        if (!(row.giveNetwork || row.giveBusiness)) delete saved[mate];
         else saved[mate] = row;
         saveRoundFeedback(name, roundIndex, saved);
         showFeedbackQr = false;
