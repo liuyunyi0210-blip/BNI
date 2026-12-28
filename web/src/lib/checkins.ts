@@ -1,4 +1,5 @@
 import { sql } from "./db";
+import { canonicalChapter } from "./constants";
 import { getOpenMatchEvent, type MatchEvent } from "./match-events";
 import { removePersonBindCode, upsertPersonBindCode } from "./person-bind-codes";
 
@@ -17,7 +18,7 @@ export function attendanceKey(
   chapter: unknown,
 ): { nameKey: string; chapterKey: string; name: string; chapter: string } | { error: string } {
   const displayName = clean(name, 40);
-  const displayChapter = clean(chapter, 40).replace(/分會$/, "");
+  const displayChapter = canonicalChapter(clean(chapter, 40));
   if (!displayName) return { error: "請提供姓名" };
   return {
     name: displayName,

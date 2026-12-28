@@ -1,5 +1,5 @@
 import { sql } from "./db";
-import { CHAPTERS, MEMBER_CSV_HEADERS, type MemberCsvHeader } from "./constants";
+import { CHAPTERS, MEMBER_CSV_HEADERS, canonicalChapter, type MemberCsvHeader } from "./constants";
 
 export type Member = {
   id: number;
@@ -52,7 +52,7 @@ function clean(value: unknown, max = 200): string {
 }
 
 function knownChapter(value: unknown): string {
-  const text = clean(value, 40).replace(/分會$/, "");
+  const text = canonicalChapter(clean(value, 40));
   return (CHAPTERS as readonly string[]).includes(text) ? text : text;
 }
 
@@ -88,7 +88,7 @@ function memberWhere(opts: {
   if (opts.registeredOnly) where.push("registered = true");
   if (opts.checkedInOnly) where.push("checked_in = true");
   if (opts.chapter) {
-    params.push(opts.chapter);
+    params.push(canonicalChapter(opts.chapter));
     where.push(`chapter = $${params.length}`);
   }
   if (opts.q) {
@@ -167,7 +167,8 @@ export async function listMembers(opts: {
   checkedInOnly?: boolean;
 } = {}): Promise<RosterMember[]> {
   const { sqlText, params } = rosterQuery(opts, "*");
-  return sql<RosterMember>(sqlText, params);
+  const rows = await sql<RosterMember>(sqlText, params);
+  return rows.map((row) => ({ ...row, chapter: canonicalChapter(row.chapter) }));
 }
 
 export async function countMembersByChapter(): Promise<{ chapter: string; count: number }[]> {
@@ -195,7 +196,8 @@ export async function listPublicMembers(opts: {
   params.push(offset);
   const offsetIndex = params.length;
   const sqlText = `${rosterSql} limit $${limitIndex} offset $${offsetIndex}`;
-  return sql<PublicMember>(sqlText, params);
+  const rows = await sql<PublicMember>(sqlText, params);
+  return rows.map((row) => ({ ...row, chapter: canonicalChapter(row.chapter) }));
 }
 
 export async function getMember(id: number): Promise<Member | null> {

@@ -1,5 +1,6 @@
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import { sql } from "./db";
+import { canonicalChapter } from "./constants";
 import { createMember, markMemberRegistered, normalizeMember, updateMember, type MemberInput } from "./members";
 
 export type { MemberInput };
@@ -70,11 +71,12 @@ async function updatePendingSubmission(
 }
 
 export async function listPendingSubmissions(): Promise<Submission[]> {
-  return sql<Submission>(
+  const rows = await sql<Submission>(
     `select id, name, chapter, role, company, industry, chain, have, want, status, created_at, reviewed_at,
             '' as edit_token
      from member_submissions where status = 'pending' order by created_at desc limit 200`,
   );
+  return rows.map((row) => ({ ...row, chapter: canonicalChapter(row.chapter) }));
 }
 
 async function findActiveMember(name: string, chapter: string) {

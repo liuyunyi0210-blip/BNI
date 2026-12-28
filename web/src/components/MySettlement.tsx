@@ -1,9 +1,9 @@
 "use client";
 
 import { useMemo, useState, type FormEvent } from "react";
+import { chapterLabel } from "../lib/constants";
 
 const NOTES_KEY = "bni-match-harvest-notes-v1";
-const GUEST_CHAPTER = "來賓";
 
 type Mate = {
   name: string;
@@ -117,7 +117,7 @@ function saveNotes(owner: string, sessionId: string, notes: Record<string, strin
 }
 
 function mateLine(mate: Mate) {
-  const chapter = mate.chapter ? (mate.chapter === GUEST_CHAPTER ? GUEST_CHAPTER : `${mate.chapter}分會`) : "";
+  const chapter = chapterLabel(mate.chapter);
   return [chapter, mate.industry, mate.chain, mate.company].filter(Boolean).join(" · ");
 }
 

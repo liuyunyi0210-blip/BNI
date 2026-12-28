@@ -1,7 +1,7 @@
 "use client";
 
 import { FormEvent, useEffect, useRef, useState } from "react";
-import { CHAPTERS, GUEST_CHAPTER } from "../lib/constants";
+import { CHAPTERS, GUEST_CHAPTER, canonicalChapter, chapterLabel } from "../lib/constants";
 import { readDeviceEditToken, writeDeviceEditToken } from "../lib/device-bind";
 import { packWant } from "../lib/want";
 import { ChainSelect } from "./ChainSelect";
@@ -167,7 +167,7 @@ export function RegisterForm() {
           >
             {CHAPTERS.map((name) => (
               <option key={name} value={name}>
-                {name}分會
+                {chapterLabel(name)}
               </option>
             ))}
             <option value={GUEST_CHAPTER}>{GUEST_CHAPTER}</option>
@@ -262,7 +262,7 @@ export function RegisterForm() {
             <>
               <p>
                 <strong>{receipt.name}</strong>
-                {receipt.chapter ? ` · ${receipt.chapter}` : ""}
+                {receipt.chapter ? ` · ${canonicalChapter(receipt.chapter)}` : ""}
               </p>
               <p>
                 {receipt.updatesExisting
