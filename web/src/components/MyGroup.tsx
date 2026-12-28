@@ -80,13 +80,7 @@ function normalizeFlags(raw: unknown): Flags {
 }
 
 function hasQty(row: Flags) {
-  return (
-    row.giveNetwork > 0 ||
-    row.recvNetwork > 0 ||
-    row.giveBusiness > 0 ||
-    row.recvBusiness > 0 ||
-    row.meet121 > 0
-  );
+  return row.giveNetwork > 0 || row.giveBusiness > 0 || row.meet121 > 0;
 }
 
 function clean(value: unknown) {
@@ -207,9 +201,9 @@ function reportEntries(card: Card, bag: FeedbackBag) {
         round: index + 1,
         mate: mate.name,
         giveNetwork: row.giveNetwork,
-        recvNetwork: row.recvNetwork,
+        recvNetwork: 0,
         giveBusiness: row.giveBusiness,
-        recvBusiness: row.recvBusiness,
+        recvBusiness: 0,
         meet121: row.meet121,
       });
     }
@@ -467,6 +461,8 @@ export function MyGroup() {
     const saved = { ...roundFlags(feedback, card.name, roundIndex) };
     const row = { ...EMPTY_FLAGS, ...(saved[mateName] || {}) };
     row[field] = field === "meet121" ? readDegree(raw) : readQty(raw);
+    row.recvNetwork = 0;
+    row.recvBusiness = 0;
     if (hasQty(row)) saved[mateName] = row;
     else delete saved[mateName];
     const next = { ...feedback, [key]: saved };
@@ -635,11 +631,9 @@ export function MyGroup() {
                   <div className="feedback-flags">
                     {(
                       [
-                        ["giveNetwork", "我有提供人脈引薦", "人數"],
-                        ["recvNetwork", "我有收到人脈引薦", "人數"],
-                        ["giveBusiness", "我有提供商機引薦", "人數"],
-                        ["recvBusiness", "我有收到商機引薦", "人數"],
                         ["meet121", "我要跟這個人約121", "程度"],
+                        ["giveNetwork", "我有提供人脈引薦", "人數"],
+                        ["giveBusiness", "我有提供商機引薦", "人數"],
                       ] as const
                     ).map(([field, label, unit]) => (
                       <div className="feedback-qty" key={field}>

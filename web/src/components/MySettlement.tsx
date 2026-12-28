@@ -267,24 +267,16 @@ export function MySettlement({ card, feedback, eventTitle, onBack }: Props) {
       <h2 className="heading heading-sm">本場引薦小計</h2>
       <ul className="settle-totals" aria-label="引薦小計">
         <li>
+          <span>約121 程度加總</span>
+          <strong>{grand.meet121}</strong>
+        </li>
+        <li>
           <span>提供人脈</span>
           <strong>{grand.giveNetwork}</strong>
         </li>
         <li>
-          <span>收到人脈</span>
-          <strong>{grand.recvNetwork}</strong>
-        </li>
-        <li>
           <span>提供商機</span>
           <strong>{grand.giveBusiness}</strong>
-        </li>
-        <li>
-          <span>收到商機</span>
-          <strong>{grand.recvBusiness}</strong>
-        </li>
-        <li>
-          <span>約121 程度加總</span>
-          <strong>{grand.meet121}</strong>
         </li>
       </ul>
 
@@ -329,9 +321,8 @@ export function MySettlement({ card, feedback, eventTitle, onBack }: Props) {
               </div>
               {!row.extra ? (
                 <p className="settle-qty hint">
-                  提供人脈 {row.totals.giveNetwork} · 收到人脈 {row.totals.recvNetwork} · 提供商機{" "}
-                  {row.totals.giveBusiness} · 收到商機 {row.totals.recvBusiness}
-                  {row.totals.meet121 > 0 ? ` · 約121 程度 ${row.totals.meet121}` : ""}
+                  約121 程度 {row.totals.meet121} · 提供人脈 {row.totals.giveNetwork} · 提供商機{" "}
+                  {row.totals.giveBusiness}
                 </p>
               ) : null}
               <label className="field">
