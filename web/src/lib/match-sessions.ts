@@ -434,7 +434,7 @@ export function referralFeedbackToCsv(edges: MatchFeedbackEdge[], opts?: { round
   for (const edge of edges) {
     if (roundFilter != null && Number(edge.round) !== roundFilter) continue;
     const kind =
-      edge.kind === "business" ? "商機引薦" : edge.kind === "meet121" ? "約121程度" : "人脈引薦";
+      edge.kind === "business" ? "成交引薦" : edge.kind === "meet121" ? "約121程度" : "人脈引薦";
     const reporter =
       clean(edge.reporter, 20) === "__host__" ? "主持補登" : clean(edge.reporter, 20) || "";
     const qty =

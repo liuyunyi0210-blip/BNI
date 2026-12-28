@@ -1676,7 +1676,7 @@
         return;
       }
       if (hostPanel === "stats") {
-        paint(`${statusHtml()}${statsHtml(plan, roster)}`, "會員產生回饋碼後，用相機掃進這一頁。", "人脈與商機引薦統計。");
+        paint(`${statusHtml()}${statsHtml(plan, roster)}`, "會員產生回饋碼後，用相機掃進這一頁。", "人脈與成交引薦統計。");
         return;
       }
       const settings = draftSettings || {
@@ -1771,11 +1771,11 @@
       const nameOptions = names.map(function (name) {
         return `<option value="${esc(name)}">${esc(name)}</option>`;
       }).join("");
-      const manual = names.length >= 2 ? `<form data-action="add-feedback"><h3>手動補一筆</h3><label class="field">輪次<select name="round">${Array.from({ length: Math.max(1, roundCount) }, function (_, index) { return `<option value="${index + 1}">第 ${index + 1} 輪</option>`; }).join("")}</select></label><label class="field">提供者<select name="giver" required><option value="">請選擇</option>${nameOptions}</select></label><label class="field">對象<select name="receiver" required><option value="">請選擇</option>${nameOptions}</select></label><div class="feedback-flags"><label><input type="checkbox" name="network" value="1" checked>人脈引薦</label><label><input type="checkbox" name="business" value="1">商機引薦</label></div><button class="primary" type="submit">加入紀錄</button></form>` : `<p class="hint">名單至少兩人，才能手動補引薦。</p>`;
+      const manual = names.length >= 2 ? `<form data-action="add-feedback"><h3>手動補一筆</h3><label class="field">輪次<select name="round">${Array.from({ length: Math.max(1, roundCount) }, function (_, index) { return `<option value="${index + 1}">第 ${index + 1} 輪</option>`; }).join("")}</select></label><label class="field">提供者<select name="giver" required><option value="">請選擇</option>${nameOptions}</select></label><label class="field">對象<select name="receiver" required><option value="">請選擇</option>${nameOptions}</select></label><div class="feedback-flags"><label><input type="checkbox" name="network" value="1" checked>人脈引薦</label><label><input type="checkbox" name="business" value="1">成交引薦</label></div><button class="primary" type="submit">加入紀錄</button></form>` : `<p class="hint">名單至少兩人，才能手動補引薦。</p>`;
       const awardBtn = king
         ? `<button class="primary" type="button" data-action="panel" data-panel="award">人脈王頒獎</button>`
         : `<button class="primary" type="button" disabled>人脈王頒獎</button>`;
-      return `<section class="panel"><p class="kicker">現場統計</p><h2>人脈王</h2><p>${king ? `${esc(king.name)} 目前 ${king.count} 筆引薦（人脈＋商機）。` : "還沒有引薦紀錄。請會員在組別頁勾選後產生回饋碼給你掃。"}</p><p class="hint">已收回饋 ${store.reporters.length}${roster.length ? " / " + roster.length : ""} 人 · 引薦紀錄 ${edges.length} 筆</p><label class="field">統計範圍<select id="stats-round">${roundOptions.join("")}</select></label><div class="actions">${awardBtn}<button class="secondary" type="button" data-action="panel" data-panel="board">回到分組表</button><button class="text-btn" type="button" data-action="clear-feedback">清空引薦統計</button></div></section><div class="split"><section class="panel"><h2>人脈王榜</h2><p class="hint">人脈引薦提供次數</p>${rankListHtml(network, "尚無人脈引薦")}</section><section class="panel"><h2>商機王榜</h2><p class="hint">商機引薦提供次數</p>${rankListHtml(business, "尚無商機引薦")}</section><section class="panel"><h2>總引薦榜</h2><p class="hint">人脈＋商機合計</p>${rankListHtml(total, "尚無紀錄")}</section><section class="panel">${manual}<p class="hint">同一輪、同一對人、同一類型只會算一次，雙方都勾也不會重複。</p></section></div>`;
+      return `<section class="panel"><p class="kicker">現場統計</p><h2>人脈王</h2><p>${king ? `${esc(king.name)} 目前 ${king.count} 筆引薦（人脈＋成交）。` : "還沒有引薦紀錄。請會員在組別頁勾選後產生回饋碼給你掃。"}</p><p class="hint">已收回饋 ${store.reporters.length}${roster.length ? " / " + roster.length : ""} 人 · 引薦紀錄 ${edges.length} 筆</p><label class="field">統計範圍<select id="stats-round">${roundOptions.join("")}</select></label><div class="actions">${awardBtn}<button class="secondary" type="button" data-action="panel" data-panel="board">回到分組表</button><button class="text-btn" type="button" data-action="clear-feedback">清空引薦統計</button></div></section><div class="split"><section class="panel"><h2>人脈王榜</h2><p class="hint">人脈引薦提供次數</p>${rankListHtml(network, "尚無人脈引薦")}</section><section class="panel"><h2>成交王榜</h2><p class="hint">成交引薦提供次數</p>${rankListHtml(business, "尚無成交引薦")}</section><section class="panel"><h2>總引薦榜</h2><p class="hint">人脈＋成交合計</p>${rankListHtml(total, "尚無紀錄")}</section><section class="panel">${manual}<p class="hint">同一輪、同一對人、同一類型只會算一次，雙方都勾也不會重複。</p></section></div>`;
     }
 
     function personLookup(roster) {
@@ -1828,8 +1828,8 @@
       if (!total.length) {
         return `<section class="award-stage"><div class="award-card"><p class="kicker">現場頒獎</p><h2 class="award-title">人脈王</h2><p class="award-empty">還沒有引薦紀錄，先收回饋碼再頒獎。</p></div>${controls}</section>`;
       }
-      const side = `<div class="award-side"><div class="chip-card"><span>人脈引薦王</span><strong>${network[0] ? esc(network[0].name) : "從缺"}</strong><span>${network[0] ? network[0].count + " 筆人脈引薦" : "尚無紀錄"}</span></div><div class="chip-card"><span>商機引薦王</span><strong>${business[0] ? esc(business[0].name) : "從缺"}</strong><span>${business[0] ? business[0].count + " 筆商機引薦" : "尚無紀錄"}</span></div></div>`;
-      return `<section class="award-stage">${awardConfettiHtml()}<div class="award-card"><p class="kicker">現場頒獎 · ${esc(scope)}</p><h2 class="award-title">本場人脈王</h2><p class="award-sub">依人脈＋商機引薦合計，先揭曉第三名、第二名，最後是人脈王。</p><div class="award-podium">${awardPlaceHtml(total[2], 3, byName)}${awardPlaceHtml(total[1], 2, byName)}${awardPlaceHtml(total[0], 1, byName)}</div>${side}</div>${controls}</section>`;
+      const side = `<div class="award-side"><div class="chip-card"><span>人脈引薦王</span><strong>${network[0] ? esc(network[0].name) : "從缺"}</strong><span>${network[0] ? network[0].count + " 筆人脈引薦" : "尚無紀錄"}</span></div><div class="chip-card"><span>成交引薦王</span><strong>${business[0] ? esc(business[0].name) : "從缺"}</strong><span>${business[0] ? business[0].count + " 筆成交引薦" : "尚無紀錄"}</span></div></div>`;
+      return `<section class="award-stage">${awardConfettiHtml()}<div class="award-card"><p class="kicker">現場頒獎 · ${esc(scope)}</p><h2 class="award-title">本場人脈王</h2><p class="award-sub">依人脈＋成交引薦合計，先揭曉第三名、第二名，最後是人脈王。</p><div class="award-podium">${awardPlaceHtml(total[2], 3, byName)}${awardPlaceHtml(total[1], 2, byName)}${awardPlaceHtml(total[0], 1, byName)}</div>${side}</div>${controls}</section>`;
     }
 
     function summaryText(plan) {
@@ -1896,7 +1896,7 @@
       const saved = preview ? {} : loadRoundFeedback(card.name, index);
       const feedback = !preview && round.mates.length ? `<div class="feedback-block"><h2>這一輪的引薦回饋</h2><p class="hint">對同組的人勾選即可，可複選。填完再產生回饋碼給主持掃。</p>${round.mates.map(function (mate) {
         const row = saved[mate.name] || {};
-        return `<div class="feedback-mate" data-mate="${esc(mate.name)}"><strong>${esc(mate.name)}</strong><div class="feedback-flags"><label><input type="checkbox" data-fb="giveNetwork" data-card="${esc(card.name)}" data-round="${index}" data-mate="${esc(mate.name)}"${row.giveNetwork ? " checked" : ""}>我有提供人脈引薦</label><label><input type="checkbox" data-fb="giveBusiness" data-card="${esc(card.name)}" data-round="${index}" data-mate="${esc(mate.name)}"${row.giveBusiness ? " checked" : ""}>我有提供商機引薦</label></div></div>`;
+        return `<div class="feedback-mate" data-mate="${esc(mate.name)}"><strong>${esc(mate.name)}</strong><div class="feedback-flags"><label><input type="checkbox" data-fb="giveNetwork" data-card="${esc(card.name)}" data-round="${index}" data-mate="${esc(mate.name)}"${row.giveNetwork ? " checked" : ""}>我有提供人脈引薦</label><label><input type="checkbox" data-fb="giveBusiness" data-card="${esc(card.name)}" data-round="${index}" data-mate="${esc(mate.name)}"${row.giveBusiness ? " checked" : ""}>我有提供成交引薦</label></div></div>`;
       }).join("")}</div>` : "";
       let feedbackQr = "";
       if (!preview && showFeedbackQr) {
@@ -2342,7 +2342,7 @@
         if (!giver || !receiver) { statusMessage = "請選提供者和對象"; render(); return; }
         if (giver === receiver) { statusMessage = "提供者和對象不能是同一人"; render(); return; }
         if (!Number.isInteger(round) || round < 1) { statusMessage = "請選輪次"; render(); return; }
-        if (!network && !business) { statusMessage = "請至少勾人脈或商機"; render(); return; }
+        if (!network && !business) { statusMessage = "請至少勾人脈或成交"; render(); return; }
         const current = loadHostFeedback();
         const incoming = [];
         if (network) incoming.push({ round: round, giver: giver, receiver: receiver, kind: "network" });

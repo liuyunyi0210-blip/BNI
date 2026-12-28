@@ -10,7 +10,7 @@ export default function HostMatchRankingsPage() {
         <div>
           <p className="eyebrow brand-mark">BNI · 主辦</p>
           <h1 className="heading heading-xl">排行榜</h1>
-          <p className="lead lead-sm sub">人脈／商機／約121排名與各會員填答總覽。</p>
+          <p className="lead lead-sm sub">人脈／成交／約121排名與各會員填答總覽。</p>
         </div>
         <HostNav current="match" />
       </header>
