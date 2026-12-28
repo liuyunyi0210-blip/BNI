@@ -1,7 +1,7 @@
 "use client";
 
 import { FormEvent, useCallback, useEffect, useState } from "react";
-import { CHAPTERS, GUEST_CHAPTER } from "../lib/constants";
+import { CHAPTERS, GUEST_CHAPTER, chapterLabel } from "../lib/constants";
 import { formatWantDisplay, packWant, unpackWant } from "../lib/want";
 import { ChainSelect } from "./ChainSelect";
 import { RoleSelect } from "./RoleSelect";
@@ -197,7 +197,7 @@ export function AdminMembers() {
             >
               {CHAPTERS.map((name) => (
                 <option key={name} value={name}>
-                  {name}分會
+                  {chapterLabel(name)}
                 </option>
               ))}
               <option value={GUEST_CHAPTER}>{GUEST_CHAPTER}</option>

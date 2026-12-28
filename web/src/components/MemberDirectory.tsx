@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { CHAPTERS, GUEST_CHAPTER } from "../lib/constants";
+import { CHAPTERS, GUEST_CHAPTER, chapterLabel } from "../lib/constants";
 import { formatWantDisplay } from "../lib/want";
 
 type Member = {
@@ -19,11 +19,6 @@ type Member = {
 const PAGE_SIZE = 50;
 const SEARCH_DELAY_MS = 350;
 const CHAPTER_FILTERS = [...CHAPTERS, GUEST_CHAPTER] as string[];
-
-function chapterLabel(chapter: string) {
-  if (!chapter) return "";
-  return chapter === GUEST_CHAPTER ? GUEST_CHAPTER : `${chapter}分會`;
-}
 
 export function MemberDirectory() {
   const [members, setMembers] = useState<Member[]>([]);

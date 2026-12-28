@@ -699,12 +699,14 @@
       return knownChain(Array.from(text).map(function (ch) { return CHAINS[parseInt(ch, 36)] || ""; }));
     }
 
-    var CHAPTERS = ["大展", "大豪", "大商之道", "大芯", "大恩"];
+    var CHAPTERS = ["大展", "大豪", "大商之道", "大芯", "BNI友會"];
     var GUEST_CHAPTER = "來賓";
+    var FRIEND_CHAPTER = "BNI友會";
 
     function knownChapter(value) {
       const text = clean(value).replace(/分會$/, "");
       if (text === GUEST_CHAPTER || text === "訪客" || text === "guest") return GUEST_CHAPTER;
+      if (text === "大恩" || text === FRIEND_CHAPTER) return FRIEND_CHAPTER;
       if (/^\d$/.test(text)) return CHAPTERS[Number(text)] || "";
       return CHAPTERS.indexOf(text) >= 0 ? text : "";
     }
@@ -2655,14 +2657,14 @@
     function chapterLabel(value) {
       const chapter = knownChapter(value);
       if (!chapter) return "";
-      return chapter === GUEST_CHAPTER ? GUEST_CHAPTER : chapter + "分會";
+      return chapter === GUEST_CHAPTER || chapter === FRIEND_CHAPTER ? chapter : chapter + "分會";
     }
 
     function chapterField(value) {
       const current = knownChapter(value);
       const options = [`<option value="">請選擇</option>`]
         .concat(CHAPTERS.map(function (name) {
-          return `<option value="${esc(name)}"${name === current ? " selected" : ""}>${esc(name)}分會</option>`;
+          return `<option value="${esc(name)}"${name === current ? " selected" : ""}>${esc(name === FRIEND_CHAPTER ? name : name + "分會")}</option>`;
         }))
         .concat([`<option value="${esc(GUEST_CHAPTER)}"${current === GUEST_CHAPTER ? " selected" : ""}>${esc(GUEST_CHAPTER)}</option>`]);
       return `<label class="field">分會<select class="select" name="chapter" required>${options.join("")}</select></label>`;

@@ -4,13 +4,12 @@ import Link from "next/link";
 import { FormEvent, useEffect, useRef, useState } from "react";
 import { MySettlement } from "./MySettlement";
 
+import { chapterLabel } from "../lib/constants";
 import { DEVICE_EDIT_TOKEN_KEY, writeDeviceEditToken } from "../lib/device-bind";
 
 const CARD_KEY = "bni-match-card-v1";
 const FEEDBACK_KEY = "bni-match-feedback-v1";
 const DEVICE_KEY = DEVICE_EDIT_TOKEN_KEY;
-const GUEST_CHAPTER = "來賓";
-
 type Mate = {
   name: string;
   industry: string;
@@ -175,11 +174,6 @@ function deviceToken() {
   } catch {
     return "";
   }
-}
-
-function chapterLabel(chapter: string) {
-  if (!chapter) return "";
-  return chapter === GUEST_CHAPTER ? GUEST_CHAPTER : `${chapter}分會`;
 }
 
 function mateLine(mate: Mate) {

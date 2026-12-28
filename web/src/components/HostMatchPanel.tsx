@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { canonicalChapter } from "../lib/constants";
 
 type Member = {
   id: number;
@@ -172,7 +173,7 @@ function buildHostBundle(input: {
       company: clean(member?.company || mateHint?.company || "", 40),
       industry: clean(member?.industry || mateHint?.industry || "", 40),
       chain: clean(member?.chain || mateHint?.chain || "", 80),
-      chapter: clean(member?.chapter || mateHint?.chapter || "", 20),
+      chapter: canonicalChapter(clean(member?.chapter || mateHint?.chapter || "", 20)),
       role: clean(member?.role || "", 20),
       have: clean(member?.have || "", 120),
       want: clean(member?.want || "", 120),
@@ -195,7 +196,7 @@ function buildHostBundle(input: {
           industry: clean(mate.industry, 40),
           company: clean(mate.company, 40),
           chain: clean(mate.chain, 80),
-          chapter: clean(mate.chapter, 20),
+          chapter: canonicalChapter(clean(mate.chapter, 20)),
         })),
       })),
     };
@@ -311,7 +312,7 @@ export function HostMatchPanel({ page = "roster" }: { page?: HostMatchPage }) {
         company: m.company || "",
         industry: m.industry || "",
         chain: m.chain || "",
-        chapter: m.chapter || "",
+        chapter: canonicalChapter(m.chapter || ""),
         role: m.role || "",
         have: m.have || "",
         want: m.want || "",
@@ -321,7 +322,7 @@ export function HostMatchPanel({ page = "roster" }: { page?: HostMatchPage }) {
         m.company || "",
         m.industry || "",
         m.have || "",
-        m.chapter || "",
+        canonicalChapter(m.chapter || ""),
       ]);
       localStorage.setItem("bni-match-roster-v1", JSON.stringify(roster));
       localStorage.setItem("bni-match-chapter-v1", JSON.stringify(chapterRoster));
@@ -435,7 +436,7 @@ export function HostMatchPanel({ page = "roster" }: { page?: HostMatchPage }) {
           company: clean(row.company, 40),
           industry: clean(row.industry, 40),
           chain: clean(row.chain, 80),
-          chapter: clean(row.chapter, 20),
+          chapter: canonicalChapter(clean(row.chapter, 20)),
           role: clean(row.role, 20),
           have: clean(row.have, 120),
           want: clean(row.want, 120),
@@ -450,7 +451,7 @@ export function HostMatchPanel({ page = "roster" }: { page?: HostMatchPage }) {
           clean(row.company, 40),
           clean(row.industry, 40),
           clean(row.have, 120),
-          clean(row.chapter, 20),
+          canonicalChapter(clean(row.chapter, 20)),
         ]),
       ];
 

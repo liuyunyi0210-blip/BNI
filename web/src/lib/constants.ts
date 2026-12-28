@@ -1,6 +1,23 @@
 /** 順序固定（資料碼用索引）。新分會只加在最後。 */
-export const CHAPTERS = ["大展", "大豪", "大商之道", "大芯", "大恩"] as const;
+export const CHAPTERS = ["大展", "大豪", "大商之道", "大芯", "BNI友會"] as const;
 export const GUEST_CHAPTER = "來賓";
+/** 名稱本身已是完整稱呼，顯示時不再加「分會」。 */
+export const FRIEND_CHAPTER = "BNI友會";
+
+/** 舊資料「大恩」「大恩分會」改寫成 BNI友會。 */
+export function canonicalChapter(value: string): string {
+  const text = String(value || "").trim().replace(/分會$/, "");
+  if (text === "大恩" || text === FRIEND_CHAPTER) return FRIEND_CHAPTER;
+  return text;
+}
+
+export function chapterLabel(chapter: string): string {
+  if (!chapter) return "";
+  const name = canonicalChapter(chapter);
+  if (!name) return "";
+  if (name === GUEST_CHAPTER || name === FRIEND_CHAPTER) return name;
+  return `${name}分會`;
+}
 
 /** 編碼順序固定（資料碼相容），顯示用 CHAIN_GROUPS 分類。 */
 export const CHAINS = [
