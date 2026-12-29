@@ -464,11 +464,10 @@
     }
     .place-1 .rank-score b { font-size: 30px; }
     @media (min-width: 640px) {
-      .rank-podium { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) minmax(0, 1fr); align-items: end; gap: 12px; }
+      .rank-podium { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); align-items: end; gap: 12px; }
       .rank-place { display: flex; flex-direction: column; align-items: stretch; gap: 4px; padding: 0; text-align: center; }
       .rank-place.place-1 { order: 2; }
       .rank-place.place-2 { order: 1; }
-      .rank-place.place-3 { order: 3; }
       .rank-people { padding: 14px 10px 0; text-align: center; }
       .rank-people.is-many { justify-content: center; }
       .rank-step { order: 3; min-height: 48px; margin-top: 8px; }
@@ -3048,8 +3047,8 @@
 
     function rankBoardHtml(track, rows, byName) {
       if (!rows.length) return rankEmptyHtml(track);
-      const rest = rows.filter(function (row) { return row.rank > 3; });
-      const podium = [1, 2, 3].map(function (place) { return rankPlaceHtml(place, rows, track, byName); }).join("");
+      const rest = rows.filter(function (row) { return row.rank > 2; });
+      const podium = [1, 2].map(function (place) { return rankPlaceHtml(place, rows, track, byName); }).join("");
       return `<ol class="rank-podium">${podium}</ol>${rest.length ? `<ol class="rank-rest">${rankRowsHtml(rest, track.unit)}</ol>` : ""}`;
     }
 
@@ -3164,7 +3163,7 @@
       run.frame = requestAnimationFrame(tick);
     }
 
-    /** 依第 3、2、1 名揭曉：先跑數字，再亮姓名；第 1 名撒彩帶，最後才列出第 4 名起。 */
+    /** 依第 2、1 名揭曉：先跑數字，再亮姓名；第 1 名撒彩帶，最後才列出第 3 名起。 */
     function playReveal(trackId) {
       stopReveal(trackId);
       armedTracks.delete(trackId);
@@ -3185,7 +3184,7 @@
       reveals.set(trackId, run);
       const later = function (ms, fn) { run.timers.push(setTimeout(fn, ms)); };
       let at = 600;
-      [3, 2, 1].forEach(function (place) {
+      [2, 1].forEach(function (place) {
         const node = region.querySelector(".place-" + place);
         const number = node.querySelector("[data-count]");
         if (!number) {
