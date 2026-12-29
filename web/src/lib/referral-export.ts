@@ -4,6 +4,11 @@ function safeFilePart(title: string): string {
   return title.replace(/[^\w\u4e00-\u9fff-]+/g, "-").slice(0, 40) || "session";
 }
 
+/** 標頭只能放 Latin-1；場次標題多為中文，檔名要用 RFC 5987 編碼，否則整個匯出會 500。 */
+export function csvContentDisposition(filename: string): string {
+  return `attachment; filename="bni-referrals.csv"; filename*=UTF-8''${encodeURIComponent(filename)}`;
+}
+
 export async function referralExportPayload(
   sessionId: string,
   round?: number,

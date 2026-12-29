@@ -175,17 +175,6 @@
     }
     .feedback-flags input.checkbox { width: auto; margin-top: 2px; }
     .rank-list { list-style: none; margin: 0; padding: 0; }
-    .rank-list li {
-      display: flex;
-      justify-content: space-between;
-      gap: 12px;
-      padding: 8px 0;
-      border-bottom: 1px solid var(--color-line-divider, #e5e5e5);
-      font-weight: 500;
-    }
-    .rank-list li:last-child { border-bottom: 0; }
-    .rank-list .place { color: var(--color-text-muted); min-width: 2.5em; }
-    .rank-list .score { font-weight: 650; color: var(--app-accent); }
     .fill-overview { margin: 0; padding: 0; list-style: none; }
     .fill-overview li {
       display: grid;
@@ -364,14 +353,15 @@
         linear-gradient(180deg, #ebe4d8 0%, var(--color-surface-base, #f7f7f8) 48%, #e7dfd2 100%);
       animation: award-bg 7s ease-in-out infinite alternate;
     }
-    .award-confetti { pointer-events: none; position: absolute; inset: 0; z-index: -1; overflow: hidden; }
+    .award-confetti { pointer-events: none; position: absolute; inset: 0; z-index: 3; overflow: hidden; }
     .award-confetti i {
       position: absolute; top: -12px; width: 8px; height: 14px; border-radius: 2px; opacity: 0;
       animation: award-fall 2.8s ease-in forwards; animation-delay: var(--delay, 0s);
       background: var(--bit, var(--app-accent));
     }
     .award-card {
-      width: min(920px, 100%);
+      box-sizing: border-box;
+      width: min(1400px, 100%);
       text-align: center;
       padding: clamp(20px, 4vw, 32px) clamp(16px, 3vw, 28px) clamp(18px, 3vw, 26px);
       margin: 0 auto;
@@ -400,122 +390,154 @@
       opacity: 0;
       animation: award-rise 0.7s ease 0.45s forwards;
     }
-    .award-podium {
-      display: grid;
-      grid-template-columns: 1fr;
-      gap: 10px;
-      align-items: stretch;
-      margin: 20px auto 16px;
-      max-width: min(640px, 100%);
-    }
-    @media (min-width: 700px) {
-      .award-podium {
-        grid-template-columns: minmax(0, 1fr) minmax(0, 1.22fr) minmax(0, 1fr);
-        gap: 12px;
-        align-items: end;
-        max-width: 720px;
-      }
-      .award-podium .place-1 { order: 2; }
-      .award-podium .place-2 { order: 1; }
-      .award-podium .place-3 { order: 3; }
-    }
-    .award-place {
+    /* 名次板：排行榜與頒獎投影共用。data-live 區塊帶 is-armed 時，名次先蓋住等揭曉 */
+    .rank-host { position: relative; overflow: hidden; isolation: isolate; }
+    .rank-head {
       display: flex;
-      flex-direction: column;
-      justify-content: flex-end;
-      padding: 14px 12px 12px;
-      opacity: 0;
-      transform: translateY(28px) scale(0.96);
+      flex-wrap: wrap;
+      gap: 8px 16px;
+      align-items: flex-start;
+      justify-content: space-between;
+    }
+    .rank-podium {
+      list-style: none;
+      margin: 14px 0 0;
+      padding: 0;
+      display: grid;
+      gap: 10px;
+    }
+    .rank-place {
+      --metal: #a67c52;
+      --metal-ink: #7a5232;
+      display: grid;
+      grid-template-columns: 76px minmax(0, 1fr) auto;
+      gap: 12px;
+      align-items: center;
+      padding-right: 14px;
+      border: 1px solid color-mix(in srgb, var(--metal) 55%, var(--color-line-divider, #e5e5e5));
       border-radius: 12px;
+      background: #fff;
+      overflow: hidden;
     }
-    .award-place.place-3 {
-      animation: award-pop 0.7s cubic-bezier(.2,.8,.2,1) 1.0s forwards;
-      border-top: 3px solid #a67c52;
-    }
-    .award-place.place-2 {
-      animation: award-pop 0.7s cubic-bezier(.2,.8,.2,1) 1.7s forwards;
-      border-top: 3px solid #9aa3ad;
-    }
-    @media (min-width: 700px) {
-      .award-place.place-3 { min-height: 108px; }
-      .award-place.place-2 { min-height: 128px; }
-      .award-place.place-1 { min-height: 168px; }
-    }
-    .award-place.place-1 {
-      padding: 18px 14px 14px;
-      border: 1px solid color-mix(in srgb, var(--app-accent) 40%, var(--color-line-contour, #ddd));
-      border-top: 4px solid #c9a227;
+    .rank-place.place-2 { --metal: #9aa3ad; --metal-ink: #4f5963; }
+    .rank-place.place-1 {
+      --metal: #c9a227;
+      --metal-ink: #7a5d00;
       background: linear-gradient(180deg, #fff8f2 0%, #fff 72%);
       box-shadow: 0 10px 28px rgba(207, 32, 48, 0.12);
-      animation: award-pop 0.85s cubic-bezier(.2,.8,.2,1) 2.5s forwards;
     }
-    .award-place .medal {
-      display: inline-block;
-      margin-bottom: 4px;
-      font-size: 11px;
+    .rank-step {
+      align-self: stretch;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 68px;
+      padding: 6px;
+      color: var(--metal-ink);
+      background: linear-gradient(180deg, color-mix(in srgb, var(--metal) 38%, #fff), color-mix(in srgb, var(--metal) 20%, #fff));
       font-weight: 700;
-      letter-spacing: 0.12em;
-      text-transform: none;
+      font-size: 14px;
+      text-align: center;
     }
-    .award-place.place-3 .medal { color: #8b5e3c; }
-    .award-place.place-2 .medal { color: #5c6670; }
-    .award-place.place-1 .medal { font-size: 12px; letter-spacing: 0.16em; color: var(--app-accent); }
-    .award-place .name {
-      margin: 0;
-      font-size: clamp(20px, 3.2vw, 30px);
-      font-weight: 700;
-      line-height: 1.25;
-      word-break: break-word;
+    .rank-step small { font-size: 11px; font-weight: 600; }
+    .rank-people { display: grid; gap: 4px; min-width: 0; padding: 8px 0; text-align: left; }
+    .rank-person strong {
+      display: block;
+      font-size: 19px;
+      line-height: 1.3;
+      color: var(--color-text-strong, #1a1a1a);
+      overflow-wrap: anywhere;
     }
-    .award-place.place-1 .name {
-      font-size: clamp(26px, 4.8vw, 44px);
+    .place-1 .rank-person strong { font-size: 24px; color: var(--app-accent); }
+    .rank-person span { display: block; font-size: 12px; line-height: 1.4; color: var(--color-text-muted); }
+    .rank-people.is-many { display: flex; flex-wrap: wrap; gap: 2px 12px; }
+    .rank-people.is-many .rank-person strong { font-size: 16px; }
+    .rank-people.is-many .rank-person span { display: none; }
+    .rank-vacant { color: var(--color-text-muted); font-size: 13px; }
+    .rank-score { white-space: nowrap; font-size: 13px; font-weight: 600; color: var(--color-text-muted); }
+    .rank-score b {
+      font-size: 24px;
+      line-height: 1.2;
+      font-variant-numeric: tabular-nums;
       color: var(--app-accent);
     }
-    .award-place .meta-line {
-      margin: 4px 0 0;
-      color: var(--color-text-muted);
-      font-size: 12px;
-      line-height: 1.4;
+    .place-1 .rank-score b { font-size: 30px; }
+    @media (min-width: 640px) {
+      .rank-podium { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) minmax(0, 1fr); align-items: end; gap: 12px; }
+      .rank-place { display: flex; flex-direction: column; align-items: stretch; gap: 4px; padding: 0; text-align: center; }
+      .rank-place.place-1 { order: 2; }
+      .rank-place.place-2 { order: 1; }
+      .rank-place.place-3 { order: 3; }
+      .rank-people { padding: 14px 10px 0; text-align: center; }
+      .rank-people.is-many { justify-content: center; }
+      .rank-step { order: 3; min-height: 48px; margin-top: 8px; }
+      .place-2 .rank-step { min-height: 76px; }
+      .place-1 .rank-step { min-height: 112px; font-size: 18px; }
     }
-    .award-place .count {
-      margin: 8px 0 0;
-      font-size: 16px;
-      font-weight: 700;
-    }
-    .award-place.place-1 .count { font-size: 20px; }
-    .award-side {
+    .rank-rest { list-style: none; margin: 12px 0 0; padding: 0; }
+    .rank-rest li, .rank-list li {
       display: grid;
-      gap: 8px;
-      margin: 4px auto 0;
-      max-width: 720px;
-      width: 100%;
-      opacity: 0;
-      animation: award-rise 0.7s ease 3.3s forwards;
-    }
-    @media (min-width: 520px) { .award-side { grid-template-columns: 1fr 1fr; gap: 10px; } }
-    .award-side .chip-card {
-      padding: 12px 14px;
+      grid-template-columns: 5em minmax(0, 1fr) auto;
+      gap: 12px;
+      padding: 8px 4px;
+      border-bottom: 1px solid var(--color-line-divider, #e5e5e5);
+      font-weight: 500;
       text-align: left;
-      border-left: 3px solid color-mix(in srgb, var(--app-accent) 55%, transparent);
     }
-    .award-side .chip-card > span:first-child {
-      display: block;
-      font-size: 11px;
-      font-weight: 600;
-      letter-spacing: 0.08em;
+    .rank-rest li:last-child, .rank-list li:last-child { border-bottom: 0; }
+    .rank-rest .place, .rank-list .place { color: var(--color-text-muted); font-variant-numeric: tabular-nums; }
+    .rank-rest .score, .rank-list .score { font-weight: 650; color: var(--app-accent); font-variant-numeric: tabular-nums; }
+    .rank-empty {
+      margin-top: 14px;
+      padding: 28px 16px;
+      border: 1px dashed var(--color-line-contour, #d8d8d8);
+      border-radius: 12px;
+      text-align: center;
       color: var(--color-text-muted);
-      margin-bottom: 4px;
     }
-    .award-side .chip-card strong { display: block; font-size: 17px; line-height: 1.3; }
-    .award-side .chip-card > span:last-child:not(:only-child) {
-      display: block;
-      margin-top: 2px;
-      color: var(--color-text-muted);
-      font-size: 13px;
+    .rank-empty strong { display: block; margin-bottom: 4px; font-size: 17px; color: var(--color-text-strong, #1a1a1a); }
+    .rank-say {
+      position: absolute; width: 1px; height: 1px; margin: -1px;
+      overflow: hidden; clip-path: inset(50%); white-space: nowrap;
     }
-    .award-empty {
-      margin: 24px 0; color: var(--color-text-muted);
-      opacity: 0; animation: award-rise 0.6s ease 0.3s forwards;
+    .is-armed .rank-place:not(.is-shown) .rank-people,
+    .is-armed .rank-place:not(.is-shown):not(.is-counting) .rank-score,
+    .is-armed .rank-rest { visibility: hidden; }
+    .is-armed .rank-place:not(.is-shown):not(.is-counting) { box-shadow: none; opacity: 0.6; }
+    .rank-place.is-counting:not(.is-shown) { animation: rank-pulse 0.5s ease-in-out infinite alternate; }
+    .rank-place.is-shown .rank-people { animation: rank-pop 0.6s cubic-bezier(.2,.8,.2,1.3); }
+    .rank-place.place-1.is-shown { animation: rank-glow 1.6s ease-out; }
+    .is-revealed .rank-rest { animation: rank-rise 0.6s ease; }
+    .rank-bump { animation: rank-bump 1.6s ease-out; }
+
+    .award-tabs { justify-content: center; margin-top: 14px; }
+    .award-stage .rank-podium { margin-top: clamp(16px, 2.4vw, 32px); }
+    .award-card .rank-rest { max-width: 100%; }
+    @media (min-width: 900px) {
+      .award-stage .rank-podium { gap: clamp(12px, 1.6vw, 24px); }
+      .award-stage .rank-person strong { font-size: clamp(24px, 2.4vw, 42px); }
+      .award-stage .place-1 .rank-person strong { font-size: clamp(34px, 3.8vw, 68px); }
+      .award-stage .rank-people.is-many .rank-person strong { font-size: clamp(18px, 1.6vw, 28px); }
+      .award-stage .rank-person span { font-size: clamp(12px, 1vw, 17px); }
+      .award-stage .rank-score { font-size: clamp(14px, 1.1vw, 20px); }
+      .award-stage .rank-score b { font-size: clamp(30px, 2.8vw, 50px); }
+      .award-stage .place-1 .rank-score b { font-size: clamp(42px, 4vw, 72px); }
+      .award-stage .rank-step { font-size: clamp(16px, 1.4vw, 24px); }
+      .award-stage .place-2 .rank-step { min-height: clamp(76px, 9vh, 110px); }
+      .award-stage .place-1 .rank-step { min-height: clamp(112px, 15vh, 180px); font-size: clamp(20px, 1.9vw, 32px); }
+      .award-stage .rank-rest { columns: 2; column-gap: 40px; font-size: clamp(15px, 1.1vw, 20px); }
+      .award-stage .rank-rest li { break-inside: avoid; }
+    }
+    @media (min-width: 900px) and (max-height: 800px) {
+      .award-stage .award-card { padding-top: 12px; padding-bottom: 12px; }
+      .award-stage .award-header { margin-bottom: 0; }
+      .award-stage .award-title { margin: 0 0 2px; font-size: 32px; }
+      .award-stage .award-tabs { margin-top: 8px; }
+      .award-stage .rank-podium { margin-top: 10px; }
+      .award-stage .rank-step { min-height: 40px; }
+      .award-stage .place-2 .rank-step { min-height: 58px; }
+      .award-stage .place-1 .rank-step { min-height: 84px; }
     }
     .award-controls {
       position: fixed;
@@ -534,7 +556,14 @@
       border-top: 1px solid color-mix(in srgb, var(--color-line-divider, #ddd) 70%, transparent);
     }
     @keyframes award-rise { to { opacity: 1; transform: none; } }
-    @keyframes award-pop { to { opacity: 1; transform: none; } }
+    @keyframes rank-rise { from { opacity: 0; transform: translateY(14px); } }
+    @keyframes rank-pop { from { opacity: 0; transform: translateY(18px) scale(0.8); } }
+    @keyframes rank-pulse { from { transform: none; } to { transform: scale(1.015); } }
+    @keyframes rank-glow {
+      0% { box-shadow: 0 0 0 0 rgba(201, 162, 39, 0.7); }
+      100% { box-shadow: 0 0 0 28px rgba(201, 162, 39, 0); }
+    }
+    @keyframes rank-bump { from { background: var(--app-accent-soft); } }
     @keyframes award-bg { from { transform: scale(1); } to { transform: scale(1.04); } }
     @keyframes award-fall {
       0% { opacity: 0; transform: translate3d(0, -20px, 0) rotate(0deg); }
@@ -542,10 +571,11 @@
       100% { opacity: 0; transform: translate3d(var(--drift, 20px), 105vh, 0) rotate(220deg); }
     }
     @media (prefers-reduced-motion: reduce) {
-      .award-stage::before, .award-confetti i, .award-card .eyebrow, .award-title,
-      .award-sub, .award-place, .award-side, .award-empty {
+      .award-stage::before, .award-card .eyebrow, .award-title, .award-sub,
+      .rank-place, .rank-people, .rank-rest, .rank-bump {
         animation: none !important; opacity: 1 !important; transform: none !important;
       }
+      .award-confetti { display: none; }
     }
     body.awarding header,
     body.awarding footer { display: none; }
@@ -556,7 +586,10 @@
       padding-right: 0;
       padding-bottom: 0;
     }
-    body.awarding #app { width: 100%; }
+    body.awarding main { padding-top: 0; }
+    body.awarding #app { width: 100%; min-height: 100dvh; display: flex; flex-direction: column; }
+    body.awarding .host-match-nav { align-self: center; margin: 10px 12px; }
+    body.awarding .award-stage { flex: 1; min-height: 0; padding-top: 16px; }
     @media (min-width: 800px) {
       .choices, .split { grid-template-columns: 1fr 1fr; }
       .host-top { grid-template-columns: 1.15fr 0.85fr; align-items: start; }
@@ -1935,6 +1968,17 @@
       });
     }
 
+    /** 同分同名次（1、2、2、4）；0 分不列名次。rows 需已由高到低排序。 */
+    function withRanks(rows) {
+      let rank = 0;
+      let last = null;
+      return (rows || []).filter(function (row) { return row.count > 0; }).map(function (row, index) {
+        if (row.count !== last) rank = index + 1;
+        last = row.count;
+        return { name: row.name, count: row.count, rank: rank };
+      });
+    }
+
     /**
      * 手動改某一輪組員後，依 roundGroups 重算每人卡片（不重跑 AI／媒合）。
      */
@@ -2026,6 +2070,7 @@
       mergeFeedbackEdges: mergeFeedbackEdges,
       rankReferrals: rankReferrals,
       rankMeet121: rankMeet121,
+      withRanks: withRanks,
       complementHits: complementHits,
       autoLeaders: autoLeaders,
       syncLeaders: syncLeaders,
@@ -2066,6 +2111,15 @@
     let previewId = "";
     let draftSettings = null;
     let statsRound = "all";
+    let awardTrack = "network";
+    /** 還沒揭曉過的項目：每次開頁各自動播一次，之後只在按重播或開投影時再播。 */
+    const armedTracks = new Set(["network", "business", "meet121"]);
+    const reveals = new Map();
+    const liveHtml = new WeakMap();
+    let boardObserver = null;
+    /** 已跟伺服器對過一次的場次；對過之前不公布名次，免得投影出上一場留在本機的名單。 */
+    let syncedSession = "";
+    let syncingSession = "";
     let statusMessage = "";
     let activeSessionId = "";
     let syncStatus = "";
@@ -2323,7 +2377,8 @@
     }
 
     function hostHashForPanel(panel) {
-      if (panel === "stats" || panel === "award") return "#host/stats";
+      if (panel === "award") return "#host/award";
+      if (panel === "stats") return "#host/stats";
       if (panel === "board" || panel === "phone" || panel === "preview") return "#host/board";
       if (panel === "project") return "#host/project";
       return "#host/setup";
@@ -2425,8 +2480,27 @@
       }
     }
 
+    function awaitingFirstSync(plan) {
+      return Boolean(plan && plan.sessionId && syncedSession !== plan.sessionId);
+    }
+
+    function firstFeedbackSync() {
+      const plan = loadPlan();
+      if (!awaitingFirstSync(plan) || syncingSession === plan.sessionId) return;
+      const sid = plan.sessionId;
+      syncingSession = sid;
+      // 現場網路太慢時最多等 5 秒，先顯示本機統計，之後照常輪詢更新。
+      const patience = new Promise(function (resolve) { setTimeout(resolve, 5000); });
+      Promise.race([pullSessionFeedback(sid, false), patience]).then(function () {
+        syncingSession = "";
+        syncedSession = sid;
+        refreshRankViews();
+      });
+    }
+
     function startFeedbackPoll() {
       stopFeedbackPoll();
+      firstFeedbackSync();
       feedbackPollTimer = setInterval(function () {
         if (hostPanel !== "stats" && hostPanel !== "award") return;
         const plan = loadPlan();
@@ -2489,7 +2563,8 @@
           edges: Array.isArray(data.edges) ? data.edges : [],
           reporters: Array.isArray(data.reporters) ? data.reporters : []
         });
-        if (redraw !== false && (hostPanel === "stats" || hostPanel === "award") && location.hash.startsWith("#host")) {
+        if (redraw === false) refreshRankViews();
+        else if ((hostPanel === "stats" || hostPanel === "award") && location.hash.startsWith("#host")) {
           render();
         }
         return data;
@@ -2558,6 +2633,7 @@
     }
 
     function paint(html, foot, sub) {
+      stopAllReveals();
       document.querySelector("#app").innerHTML = html;
       document.querySelector("#foot").textContent = foot || "";
       if (sub) document.querySelector("#sub").textContent = sub;
@@ -2810,12 +2886,15 @@
         return;
       }
       if (hostPanel === "award") {
-        paint(`${nav}${awardHtml(plan, roster)}`, "可再播一次，或回到人脈統計。", "人脈王頒獎。");
+        startFeedbackPoll();
+        paint(`${nav}${awardHtml()}`, "", "頒獎揭曉。");
+        refreshRankViews();
         return;
       }
       if (hostPanel === "stats") {
         startFeedbackPoll();
-        paint(`${nav}${statusHtml()}${statsHtml(plan, roster)}`, "會員在組別頁填數量後會自動同步到這裡。", "人脈與商機引薦統計。");
+        paint(`${nav}${statusHtml()}${statsHtml(plan, roster)}`, "會員在組別頁填數量後會自動同步到這裡。", "人脈、成交引薦與約121排行榜。");
+        refreshRankViews();
         return;
       }
       if (hostPanel === "board" || hostPanel === "phone") {
@@ -2927,12 +3006,219 @@
       return `<section class="card" id="result-anchor"><p class="eyebrow">分組結果${plan.at ? " · " + esc(clock(plan.at)) : ""}</p><h2 class="heading heading-sm">第 ${showRound + 1} 輪</h2><p>${esc(summary)}</p><div class="actions"><button class="btn" type="button" data-action="panel" data-panel="project">投影這一輪</button><button class="btn btn-primary" type="button" data-action="panel" data-panel="phone">備用結果碼</button></div>${stale ? `<p class="hint">名單已改過。請在「已報到未分組」直接寫組別，或其他組用「加入本組」；其他輪次的既有座位會保持不動。</p>` : ""}<p class="hint">可直接在單一輪次把人寫入組別或移出，不會重跑 AI 媒合。${manualLeaders ? `已手動改過組長。 <button class="btn btn-quiet btn-sm" type="button" data-action="reset-leaders">組長改回自動</button>` : ""}</p><div class="actions"><button class="btn" type="button" data-action="panel" data-panel="stats">人脈統計</button></div><div class="round-switch">${plan.roundGroups.map(function (_, index) { return `<button class="btn" type="button" data-action="set-round" data-round="${index}" aria-pressed="${index === showRound}">第 ${index + 1} 輪</button>`; }).join("")}</div></section>${pool}<div class="board">${cards}</div>`;
     }
 
-    function rankListHtml(rows, emptyText, unit) {
-      const suffix = unit || "";
-      if (!rows.length) return `<p class="hint">${esc(emptyText)}</p>`;
-      return `<ol class="rank-list">${rows.slice(0, 10).map(function (row, index) {
-        return `<li><span><span class="place">${index + 1}.</span>${esc(row.name)}</span><span class="score">${row.count}${suffix}</span></li>`;
-      }).join("")}</ol>`;
+    const RANK_TRACKS = [
+      { id: "network", label: "人脈引薦", king: "人脈引薦王", board: "人脈王榜", rule: "依提供人脈引薦的數量加總", unit: "筆" },
+      { id: "business", label: "成交引薦", king: "成交引薦王", board: "成交王榜", rule: "依提供成交引薦的數量加總", unit: "筆" },
+      { id: "meet121", label: "約121", king: "約121王", board: "約121榜", rule: "依被想約的程度分加總（每筆 0–5 分）", unit: "分" }
+    ];
+    const TOTAL_TRACK = { id: "total", label: "引薦", king: "總引薦王", board: "總引薦榜", rule: "依人脈＋成交引薦合計", unit: "筆" };
+
+    function trackById(id) {
+      return RANK_TRACKS.concat(TOTAL_TRACK).find(function (track) { return track.id === id; }) || RANK_TRACKS[0];
+    }
+
+    function rankTrack(id, edges) {
+      if (id === "meet121") return Match.withRanks(Match.rankMeet121(edges));
+      return Match.withRanks(Match.rankReferrals(edges, id === "total" ? "" : id));
+    }
+
+    function rankRowsHtml(rows, unit) {
+      return rows.map(function (row) {
+        return `<li data-rank-name="${esc(row.name)}" data-rank-value="${row.rank}/${row.count}"><span class="place">第 ${row.rank} 名</span><span>${esc(row.name)}</span><span class="score">${row.count} ${unit}</span></li>`;
+      }).join("");
+    }
+
+    function rankEmptyHtml(track) {
+      return `<div class="rank-empty"><strong>還沒有${esc(track.label)}紀錄</strong>會員在手機填寫後，名次會自動出現在這裡。</div>`;
+    }
+
+    function rankPlaceHtml(place, rows, track, byName) {
+      const people = rows.filter(function (row) { return row.rank === place; });
+      const step = `<div class="rank-step">第 ${place} 名${people.length > 1 ? `<small>同分 ${people.length} 人</small>` : ""}</div>`;
+      if (!people.length) {
+        const tied = rows.length >= place;
+        return `<li class="rank-place place-${place}">${step}<div class="rank-people"><span class="rank-vacant">${tied ? "前面名次同分，本名次從缺" : "從缺"}</span></div></li>`;
+      }
+      const names = people.map(function (row) {
+        const meta = awardMeta(byName.get(row.name));
+        return `<div class="rank-person" data-rank-name="${esc(row.name)}" data-rank-value="${row.rank}/${row.count}"><strong>${esc(row.name)}</strong>${meta ? `<span>${esc(meta)}</span>` : ""}</div>`;
+      }).join("");
+      return `<li class="rank-place place-${place}">${step}<div class="rank-people${people.length > 2 ? " is-many" : ""}">${names}</div><div class="rank-score">${people.length > 1 ? "各 " : ""}<b data-count="${people[0].count}">${people[0].count}</b> ${track.unit}</div></li>`;
+    }
+
+    function rankBoardHtml(track, rows, byName) {
+      if (!rows.length) return rankEmptyHtml(track);
+      const rest = rows.filter(function (row) { return row.rank > 3; });
+      const podium = [1, 2, 3].map(function (place) { return rankPlaceHtml(place, rows, track, byName); }).join("");
+      return `<ol class="rank-podium">${podium}</ol>${rest.length ? `<ol class="rank-rest">${rankRowsHtml(rest, track.unit)}</ol>` : ""}`;
+    }
+
+    function normalizeStatsRound(plan) {
+      const roundCount = plan ? plan.roundGroups.length : 0;
+      const n = Number(statsRound);
+      if (statsRound !== "all" && (!Number.isInteger(n) || n < 1 || n > Math.max(1, roundCount))) statsRound = "all";
+      return statsRound === "all" ? null : Number(statsRound);
+    }
+
+    /**
+     * 把最新統計寫進畫面上的 data-live 區塊，只換有變動的部分，不動表單、不重播動畫。
+     * 正在揭曉的名次板會等播完再更新，避免中途爆雷。
+     */
+    function refreshRankViews() {
+      if (hostPanel !== "stats" && hostPanel !== "award") return;
+      const plan = loadPlan();
+      const roster = loadRoster();
+      const store = loadHostFeedback();
+      const roundFilter = normalizeStatsRound(plan);
+      const edges = store.edges.filter(function (edge) {
+        return roundFilter == null || Number(edge.round) === roundFilter;
+      });
+      const byName = personLookup(roster);
+      const waiting = awaitingFirstSync(plan);
+      document.querySelectorAll("[data-live]").forEach(function (region) {
+        const name = region.dataset.live;
+        const trackId = region.dataset.track || "";
+        const rows = trackId ? rankTrack(trackId, edges) : [];
+        if (trackId) {
+          document.querySelectorAll(`[data-needs-rank="${trackId}"]`).forEach(function (button) {
+            button.disabled = waiting || !rows.length;
+          });
+        }
+        if (waiting) {
+          region.innerHTML = trackId ? `<div class="rank-empty">正在同步最新統計…</div>` : "";
+          return;
+        }
+        if (name === "board" && reveals.has(trackId)) {
+          reveals.get(trackId).dirty = true;
+          return;
+        }
+        let html = "";
+        if (name === "board") html = rankBoardHtml(trackById(trackId), rows, byName);
+        else if (name === "list") html = rows.length ? `<ol class="rank-list">${rankRowsHtml(rows.slice(0, 10), TOTAL_TRACK.unit)}</ol>` : rankEmptyHtml(TOTAL_TRACK);
+        else if (name === "summary") html = `<p class="hint">已同步 ${store.reporters.length}${roster.length ? " / " + roster.length : ""} 人 · 引薦紀錄 ${referralTotal(edges)} 筆</p>`;
+        else if (name === "fill") html = fillOverviewHtml(buildFillOverview(plan, roster, store.edges, store.reporters, roundFilter));
+        if (liveHtml.get(region) === html) return;
+        const first = !liveHtml.has(region);
+        const before = new Map();
+        region.querySelectorAll("[data-rank-name]").forEach(function (row) { before.set(row.dataset.rankName, row.dataset.rankValue); });
+        region.innerHTML = html;
+        region.classList.remove("is-revealed");
+        liveHtml.set(region, html);
+        if (name === "board" && armedTracks.has(trackId)) {
+          if (first) queueReveal(region, trackId, rows.length);
+          return;
+        }
+        if (first) return;
+        region.querySelectorAll("[data-rank-name]").forEach(function (row) {
+          if (before.get(row.dataset.rankName) !== row.dataset.rankValue) row.classList.add("rank-bump");
+        });
+      });
+    }
+
+    function reducedMotion() {
+      return Boolean(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+    }
+
+    /** 投影畫面直接播；排行榜往下捲到該項目才播，免得在畫面外就播完。 */
+    function queueReveal(region, trackId, hasRows) {
+      if (!hasRows || reducedMotion()) {
+        armedTracks.delete(trackId);
+        return;
+      }
+      region.classList.add("is-armed");
+      if (hostPanel === "award" || !("IntersectionObserver" in window)) {
+        playReveal(trackId);
+        return;
+      }
+      if (!boardObserver) {
+        boardObserver = new IntersectionObserver(function (entries) {
+          entries.forEach(function (entry) {
+            if (entry.isIntersecting && armedTracks.has(entry.target.dataset.track)) playReveal(entry.target.dataset.track);
+          });
+        }, { threshold: 0.35 });
+      }
+      boardObserver.observe(region);
+    }
+
+    function stopReveal(trackId) {
+      const run = reveals.get(trackId);
+      if (!run) return;
+      run.timers.forEach(clearTimeout);
+      cancelAnimationFrame(run.frame);
+      reveals.delete(trackId);
+    }
+
+    function stopAllReveals() {
+      Array.from(reveals.keys()).forEach(stopReveal);
+      if (boardObserver) boardObserver.disconnect();
+    }
+
+    function runCount(run, node, duration) {
+      const goal = Number(node.dataset.count) || 0;
+      const start = performance.now();
+      const tick = function (now) {
+        const t = Math.min(1, Math.max(0, (now - start) / duration));
+        node.textContent = String(Math.round(goal * (1 - Math.pow(1 - t, 3))));
+        if (t < 1) run.frame = requestAnimationFrame(tick);
+      };
+      run.frame = requestAnimationFrame(tick);
+    }
+
+    /** 依第 3、2、1 名揭曉：先跑數字，再亮姓名；第 1 名撒彩帶，最後才列出第 4 名起。 */
+    function playReveal(trackId) {
+      stopReveal(trackId);
+      armedTracks.delete(trackId);
+      const region = document.querySelector(`[data-live="board"][data-track="${trackId}"]`);
+      if (!region) return;
+      region.classList.remove("is-armed", "is-revealed");
+      if (!region.querySelector(".rank-podium")) return;
+      const host = region.closest(".rank-host");
+      const say = host.querySelector(".rank-say");
+      host.querySelectorAll(".award-confetti").forEach(function (node) { node.remove(); });
+      region.querySelectorAll(".rank-place").forEach(function (node) { node.classList.remove("is-counting", "is-shown"); });
+      if (reducedMotion()) return;
+      // 強制重排，讓連按重播時 CSS 動畫能從頭開始。
+      void region.offsetWidth;
+      region.classList.add("is-armed");
+      if (say) say.textContent = "";
+      const run = { timers: [], frame: 0, dirty: false };
+      reveals.set(trackId, run);
+      const later = function (ms, fn) { run.timers.push(setTimeout(fn, ms)); };
+      let at = 600;
+      [3, 2, 1].forEach(function (place) {
+        const node = region.querySelector(".place-" + place);
+        const number = node.querySelector("[data-count]");
+        if (!number) {
+          later(at, function () { node.classList.add("is-shown"); });
+          at += 500;
+          return;
+        }
+        const duration = place === 1 ? 1600 : 1000;
+        number.textContent = "0";
+        later(at, function () {
+          node.classList.add("is-counting");
+          runCount(run, number, duration);
+        });
+        later(at + duration, function () {
+          cancelAnimationFrame(run.frame);
+          number.textContent = number.dataset.count;
+          node.classList.add("is-shown");
+          if (place === 1) host.insertAdjacentHTML("beforeend", awardConfettiHtml());
+        });
+        at += duration + 800;
+      });
+      later(at, function () {
+        region.classList.remove("is-armed");
+        region.classList.add("is-revealed");
+        reveals.delete(trackId);
+        if (say) {
+          say.textContent = trackById(trackId).king + "：" + Array.from(region.querySelectorAll(".place-1 .rank-person strong")).map(function (node) { return node.textContent; }).join("、");
+        }
+        if (run.dirty) refreshRankViews();
+      });
+      later(at + 3500, function () {
+        host.querySelectorAll(".award-confetti").forEach(function (node) { node.remove(); });
+      });
     }
 
     /** 每位會員在指定輪次應回饋的同組對象（一輪一人算一格）。 */
@@ -2953,7 +3239,7 @@
 
     /**
      * 各會員填答總覽：以「同組對象格」為單位，一格最多 3 題
-     * （約121、人脈給、商機給）。
+     * （約121、人脈給、成交給）。
      */
     function buildFillOverview(plan, roster, edges, reporters, roundFilter) {
       const people = visiblePeople(plan, roster);
@@ -3067,27 +3353,14 @@
         const detail = row.expectedAnswers
           ? `對象 ${row.filledMates}/${row.expectedMates} · 題數 ${row.answered}/${row.expectedAnswers}`
           : (row.synced ? "本輪無同組對象" : "尚未同步");
-        return `<li class="is-${esc(row.tone)}"><div class="fill-top"><span>${esc(row.name)}</span><span class="fill-badge is-${esc(row.tone)}">${esc(row.status)} · ${row.pct}%</span></div><div class="fill-meta"><span>${esc(detail)}</span><span>人脈 ${row.network}</span><span>商機 ${row.business}</span><span>約121 ${row.meet121}</span></div><div class="fill-bar" aria-hidden="true"><span style="width:${row.pct}%"></span></div></li>`;
+        return `<li class="is-${esc(row.tone)}"><div class="fill-top"><span>${esc(row.name)}</span><span class="fill-badge is-${esc(row.tone)}">${esc(row.status)} · ${row.pct}%</span></div><div class="fill-meta"><span>${esc(detail)}</span><span>人脈 ${row.network}</span><span>成交 ${row.business}</span><span>約121 ${row.meet121}</span></div><div class="fill-bar" aria-hidden="true"><span style="width:${row.pct}%"></span></div></li>`;
       }).join("");
-      return `<section class="card"><h2 class="heading heading-sm">填答總覽</h2><p class="hint">已同步 ${overview.syncedCount}/${overview.rows.length} 人 · 完成 ${overview.doneCount} 人 · 平均完成度 ${overview.avgPct}%。每位同組對象最多 3 題（約121、人脈給、商機給）；點 0 不會上傳，故完成度以有填的題數估算。</p><ul class="fill-overview">${list}</ul></section>`;
+      return `<section class="card"><h2 class="heading heading-sm">填答總覽</h2><p class="hint">已同步 ${overview.syncedCount}/${overview.rows.length} 人 · 完成 ${overview.doneCount} 人 · 平均完成度 ${overview.avgPct}%。每位同組對象最多 3 題（約121、人脈給、成交給）；點 0 不會上傳，故完成度以有填的題數估算。</p><ul class="fill-overview">${list}</ul></section>`;
     }
 
     function statsHtml(plan, roster) {
-      const store = loadHostFeedback();
       const roundCount = plan ? plan.roundGroups.length : 0;
-      if (statsRound !== "all") {
-        const n = Number(statsRound);
-        if (!Number.isInteger(n) || n < 1 || n > Math.max(1, roundCount)) statsRound = "all";
-      }
-      const roundFilter = statsRound === "all" ? null : Number(statsRound);
-      const edges = store.edges.filter(function (edge) {
-        return roundFilter == null || Number(edge.round) === roundFilter;
-      });
-      const network = Match.rankReferrals(edges, "network");
-      const business = Match.rankReferrals(edges, "business");
-      const total = Match.rankReferrals(edges, "");
-      const meet121 = Match.rankMeet121(edges);
-      const king = total[0];
+      normalizeStatsRound(plan);
       const people = visiblePeople(plan, roster);
       const names = (people.length ? people : roster).map(function (person) { return person.name; });
       const roundOptions = [`<option value="all"${statsRound === "all" ? " selected" : ""}>全部輪次</option>`]
@@ -3098,16 +3371,14 @@
       const nameOptions = names.map(function (name) {
         return `<option value="${esc(name)}">${esc(name)}</option>`;
       }).join("");
-      const edgeCount = referralTotal(edges);
-      const fillOverview = buildFillOverview(plan, roster, store.edges, store.reporters, roundFilter);
-      const manual = names.length >= 2 ? `<form data-action="add-feedback"><h3>手動補一筆</h3><label class="field">輪次<select class="select" name="round">${Array.from({ length: Math.max(1, roundCount) }, function (_, index) { return `<option value="${index + 1}">第 ${index + 1} 輪</option>`; }).join("")}</select></label><label class="field">提供者<select class="select" name="giver" required><option value="">請選擇</option>${nameOptions}</select></label><label class="field">對象<select class="select" name="receiver" required><option value="">請選擇</option>${nameOptions}</select></label><div class="feedback-flags"><label class="feedback-qty"><span>人脈引薦</span><input class="input input-qty" type="number" inputmode="numeric" min="0" max="99" step="1" name="networkQty" value="1"></label><label class="feedback-qty"><span>商機引薦</span><input class="input input-qty" type="number" inputmode="numeric" min="0" max="99" step="1" name="businessQty" value="0"></label><label class="feedback-qty"><span>約121程度</span><input class="input input-qty" type="number" inputmode="numeric" min="0" max="5" step="1" name="meet121Qty" value="0"></label></div><button class="btn btn-primary" type="submit">加入紀錄</button></form>` : `<p class="hint">名單至少兩人，才能手動補引薦。</p>`;
-      const awardBtn = king
-        ? `<button class="btn btn-primary" type="button" data-action="panel" data-panel="award">人脈王頒獎</button>`
-        : `<button class="btn btn-primary" type="button" disabled>人脈王頒獎</button>`;
+      const manual = names.length >= 2 ? `<form data-action="add-feedback"><h3>手動補一筆</h3><label class="field">輪次<select class="select" name="round">${Array.from({ length: Math.max(1, roundCount) }, function (_, index) { return `<option value="${index + 1}">第 ${index + 1} 輪</option>`; }).join("")}</select></label><label class="field">提供者<select class="select" name="giver" required><option value="">請選擇</option>${nameOptions}</select></label><label class="field">對象<select class="select" name="receiver" required><option value="">請選擇</option>${nameOptions}</select></label><div class="feedback-flags"><label class="feedback-qty"><span>人脈引薦</span><input class="input input-qty" type="number" inputmode="numeric" min="0" max="99" step="1" name="networkQty" value="1"></label><label class="feedback-qty"><span>成交引薦</span><input class="input input-qty" type="number" inputmode="numeric" min="0" max="99" step="1" name="businessQty" value="0"></label><label class="feedback-qty"><span>約121程度</span><input class="input input-qty" type="number" inputmode="numeric" min="0" max="5" step="1" name="meet121Qty" value="0"></label></div><button class="btn btn-primary" type="submit">加入紀錄</button></form>` : `<p class="hint">名單至少兩人，才能手動補引薦。</p>`;
       const sessionHint = plan && plan.sessionId
         ? `自動同步中（每 3 秒更新）· 場次 ${plan.sessionId}`
         : "本場尚未建立同步場次，請重新媒合後才會自動收引薦。";
-      return `<section class="card"><p class="eyebrow">現場統計</p><h2 class="heading heading-sm">人脈王</h2><p>${king ? `${esc(king.name)} 目前 ${king.count} 筆引薦（人脈＋商機）。` : "還沒有引薦紀錄。請會員在組別頁填數量，系統會自動同步。"}</p><p class="hint">已同步 ${store.reporters.length}${roster.length ? " / " + roster.length : ""} 人 · 引薦紀錄 ${edgeCount} 筆</p><p class="hint">${esc(sessionHint)}</p><label class="field">統計範圍<select class="select" id="stats-round">${roundOptions.join("")}</select></label><div class="actions">${awardBtn}<button class="btn" type="button" data-action="export-feedback">匯出引薦表（CSV）</button><button class="btn" type="button" data-action="refresh-feedback">立即同步</button><button class="btn" type="button" data-action="panel" data-panel="board">回到分組表</button><button class="btn btn-quiet btn-sm" type="button" data-action="clear-feedback">清空引薦統計</button></div></section>${fillOverviewHtml(fillOverview)}<div class="split"><section class="card"><h2 class="heading heading-sm">人脈王榜</h2><p class="hint">人脈引薦提供次數</p>${rankListHtml(network, "尚無人脈引薦")}</section><section class="card"><h2 class="heading heading-sm">商機王榜</h2><p class="hint">商機引薦提供次數</p>${rankListHtml(business, "尚無商機引薦")}</section><section class="card"><h2 class="heading heading-sm">總引薦榜</h2><p class="hint">人脈＋商機合計</p>${rankListHtml(total, "尚無紀錄")}</section><section class="card"><h2 class="heading heading-sm">121約見榜</h2><p class="hint">被想約程度合計（0–5）</p>${rankListHtml(meet121, "尚無約121回饋", " 分")}</section><section class="card">${manual}<p class="hint">同一輪、同一對人、同一類型以較大數量為準，雙方都填不會重複加總。約121為單向往對象的程度分。</p></section></div>`;
+      const boards = RANK_TRACKS.map(function (track) {
+        return `<section class="card rank-host"><div class="rank-head"><div><h2 class="heading heading-sm">${esc(track.board)}</h2><p class="hint">${esc(track.rule)}</p></div><div class="actions"><button class="btn btn-sm" type="button" data-action="replay-rank" data-track="${track.id}" data-needs-rank="${track.id}">重播動畫</button><button class="btn btn-primary btn-sm" type="button" data-action="award-track" data-track="${track.id}">投影揭曉</button></div></div><div data-live="board" data-track="${track.id}"></div><p class="rank-say" aria-live="polite"></p></section>`;
+      }).join("");
+      return `<section class="card"><p class="eyebrow">現場統計</p><h2 class="heading heading-sm">三項排行榜</h2><div data-live="summary"></div><p class="hint">${esc(sessionHint)}</p>${reducedMotion() ? `<p class="hint">這台裝置設定為減少動態效果，名次會直接顯示，不播動畫。</p>` : ""}<label class="field">統計範圍<select class="select" id="stats-round">${roundOptions.join("")}</select></label><div class="actions"><button class="btn" type="button" data-action="export-feedback">匯出引薦表（CSV）</button><button class="btn" type="button" data-action="refresh-feedback">立即同步</button><button class="btn" type="button" data-action="panel" data-panel="board">回到分組表</button><button class="btn btn-quiet btn-sm" type="button" data-action="clear-feedback">清空引薦統計</button></div></section>${boards}<div class="split" style="margin-top:12px"><section class="card"><div class="rank-head"><div><h2 class="heading heading-sm">${esc(TOTAL_TRACK.board)}</h2><p class="hint">人脈＋成交合計，列前 10 位</p></div><button class="btn btn-sm" type="button" data-action="award-track" data-track="total" data-needs-rank="total">投影揭曉</button></div><div data-live="list" data-track="total"></div></section><section class="card">${manual}<p class="hint">同一輪、同一對人、同一類型以較大數量為準，雙方都填不會重複加總。約121為單向往對象的程度分。</p></section></div><div data-live="fill" style="margin-top:12px"></div>`;
     }
 
     function personLookup(roster) {
@@ -3121,19 +3392,12 @@
       return [knownChapter(person.chapter), person.industry, person.company].filter(Boolean).join(" · ");
     }
 
-    function awardPlaceHtml(row, place, byName) {
-      if (!row) return `<article class="card award-place place-${place}"><span class="medal">第 ${place} 名</span><p class="name">從缺</p><p class="meta-line">本場尚無紀錄</p></article>`;
-      const person = byName.get(row.name);
-      const meta = awardMeta(person);
-      return `<article class="card award-place place-${place}"><span class="medal">第 ${place} 名</span><p class="name">${esc(row.name)}</p>${meta ? `<p class="meta-line">${esc(meta)}</p>` : ""}<p class="count">${row.count} 筆引薦</p></article>`;
-    }
-
     function awardConfettiHtml() {
       const colors = ["#cf2030", "#c46a2f", "#2c5f8a", "#2f7d55", "#b08d57", "#8c3d4a"];
       let html = "";
-      for (let i = 0; i < 28; i += 1) {
+      for (let i = 0; i < 40; i += 1) {
         const left = 4 + (i * 37) % 92;
-        const delay = (0.8 + (i % 9) * 0.22 + (i % 5) * 0.07).toFixed(2);
+        const delay = ((i % 9) * 0.1 + (i % 5) * 0.05).toFixed(2);
         const drift = ((i % 2 ? 1 : -1) * (12 + (i % 7) * 8)) + "px";
         const bit = colors[i % colors.length];
         html += `<i style="left:${left}%;--delay:${delay}s;--drift:${drift};--bit:${bit}"></i>`;
@@ -3141,30 +3405,14 @@
       return `<div class="award-confetti" aria-hidden="true">${html}</div>`;
     }
 
-    function awardHtml(plan, roster) {
-      const store = loadHostFeedback();
-      const roundCount = plan ? plan.roundGroups.length : 0;
-      if (statsRound !== "all") {
-        const n = Number(statsRound);
-        if (!Number.isInteger(n) || n < 1 || n > Math.max(1, roundCount)) statsRound = "all";
-      }
-      const edges = store.edges.filter(function (edge) {
-        return statsRound === "all" || Number(edge.round) === Number(statsRound);
-      });
-      const total = Match.rankReferrals(edges, "");
-      const network = Match.rankReferrals(edges, "network");
-      const business = Match.rankReferrals(edges, "business");
-      const byName = personLookup(roster);
+    function awardHtml() {
+      normalizeStatsRound(loadPlan());
+      const track = trackById(awardTrack);
       const scope = statsRound === "all" ? "全部輪次" : `第 ${statsRound} 輪`;
-      const controls = `<div class="award-controls"><button class="btn btn-primary" type="button" data-action="replay-award">再播一次</button><button class="btn" type="button" data-action="panel" data-panel="stats">回到人脈統計</button><button class="btn btn-quiet btn-sm" type="button" data-action="panel" data-panel="board">回到分組表</button></div>`;
-      const headerIntro = function (scopeText) {
-        return `<div class="award-header"><p class="eyebrow">現場頒獎 · ${esc(scopeText)}</p><h2 class="award-title">本場人脈王</h2><p class="award-sub">依人脈＋商機引薦合計，先揭曉第三名、第二名，最後是人脈王。</p></div>`;
-      };
-      if (!total.length) {
-        return `<section class="award-stage"><div class="card award-card"><div class="award-header"><p class="eyebrow">現場頒獎</p><h2 class="award-title">人脈王</h2></div><p class="award-empty">還沒有引薦紀錄，等會員填數量並自動同步後再頒獎。</p></div>${controls}</section>`;
-      }
-      const side = `<div class="award-side"><div class="card chip-card"><span>人脈引薦王</span><strong>${network[0] ? esc(network[0].name) : "從缺"}</strong><span>${network[0] ? network[0].count + " 筆人脈引薦" : "尚無紀錄"}</span></div><div class="card chip-card"><span>商機引薦王</span><strong>${business[0] ? esc(business[0].name) : "從缺"}</strong><span>${business[0] ? business[0].count + " 筆商機引薦" : "尚無紀錄"}</span></div></div>`;
-      return `<section class="award-stage">${awardConfettiHtml()}<div class="card award-card">${headerIntro(scope)}<div class="award-podium">${awardPlaceHtml(total[2], 3, byName)}${awardPlaceHtml(total[1], 2, byName)}${awardPlaceHtml(total[0], 1, byName)}</div>${side}</div>${controls}</section>`;
+      const tabs = RANK_TRACKS.map(function (item) {
+        return `<button class="btn${item.id === track.id ? " btn-primary" : ""}" type="button" data-action="award-track" data-track="${item.id}" aria-pressed="${item.id === track.id}">${esc(item.label)}</button>`;
+      }).join("");
+      return `<section class="award-stage rank-host"><div class="card award-card"><div class="award-header"><p class="eyebrow">現場頒獎 · ${esc(scope)}</p><h2 class="award-title">${esc(track.king)}</h2><p class="award-sub">${esc(track.rule)}</p></div><div class="actions award-tabs" role="group" aria-label="選擇頒獎項目">${tabs}</div><div data-live="board" data-track="${track.id}"></div><p class="rank-say" aria-live="polite"></p></div><div class="award-controls"><button class="btn btn-primary" type="button" data-action="replay-rank" data-track="${track.id}" data-needs-rank="${track.id}">重播</button><button class="btn" type="button" data-action="panel" data-panel="stats">回到排行榜</button><button class="btn btn-quiet btn-sm" type="button" data-action="panel" data-panel="board">回到分組表</button></div></section>`;
     }
 
     function summaryText(plan) {
@@ -3280,7 +3528,7 @@
           : (hasToken ? "點選數量後會自動同步" : "請用這支手機先送出媒合資料，點選後才會同步給主持"));
       const feedback = !preview && round.mates.length ? `<div class="feedback-block"><h2 class="heading heading-sm">這一輪的引薦回饋</h2><p class="hint">引薦請點人數（0–5 人）；約 121 請點程度（0–5 分）。沒有就點 0；點完會自動同步給主持。</p>${round.mates.map(function (mate) {
         const row = saved[mate.name] || {};
-        return `<div class="feedback-mate" data-mate="${esc(mate.name)}"><strong>${esc(mate.name)}</strong><div class="feedback-flags">${qtyPicks("meet121", "我要跟這個人約121", row.meet121, card.name, index, mate.name, "程度")}${qtyPicks("giveNetwork", "我有提供人脈引薦", row.giveNetwork, card.name, index, mate.name)}${qtyPicks("giveBusiness", "我有提供商機引薦", row.giveBusiness, card.name, index, mate.name)}</div></div>`;
+        return `<div class="feedback-mate" data-mate="${esc(mate.name)}"><strong>${esc(mate.name)}</strong><div class="feedback-flags">${qtyPicks("meet121", "我要跟這個人約121", row.meet121, card.name, index, mate.name, "程度")}${qtyPicks("giveNetwork", "我有提供人脈引薦", row.giveNetwork, card.name, index, mate.name)}${qtyPicks("giveBusiness", "我有提供成交引薦", row.giveBusiness, card.name, index, mate.name)}</div></div>`;
       }).join("")}<p class="hint" data-sync-status>${esc(syncStatus || syncHint)}</p></div>` : "";
       const memberActions = preview
         ? `<button class="btn btn-quiet btn-sm" type="button" data-action="panel" data-panel="phone">返回主持</button>`
@@ -3640,8 +3888,8 @@
               }
               const blob = await res.blob();
               const disp = res.headers.get("content-disposition") || "";
-              const match = /filename="([^"]+)"/i.exec(disp);
-              const name = match ? match[1] : "bni-referrals.csv";
+              const encoded = /filename\*=UTF-8''([^;]+)/i.exec(disp);
+              const name = encoded ? decodeURIComponent(encoded[1]) : "bni-referrals.csv";
               const link = document.createElement("a");
               link.href = URL.createObjectURL(blob);
               link.download = name;
@@ -3758,15 +4006,19 @@
         );
         return;
       }
-      if (action === "replay-award") {
+      if (action === "replay-rank") {
+        playReveal(btn.dataset.track);
+        return;
+      }
+      if (action === "award-track") {
+        awardTrack = trackById(btn.dataset.track).id;
+        armedTracks.add(awardTrack);
         hostPanel = "award";
-        const stage = document.querySelector(".award-stage");
-        if (stage) {
-          const clone = stage.cloneNode(true);
-          stage.parentNode.replaceChild(clone, stage);
-        } else {
-          render();
-        }
+        syncHostHash(hostPanel);
+        render();
+        window.scrollTo(0, 0);
+        const current = document.querySelector('.award-tabs [aria-pressed="true"]');
+        if (current) current.focus({ preventScroll: true });
         return;
       }
       if (action === "preview") {
@@ -4069,7 +4321,7 @@
         if (!giver || !receiver) { statusMessage = "請選提供者和對象"; render(); return; }
         if (giver === receiver) { statusMessage = "提供者和對象不能是同一人"; render(); return; }
         if (!Number.isInteger(round) || round < 1) { statusMessage = "請選輪次"; render(); return; }
-        if (!networkQty && !businessQty && !meet121Qty) { statusMessage = "請至少填 1 筆人脈、商機或約121"; render(); return; }
+        if (!networkQty && !businessQty && !meet121Qty) { statusMessage = "請至少填 1 筆人脈、成交或約121"; render(); return; }
         const incoming = [];
         if (networkQty) incoming.push({ round: round, giver: giver, receiver: receiver, kind: "network", qty: networkQty });
         if (businessQty) incoming.push({ round: round, giver: giver, receiver: receiver, kind: "business", qty: businessQty });
@@ -4175,6 +4427,10 @@
     window.addEventListener("storage", function (event) {
       if (!location.hash.startsWith("#host")) return;
       if (event.key !== STORE.roster && event.key !== STORE.plan && event.key !== STORE.hostFeedback) return;
+      if (event.key === STORE.hostFeedback && (hostPanel === "stats" || hostPanel === "award")) {
+        refreshRankViews();
+        return;
+      }
       if (document.querySelector("#app input:focus, #app textarea:focus")) {
         statusMessage = "有新的資料。完成輸入後會出現在名單。";
         return;
@@ -4185,6 +4441,10 @@
       if (document.visibilityState !== "visible") return;
       pullDeviceGroup();
       if (!location.hash.startsWith("#host")) return;
+      if (hostPanel === "stats" || hostPanel === "award") {
+        refreshRankViews();
+        return;
+      }
       if (editId || document.querySelector("#app input:focus, #app textarea:focus")) return;
       render();
     });

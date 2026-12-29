@@ -1,6 +1,6 @@
 import { requireAdmin } from "../../../../../../../lib/auth";
 import { getLatestOpenMatchSessionForHost } from "../../../../../../../lib/match-sessions";
-import { referralExportPayload } from "../../../../../../../lib/referral-export";
+import { csvContentDisposition, referralExportPayload } from "../../../../../../../lib/referral-export";
 import {
   appendRateCookie,
   rateIdentity,
@@ -62,6 +62,6 @@ export async function GET(request: Request) {
   }
 
   const headers = headersFor(identity);
-  headers.set("content-disposition", `attachment; filename="${built.filename}"`);
+  headers.set("content-disposition", csvContentDisposition(built.filename));
   return new Response(built.csv, { status: 200, headers });
 }

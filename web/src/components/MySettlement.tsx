@@ -275,7 +275,7 @@ export function MySettlement({ card, feedback, eventTitle, onBack }: Props) {
           <strong>{grand.giveNetwork}</strong>
         </li>
         <li>
-          <span>提供商機</span>
+          <span>提供成交引薦</span>
           <strong>{grand.giveBusiness}</strong>
         </li>
       </ul>
@@ -321,7 +321,7 @@ export function MySettlement({ card, feedback, eventTitle, onBack }: Props) {
               </div>
               {!row.extra ? (
                 <p className="settle-qty hint">
-                  約121 程度 {row.totals.meet121} · 提供人脈 {row.totals.giveNetwork} · 提供商機{" "}
+                  約121 程度 {row.totals.meet121} · 提供人脈 {row.totals.giveNetwork} · 提供成交引薦{" "}
                   {row.totals.giveBusiness}
                 </p>
               ) : null}

@@ -633,7 +633,7 @@ export function MyGroup() {
                       [
                         ["meet121", "我要跟這個人約121", "程度"],
                         ["giveNetwork", "我有提供人脈引薦", "人數"],
-                        ["giveBusiness", "我有提供商機引薦", "人數"],
+                        ["giveBusiness", "我有提供成交引薦", "人數"],
                       ] as const
                     ).map(([field, label, unit]) => (
                       <div className="feedback-qty" key={field}>

@@ -1,5 +1,5 @@
 import { requireAdmin } from "../../../../../../../lib/auth";
-import { referralExportPayload } from "../../../../../../../lib/referral-export";
+import { csvContentDisposition, referralExportPayload } from "../../../../../../../lib/referral-export";
 import {
   appendRateCookie,
   rateIdentity,
@@ -56,6 +56,6 @@ export async function GET(
     return Response.json({ error: built.error }, { status: built.status, headers: headersFor(identity) });
   }
   const headers = headersFor(identity);
-  headers.set("content-disposition", `attachment; filename="${built.filename}"`);
+  headers.set("content-disposition", csvContentDisposition(built.filename));
   return new Response(built.csv, { status: 200, headers });
 }

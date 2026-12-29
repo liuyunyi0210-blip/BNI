@@ -588,7 +588,7 @@ export function HostMatchPanel({ page = "roster" }: { page?: HostMatchPage }) {
         <p className="eyebrow">排行榜</p>
         <h2 className="heading heading-sm">人脈統計與填答總覽</h2>
         <p className="hint">
-          打開人脈／商機／約121排行榜與各會員填答總覽。會先載入目前場次配對與已同步的引薦資料。
+          打開人脈／成交／約121排行榜與各會員填答總覽。會先載入目前場次配對與已同步的引薦資料。
         </p>
         {status ? <p className="alert alert-success">{status}</p> : null}
         {error ? <p className="alert alert-danger">{error}</p> : null}
