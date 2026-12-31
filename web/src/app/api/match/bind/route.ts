@@ -45,7 +45,7 @@ export async function GET(request: Request) {
   );
 }
 
-/** 現場綁定：2027-01-06 用姓名＋全場共用碼；其他場次用姓名＋本人專屬綁定碼。 */
+/** 現場綁定：2027-01-06 須先報到，再用姓名＋全場共用碼；其他場次用姓名＋本人專屬綁定碼。 */
 export async function POST(request: Request) {
   const blocked = assertSameSiteMutation(request);
   if (blocked) return blocked;

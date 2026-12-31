@@ -553,7 +553,7 @@ function shortNameEquals(a: string, b: string): boolean {
 }
 
 /**
- * 現場綁定：2027-01-06 用姓名＋全場共用碼；其他場次仍用姓名＋報到後的專屬綁定碼。
+ * 現場綁定：2027-01-06 須先報到，再用姓名＋全場共用碼；其他場次仍用姓名＋報到後的專屬綁定碼。
  * 會輪換既有申請的憑證，讓換機／現場手機也能回填人脈。
  */
 export async function bindDeviceByRosterName(

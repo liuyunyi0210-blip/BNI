@@ -121,7 +121,15 @@ export function HostCheckinPanel() {
         setError(data.error || "報到沒有寫入");
         return;
       }
-      if (data.event) setEvent(data.event);
+      if (data.event) {
+        setEvent((prev) => ({
+          ...data.event,
+          bindCode:
+            typeof data.event.bindCode === "string" || data.event.bindCode === null
+              ? data.event.bindCode
+              : prev?.bindCode,
+        }));
+      }
       if (checkedIn && typeof data.personalBindCode === "string" && data.personalBindCode) {
         setBindCodes((prev) => ({ ...prev, [key]: data.personalBindCode }));
       }
@@ -149,7 +157,7 @@ export function HostCheckinPanel() {
       <h2 className="heading heading-sm">現場報到</h2>
       <p className="hint">
         {sharedBind
-          ? "網路預先填寫是「已報名」，人到現場才在這裡勾「報到」。本場用全場共用綁定碼，請口頭告知大家，讓他們在首頁用「姓名＋這組碼」綁定看組別。媒合只會帶已報到的人。"
+          ? "網路預先填寫是「已報名」，人到現場才在這裡勾「報到」。本場用全場共用綁定碼；報到後才能用「姓名＋這組碼」綁定看組別。請口頭告知已報到的人。媒合只會帶已報到的人。"
           : "網路預先填寫是「已報名」，人到現場才在這裡勾「報到」。勾選後會產生該人的專屬綁定碼，請口頭告知本人，讓他們在首頁用手機綁定看組別。媒合只會帶已報到的人。"}
         {event ? (
           <>

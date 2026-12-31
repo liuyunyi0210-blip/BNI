@@ -92,7 +92,7 @@ export function HostEventsPanel() {
           {open.eventDate === "2027-01-06" ? (
             <>
               <p className="hint" style={{ margin: 0 }}>
-                本場全場共用綁定碼（大家輸入「姓名＋這組碼」綁定手機）：
+                本場全場共用綁定碼（報到後輸入「姓名＋這組碼」綁定手機）：
               </p>
               <p className="heading heading-sm" style={{ margin: 0, letterSpacing: "0.12em" }}>
                 {open.bindCode || "尚未設定"}
