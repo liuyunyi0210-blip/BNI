@@ -225,6 +225,7 @@ export function MyGroup() {
   const [bindCode, setBindCode] = useState("");
   const [bindBusy, setBindBusy] = useState(false);
   const [bindError, setBindError] = useState("");
+  const [sharedBind, setSharedBind] = useState(false);
   const syncTimer = useRef<number | null>(null);
   const pullGroupRef = useRef<(() => Promise<void>) | null>(null);
 
@@ -233,6 +234,15 @@ export function MyGroup() {
     setFeedback(loadFeedback());
     setReady(true);
     let stopped = false;
+
+    fetch("/api/match/bind", { credentials: "same-origin" })
+      .then((res) => res.json().catch(() => ({})))
+      .then((data: { sharedBind?: boolean }) => {
+        if (!stopped) setSharedBind(Boolean(data.sharedBind));
+      })
+      .catch(() => {
+        if (!stopped) setSharedBind(false);
+      });
 
     async function pullGroup() {
       if (document.visibilityState === "hidden") return;
@@ -391,7 +401,9 @@ export function MyGroup() {
             />
           </label>
           <label className="field">
-            <span className="hint">你的專屬綁定碼（報到後主辦提供）</span>
+            <span className="hint">
+              {sharedBind ? "主辦現場綁定碼" : "你的專屬綁定碼（報到後主辦提供）"}
+            </span>
             <input
               name="bindCode"
               autoComplete="one-time-code"
@@ -399,10 +411,10 @@ export function MyGroup() {
               value={bindCode}
               disabled={bindBusy}
               onChange={(e) => {
-                setBindCode(e.target.value.toUpperCase());
+                setBindCode(sharedBind ? e.target.value : e.target.value.toUpperCase());
                 if (bindError) setBindError("");
               }}
-              placeholder="例如：A3K9MP"
+              placeholder={sharedBind ? "主辦提供的綁定碼" : "例如：A3K9MP"}
               required
             />
           </label>
@@ -494,13 +506,17 @@ export function MyGroup() {
   if (!card && deviceState === "invalid") {
     return bindPanel(
       "憑證已失效",
-      "輸入名單上的姓名，以及主辦在報到後給你的專屬綁定碼，重新綁定這支手機後就能看組別、回填人脈。綁定後原裝置上的憑證會失效。",
+      sharedBind
+        ? "輸入名單上的姓名，以及主辦現場唸的綁定碼，重新綁定這支手機後就能看組別、回填人脈。綁定後原裝置上的憑證會失效。"
+        : "輸入名單上的姓名，以及主辦在報到後給你的專屬綁定碼，重新綁定這支手機後就能看組別、回填人脈。綁定後原裝置上的憑證會失效。",
     );
   }
   if (!card && (deviceState === "missing" || deviceState === "unknown")) {
     return bindPanel(
       "輸入姓名與綁定碼",
-      "不必先在這支手機填完整登錄。輸入自己的姓名與主辦發給你的專屬綁定碼，即可綁定並看組別、回填人脈。",
+      sharedBind
+        ? "不必先在這支手機填完整登錄。輸入自己的姓名，再加上主辦現場唸的那一組綁定碼，即可綁定並看組別、回填人脈。"
+        : "不必先在這支手機填完整登錄。輸入自己的姓名與主辦發給你的專屬綁定碼，即可綁定並看組別、回填人脈。",
     );
   }
   if (!card) return null;

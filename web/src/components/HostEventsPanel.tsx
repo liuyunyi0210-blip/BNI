@@ -59,7 +59,12 @@ export function HostEventsPanel() {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || "無法開啟場次");
-      setStatus(`已開啟「${data.event?.title || "新場次"}」。請在現場報到為每位到場者產生專屬綁定碼。`);
+      const openedDate = String(data.event?.eventDate || "");
+      setStatus(
+        openedDate === "2027-01-06"
+          ? `已開啟「${data.event?.title || "新場次"}」。本場全場共用綁定碼：${data.event?.bindCode || "咖啡"}。`
+          : `已開啟「${data.event?.title || "新場次"}」。請在現場報到為每位到場者產生專屬綁定碼。`,
+      );
       setTitle("");
       await load();
     } catch (err) {
@@ -84,9 +89,20 @@ export function HostEventsPanel() {
             <strong>{open.title}</strong>
             <span className="meta"> · {open.eventDate} · 開啟中</span>
           </p>
-          <p className="hint" style={{ margin: 0 }}>
-            會員綁定手機請用「姓名＋專屬綁定碼」。每位已報到者在「現場報到」頁會看到自己的碼，請口頭告知本人。
-          </p>
+          {open.eventDate === "2027-01-06" ? (
+            <>
+              <p className="hint" style={{ margin: 0 }}>
+                本場全場共用綁定碼（大家輸入「姓名＋這組碼」綁定手機）：
+              </p>
+              <p className="heading heading-sm" style={{ margin: 0, letterSpacing: "0.12em" }}>
+                {open.bindCode || "尚未設定"}
+              </p>
+            </>
+          ) : (
+            <p className="hint" style={{ margin: 0 }}>
+              會員綁定手機請用「姓名＋專屬綁定碼」。每位已報到者在「現場報到」頁會看到自己的碼，請口頭告知本人。
+            </p>
+          )}
           <div className="actions">
             <a className="btn" href="/host/checkin">
               前往現場報到

@@ -19,13 +19,34 @@ function clean(text: unknown, max = 80): string {
     .slice(0, max);
 }
 
-/** 現場綁定碼：大寫去混淆字元，方便口頭唸給現場。 */
+/** 2027-01-06 場次使用全場共用綁定碼；其他場次仍用每人專屬英數碼。 */
+export const JAN6_SHARED_EVENT_DATE = "2027-01-06";
+export const JAN6_SHARED_BIND_CODE = "咖啡";
+
+export function usesSharedEventBindCode(eventDate: unknown): boolean {
+  return String(eventDate ?? "").slice(0, 10) === JAN6_SHARED_EVENT_DATE;
+}
+
+/** 現場綁定碼：大寫去混淆字元，方便口頭唸給現場。其他場次的專屬碼仍走這條。 */
 export function normalizeBindCode(raw: unknown): string {
   return String(raw ?? "")
     .replace(/\s+/g, "")
     .toUpperCase()
     .replace(/[^A-Z0-9]/g, "")
     .slice(0, 8);
+}
+
+/**
+ * 場次共用碼正規化：含中文時只去掉空白，避免「咖啡」被清成空字串。
+ * 純英數碼仍走既有規則，不影響其他場次的專屬碼。
+ */
+export function normalizeEventBindCode(raw: unknown): string {
+  const compact = String(raw ?? "")
+    .replace(/\s+/g, "")
+    .trim();
+  if (!compact) return "";
+  if (/[\u3400-\u9FFF]/.test(compact)) return compact.slice(0, 16);
+  return normalizeBindCode(compact);
 }
 
 export function newBindCode(): string {
@@ -41,6 +62,17 @@ export function newBindCode(): string {
 export function bindCodesMatch(expected: string, provided: string): boolean {
   const a = Buffer.from(normalizeBindCode(expected), "utf8");
   const b = Buffer.from(normalizeBindCode(provided), "utf8");
+  if (a.length === 0 || a.length !== b.length) return false;
+  try {
+    return timingSafeEqual(a, b);
+  } catch {
+    return false;
+  }
+}
+
+export function eventBindCodesMatch(expected: string, provided: string): boolean {
+  const a = Buffer.from(normalizeEventBindCode(expected), "utf8");
+  const b = Buffer.from(normalizeEventBindCode(provided), "utf8");
   if (a.length === 0 || a.length !== b.length) return false;
   try {
     return timingSafeEqual(a, b);
@@ -70,7 +102,7 @@ function mapEvent(
     closedAt: row.closed_at,
   };
   if (opts?.includeBindCode) {
-    event.bindCode = normalizeBindCode(row.bind_code) || null;
+    event.bindCode = normalizeEventBindCode(row.bind_code) || null;
   }
   return event;
 }
@@ -145,7 +177,7 @@ export async function openMatchEvent(input: {
   const eventDate = parseEventDate(input.eventDate);
   if (typeof eventDate !== "string") return eventDate;
   const title = clean(input.title, 80) || titleForDate(eventDate);
-  const bindCode = newBindCode();
+  const bindCode = usesSharedEventBindCode(eventDate) ? JAN6_SHARED_BIND_CODE : newBindCode();
 
   const closed = await sql<{ id: number }>(
     `update match_events

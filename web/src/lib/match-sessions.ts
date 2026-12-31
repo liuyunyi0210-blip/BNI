@@ -1,7 +1,8 @@
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { sql } from "./db";
+import { ensureDefaultOpenEvent, getOpenMatchEvent, usesSharedEventBindCode } from "./match-events";
 import { verifyPersonBindCode } from "./person-bind-codes";
-import { ensureDefaultOpenEvent, getOpenMatchEvent } from "./match-events";
+import { verifySharedEventBindCode } from "./shared-bind-code";
 
 export const MATCH_MODES = ["resource", "chain", "clients"] as const;
 export type MatchMode = (typeof MATCH_MODES)[number];
@@ -552,14 +553,17 @@ function shortNameEquals(a: string, b: string): boolean {
 }
 
 /**
- * 現場綁定：輸入姓名＋主辦在報到後發給該人的專屬綁定碼，把新的 editToken 綁到這支手機。
+ * 現場綁定：2027-01-06 用姓名＋全場共用碼；其他場次仍用姓名＋報到後的專屬綁定碼。
  * 會輪換既有申請的憑證，讓換機／現場手機也能回填人脈。
  */
 export async function bindDeviceByRosterName(
   rawName: string,
   rawBindCode: string,
 ): Promise<{ ok: true; editToken: string; name: string } | { error: string }> {
-  const verified = await verifyPersonBindCode(rawName, rawBindCode);
+  const open = await getOpenMatchEvent();
+  const verified = usesSharedEventBindCode(open?.eventDate)
+    ? await verifySharedEventBindCode(rawName, rawBindCode)
+    : await verifyPersonBindCode(rawName, rawBindCode);
   if ("error" in verified) return verified;
 
   const rosterName = clean(verified.name, 20);

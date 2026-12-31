@@ -1,3 +1,4 @@
+import { getOpenMatchEvent, usesSharedEventBindCode } from "../../../../lib/match-events";
 import { bindDeviceByRosterName } from "../../../../lib/match-sessions";
 import {
   appendRateCookie,
@@ -16,7 +17,35 @@ function headersFor(identity: ReturnType<typeof rateIdentity>) {
   return headers;
 }
 
-/** 現場綁定：輸入姓名＋本人專屬綁定碼（報到後由主辦發放），把這支手機綁成該人的登錄憑證。 */
+/** 訪客讀取目前場次是否改用全場共用綁定碼。不回傳碼本身。 */
+export async function GET(request: Request) {
+  const identity = rateIdentity(request);
+  if (
+    await rateLimitExceededPair(identity.id, "match-bind-mode", {
+      windowMs: WINDOW_MS,
+      max: 60,
+      globalMax: 2000,
+    })
+  ) {
+    return Response.json(
+      { error: "讀取過於頻繁，請稍後再試" },
+      { status: 429, headers: headersFor(identity) },
+    );
+  }
+
+  const open = await getOpenMatchEvent();
+  return Response.json(
+    {
+      ok: true,
+      eventDate: open?.eventDate || null,
+      eventTitle: open?.title || null,
+      sharedBind: usesSharedEventBindCode(open?.eventDate),
+    },
+    { status: 200, headers: headersFor(identity) },
+  );
+}
+
+/** 現場綁定：2027-01-06 用姓名＋全場共用碼；其他場次用姓名＋本人專屬綁定碼。 */
 export async function POST(request: Request) {
   const blocked = assertSameSiteMutation(request);
   if (blocked) return blocked;
