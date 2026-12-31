@@ -62,7 +62,7 @@ export function HostEventsPanel() {
       const openedDate = String(data.event?.eventDate || "");
       setStatus(
         openedDate === "2027-01-06"
-          ? `已開啟「${data.event?.title || "新場次"}」。本場全場共用綁定碼：${data.event?.bindCode || "咖啡"}。`
+          ? `已開啟「${data.event?.title || "新場次"}」。本場全場共用綁定碼：${data.event?.bindCode || "尚未設定"}。`
           : `已開啟「${data.event?.title || "新場次"}」。請在現場報到為每位到場者產生專屬綁定碼。`,
       );
       setTitle("");
