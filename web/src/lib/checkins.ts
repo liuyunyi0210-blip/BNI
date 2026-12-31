@@ -47,7 +47,7 @@ export async function setEventCheckIn(input: {
   const key = attendanceKey(input.name, input.chapter);
   if ("error" in key) return key;
 
-  const event = await getOpenMatchEvent();
+  const event = await getOpenMatchEvent({ includeBindCode: true });
   if (!event) return { error: "目前沒有開啟中的場次，無法報到" };
 
   let personalBindCode: string | null = null;

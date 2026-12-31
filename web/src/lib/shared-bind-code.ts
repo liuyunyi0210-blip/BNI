@@ -18,8 +18,8 @@ function shortNameEquals(a: string, b: string): boolean {
 }
 
 /**
- * 2027-01-06 全場共用綁定碼：姓名須在本場名單，碼須與場次共用碼一致。
- * 中文碼不會被英數正規化清掉。
+ * 2027-01-06 全場共用綁定碼：須先由主辦報到，姓名須在本場名單，碼須與場次共用碼一致。
+ * 中文碼不會被英數正規化清掉。未報到不能綁定。
  */
 export async function verifySharedEventBindCode(
   rawName: string,
@@ -52,6 +52,15 @@ export async function verifySharedEventBindCode(
   const member = members.find((row) => shortNameEquals(row.name, short));
   if (!member) {
     return { error: "目前場次名單找不到這個姓名，請確認後再試" };
+  }
+
+  const checkins = await sql<{ name_key: string }>(
+    `select distinct name_key from event_checkins where event_id = $1`,
+    [event.id],
+  );
+  const checked = checkins.find((row) => shortNameEquals(row.name_key, short));
+  if (!checked) {
+    return { error: "這個人尚未報到本場，請先請主辦現場報到" };
   }
   return { ok: true, eventId: event.id, name: clean(member.name, 40) };
 }
