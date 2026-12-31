@@ -19,9 +19,8 @@ function clean(text: unknown, max = 80): string {
     .slice(0, max);
 }
 
-/** 2027-01-06 場次使用全場共用綁定碼；其他場次仍用每人專屬英數碼。 */
+/** 2027-01-06 場次使用全場共用綁定碼；碼本身只存在資料庫。其他場次仍用每人專屬英數碼。 */
 export const JAN6_SHARED_EVENT_DATE = "2027-01-06";
-export const JAN6_SHARED_BIND_CODE = "咖啡";
 
 export function usesSharedEventBindCode(eventDate: unknown): boolean {
   return String(eventDate ?? "").slice(0, 10) === JAN6_SHARED_EVENT_DATE;
@@ -37,7 +36,7 @@ export function normalizeBindCode(raw: unknown): string {
 }
 
 /**
- * 場次共用碼正規化：含中文時只去掉空白，避免「咖啡」被清成空字串。
+ * 場次共用碼正規化：含中文時只去掉空白，避免中文共用碼被清成空字串。
  * 純英數碼仍走既有規則，不影響其他場次的專屬碼。
  */
 export function normalizeEventBindCode(raw: unknown): string {
@@ -169,7 +168,22 @@ export async function getOpenMatchEvent(opts?: {
   return rows[0] ? mapEvent(rows[0], opts) : null;
 }
 
-/** 主辦再開一場：關掉目前開啟的場次，再開指定日期，並自動產生現場綁定碼。 */
+/** 2027-01-06 再開場時，沿用資料庫裡這個日期最近一筆已寫入的共用碼。 */
+async function sharedBindCodeFromDatabase(eventDate: string): Promise<string | null> {
+  const rows = await sql<{ bind_code: string | null }>(
+    `select bind_code
+     from match_events
+     where event_date = $1::date
+       and bind_code is not null
+       and btrim(bind_code) <> ''
+     order by id desc
+     limit 1`,
+    [eventDate],
+  );
+  return normalizeEventBindCode(rows[0]?.bind_code) || null;
+}
+
+/** 主辦再開一場：關掉目前開啟的場次，再開指定日期。共用碼場次讀資料庫，其他場次產生新的場次碼。 */
 export async function openMatchEvent(input: {
   eventDate?: string;
   title?: string;
@@ -177,7 +191,9 @@ export async function openMatchEvent(input: {
   const eventDate = parseEventDate(input.eventDate);
   if (typeof eventDate !== "string") return eventDate;
   const title = clean(input.title, 80) || titleForDate(eventDate);
-  const bindCode = usesSharedEventBindCode(eventDate) ? JAN6_SHARED_BIND_CODE : newBindCode();
+  const bindCode = usesSharedEventBindCode(eventDate)
+    ? await sharedBindCodeFromDatabase(eventDate)
+    : newBindCode();
 
   const closed = await sql<{ id: number }>(
     `update match_events
