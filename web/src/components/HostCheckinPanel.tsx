@@ -17,6 +17,7 @@ type OpenEvent = {
   id: number;
   title: string;
   eventDate: string;
+  bindCode?: string | null;
 };
 
 function personKey(person: Pick<Person, "name" | "chapter">) {
@@ -32,6 +33,7 @@ export function HostCheckinPanel() {
   const [error, setError] = useState("");
   const [busyKey, setBusyKey] = useState("");
   const [bindCodes, setBindCodes] = useState<Record<string, string>>({});
+  const sharedBind = event?.eventDate === "2027-01-06";
 
   const loadBindCodes = useCallback(async () => {
     const res = await fetch("/api/match/person-bind-codes", { credentials: "same-origin" });
@@ -146,7 +148,9 @@ export function HostCheckinPanel() {
       <p className="eyebrow">現場</p>
       <h2 className="heading heading-sm">現場報到</h2>
       <p className="hint">
-        網路預先填寫是「已報名」，人到現場才在這裡勾「報到」。勾選後會產生該人的專屬綁定碼，請口頭告知本人，讓他們在首頁用手機綁定看組別。媒合只會帶已報到的人。
+        {sharedBind
+          ? "網路預先填寫是「已報名」，人到現場才在這裡勾「報到」。本場用全場共用綁定碼，請口頭告知大家，讓他們在首頁用「姓名＋這組碼」綁定看組別。媒合只會帶已報到的人。"
+          : "網路預先填寫是「已報名」，人到現場才在這裡勾「報到」。勾選後會產生該人的專屬綁定碼，請口頭告知本人，讓他們在首頁用手機綁定看組別。媒合只會帶已報到的人。"}
         {event ? (
           <>
             {" "}
@@ -156,6 +160,11 @@ export function HostCheckinPanel() {
           " 目前沒有開啟中的場次，請先到媒合設定開啟場次。"
         )}
       </p>
+      {sharedBind ? (
+        <p className="heading heading-sm" style={{ margin: "8px 0 0", letterSpacing: "0.12em" }}>
+          全場綁定碼 {event?.bindCode || "尚未設定"}
+        </p>
+      ) : null}
       {error ? <p className="alert alert-danger">{error}</p> : null}
       <p className="meta">
         {includeUnregistered ? `名單 ${people.length} 人` : `已報名 ${registeredCount} 人`}
@@ -223,7 +232,7 @@ export function HostCheckinPanel() {
                   </span>
                   {person.registered ? <span className="badge badge-outline">已報名</span> : <span className="badge">未報名</span>}
                   {person.checked_in ? <span className="badge badge-success">已報到</span> : <span className="badge">未報到</span>}
-                  {person.checked_in && bindCodes[key] ? (
+                  {!sharedBind && person.checked_in && bindCodes[key] ? (
                     <span className="badge badge-outline" style={{ fontFamily: "ui-monospace, monospace", letterSpacing: "0.08em" }}>
                       綁定碼 {bindCodes[key]}
                     </span>
